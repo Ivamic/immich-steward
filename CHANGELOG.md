@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-11-29
+
 People and animals left out of the matching details, View and Work, nightly backups, and hints
 for videos.
 
@@ -1023,7 +1025,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Ivamic/immich-steward/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Ivamic/immich-steward/compare/v0.13.2...v0.14.0
 [0.13.2]: https://github.com/Ivamic/immich-steward/compare/v0.13.1...v0.13.2
 [0.13.1]: https://github.com/Ivamic/immich-steward/compare/v0.13.0...v0.13.1

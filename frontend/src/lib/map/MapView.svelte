@@ -262,6 +262,14 @@
 		return before && after ? { before, after } : null;
 	});
 
+	/** The size of the map changed with the layout around it (a card switched between View and
+	 * Work): the canvas is fitted to it again, and the view centered on the point, if given. */
+	export function relayout(point: LatLon | null = null) {
+		if (!map) return;
+		map.resize();
+		if (point) map.jumpTo({ center: [point.lon, point.lat] });
+	}
+
 	/** Moves the view to a point, e.g. a geocoder result. */
 	export function flyTo(point: LatLon, zoom = CLOSE_ZOOM) {
 		map?.flyTo({ center: [point.lon, point.lat], zoom });

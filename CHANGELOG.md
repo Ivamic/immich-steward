@@ -17,7 +17,11 @@ between releases.
 - **In the timeline**: a button in the photo card opens the gallery at this photo, with the
   whole library shown (as in Immich).
 - **Processing**: the workers keep their order (the ones at work first, by name).
-- **View**: the map of the card shows only the place of the photo, above its details.
+- **View**: the map of the card shows only the place of the photo, above its details, and
+  **Change the place** opens the window of the place of several photos for this one.
+- **Suggestions of a module**: run again and "a part of the photo" are icons after its name; the
+  matching of details is a part of its own under the suggestions, with its state and its two
+  buttons.
 - **People and animals in the details**: before two photos are compared point by point, the
   people and animals of both are left out (masks of YOLO26s-seg, AGPL-3.0): the same person or dog
   on two photos made most wrong "confirmed by details" (all 32 of 486 in a family library; with

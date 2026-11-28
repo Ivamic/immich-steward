@@ -259,11 +259,12 @@
 	font-size: var(--text-xs);
 	color: var(--color-text-muted);
 }
+/* The actions of a module: icons right after its name (D-250). */
 .st-sgroup__actions {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-1);
-	margin-inline-start: auto;
+	margin-inline-start: var(--space-1);
 }
 .st-sgroup__list {
 	display: flex;

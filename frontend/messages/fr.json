@@ -126,6 +126,7 @@
 	"photo_albums": "Albums",
 	"photo_location": "Lieu",
 	"photo_no_location": "non défini",
+	"photo_change_place": "Changer le lieu",
 	"photo_status": "Statut",
 	"photo_status_skipped": "ignorée",
 	"photo_status_not_applicable": "lieu sans objet",

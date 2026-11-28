@@ -126,6 +126,7 @@
 	"photo_albums": "Alben",
 	"photo_location": "Standort",
 	"photo_no_location": "nicht gesetzt",
+	"photo_change_place": "Ort ändern",
 	"photo_status": "Status",
 	"photo_status_skipped": "übersprungen",
 	"photo_status_not_applicable": "kein Standort sinnvoll",

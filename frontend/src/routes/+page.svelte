@@ -74,12 +74,27 @@
 	const allDone = $derived(!mode.viewing && query === filterToUrl(defaultFilter));
 
 	// The mode switched (D-254): the gallery of that mode, at the photo at the top of the screen.
+	// That photo is kept as the gallery scrolls: switching to View changes the filter at once and
+	// the tiles are gone by the time the switch is seen here.
 	let seenMode = mode.current;
+	let lastTop: string | null = null;
+	$effect(() => {
+		let frame = 0;
+		const remember = () => {
+			cancelAnimationFrame(frame);
+			frame = requestAnimationFrame(() => (lastTop = topPhoto() ?? lastTop));
+		};
+		window.addEventListener('scroll', remember, { passive: true });
+		return () => {
+			window.removeEventListener('scroll', remember);
+			cancelAnimationFrame(frame);
+		};
+	});
 	$effect(() => {
 		const now = mode.current;
 		if (now === seenMode) return;
 		seenMode = now;
-		const at = untrack(topPhoto);
+		const at = untrack(() => topPhoto() ?? lastTop);
 		const next = filterToUrl(defaultFilterOf(now));
 		goto(resolve(`/${at ? atPhoto(next, at) : next}`), { replace: true, reset: false });
 	});

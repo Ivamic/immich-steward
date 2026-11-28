@@ -126,6 +126,7 @@
 	"photo_albums": "Альбомы",
 	"photo_location": "Место",
 	"photo_no_location": "не указано",
+	"photo_change_place": "Изменить место",
 	"photo_status": "Статус",
 	"photo_status_skipped": "пропущено",
 	"photo_status_not_applicable": "место неприменимо",

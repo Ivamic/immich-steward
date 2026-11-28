@@ -259,59 +259,41 @@
 				{/if}
 				{#if module.runnable}
 					<span class="st-sgroup__actions">
-						<button
-							type="button"
-							class="st-btn st-btn--ghost st-btn--sm"
-							disabled={isPending(module)}
-							onclick={() =>
-								module.region ? onpart(module.module, module.region) : onrun(module.module)}
-						>
-							<Icon name={module.region ? 'square-dashed' : 'refresh-cw'} size={14} />
-							{module.region
+						<Tooltip
+							text={module.region
 								? m.module_part_change()
 								: module.status === 'not_run'
 									? m.module_run()
 									: m.module_rerun()}
-						</button>
-						{#if canCompare(module)}
-							<Tooltip text={m.details_compare_hint()}>
-								<button
-									type="button"
-									class="st-btn st-btn--ghost st-btn--sm"
-									disabled={compareBusy(module)}
-									onclick={() => onrun(DETAILS_MODULE)}
-								>
-									<Icon name="scan-search" size={14} />
-									{module.details?.status === 'queued' && !module.details.urgent
-										? m.details_compare_now()
-										: m.details_compare()}
-								</button>
-							</Tooltip>
-							{#if oncompareagain && compared(module)}
-								<Tooltip text={m.details_again_hint()}>
-									<button
-										type="button"
-										class="st-btn st-btn--ghost st-btn--sm"
-										disabled={compareBusy(module)}
-										onclick={oncompareagain}
-									>
-										<Icon name="refresh-cw" size={14} />
-										{m.details_again()}
-									</button>
-								</Tooltip>
-							{/if}
-						{/if}
+						>
+							<button
+								type="button"
+								class="st-iconbtn st-iconbtn--sm"
+								aria-label={module.region
+									? m.module_part_change()
+									: module.status === 'not_run'
+										? m.module_run()
+										: m.module_rerun()}
+								disabled={isPending(module)}
+								onclick={() =>
+									module.region ? onpart(module.module, module.region) : onrun(module.module)}
+							>
+								<Icon name={module.region ? 'square-dashed' : 'refresh-cw'} size={14} />
+							</button>
+						</Tooltip>
 						{#if !module.region}
-							<Tooltip text={m.module_part_hint()}>
+							<Tooltip
+								text={`${m.module_part_run()}: ${m.module_part_hint()}`}
+								keys={module.module === PART_KEY_MODULE ? 'R' : undefined}
+							>
 								<button
 									type="button"
-									class="st-btn st-btn--ghost st-btn--sm"
+									class="st-iconbtn st-iconbtn--sm"
+									aria-label={m.module_part_run()}
 									disabled={partPending(module.module)}
 									onclick={() => onpart(module.module, lastPart(module.module))}
 								>
 									<Icon name="square-dashed" size={14} />
-									{m.module_part_run()}
-									{#if module.module === PART_KEY_MODULE}<Kbd>R</Kbd>{/if}
 								</button>
 							</Tooltip>
 						{/if}
@@ -335,23 +317,6 @@
 				</p>
 				{#if module.status === 'failed' && module.error_code === 'lease_expired'}
 					<p class="st-sgroup__note">{m.failure_lease_expired_hint()}</p>
-				{/if}
-			{/if}
-			{#if comparing(module)}
-				<p class="st-sgroup__note" class:failed={module.details?.status === 'failed'}>
-					{#if isComparing(module)}
-						<span class="st-spin"><Icon name="loader-circle" size={14} /></span>
-					{:else if module.details?.status === 'failed'}
-						<Icon name="circle-alert" size={14} />
-					{:else}
-						<Icon name="info" size={14} />
-					{/if}
-					<span>{comparing(module)}</span>
-				</p>
-				{#if isComparing(module) && !module.details?.worker_available}
-					<p class="st-sgroup__note warning">
-						<Icon name="triangle-alert" size={14} />{m.details_no_worker()}
-					</p>
 				{/if}
 			{/if}
 			{#if module.worker_loading && isPending(module)}
@@ -520,6 +485,56 @@
 						? m.suggestions_weak_hide()
 						: m.suggestions_weak_more({ count: String(weak) })}
 				</button>
+			{/if}
+			{#if canCompare(module) || comparing(module)}
+				<!-- The matching of details: a part of its own under the suggestions it confirms, with
+				     its state and its two actions together (D-250). -->
+				<section class="details-part" aria-label={m.module_details()}>
+					<p class="details-head" class:failed={module.details?.status === 'failed'}>
+						{#if isComparing(module)}
+							<span class="st-spin"><Icon name="loader-circle" size={14} /></span>
+						{:else if module.details?.status === 'failed'}
+							<Icon name="circle-alert" size={14} />
+						{:else}
+							<Icon name="scan-search" size={14} />
+						{/if}
+						<strong>{m.module_details()}</strong>
+						{#if comparing(module)}<span class="details-state">· {comparing(module)}</span>{/if}
+					</p>
+					{#if isComparing(module) && !module.details?.worker_available}
+						<p class="st-sgroup__note warning">
+							<Icon name="triangle-alert" size={14} />{m.details_no_worker()}
+						</p>
+					{/if}
+					{#if canCompare(module)}
+						<div class="details-actions">
+							<Tooltip text={m.details_compare_hint()}>
+								<button
+									type="button"
+									class="st-btn st-btn--ghost st-btn--sm"
+									disabled={compareBusy(module)}
+									onclick={() => onrun(DETAILS_MODULE)}
+								>
+									{module.details?.status === 'queued' && !module.details.urgent
+										? m.details_compare_now()
+										: m.details_compare()}
+								</button>
+							</Tooltip>
+							{#if oncompareagain && compared(module)}
+								<Tooltip text={m.details_again_hint()}>
+									<button
+										type="button"
+										class="st-btn st-btn--ghost st-btn--sm"
+										disabled={compareBusy(module)}
+										onclick={oncompareagain}
+									>
+										{m.details_again()}
+									</button>
+								</Tooltip>
+							{/if}
+						</div>
+					{/if}
+				</section>
 			{/if}
 		</div>
 	{/each}
@@ -730,5 +745,31 @@
 		border-radius: var(--radius-sm);
 		background: var(--color-surface-sunken);
 		color: var(--color-text-muted);
+	}
+	.details-part {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		margin-top: var(--space-2);
+		padding-top: var(--space-2);
+		border-top: var(--border-width) solid var(--color-border);
+	}
+	.details-head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1-5);
+		margin: 0;
+		font-size: var(--text-sm);
+	}
+	.details-head.failed {
+		color: var(--color-danger-text);
+	}
+	.details-state {
+		color: var(--color-text-muted);
+	}
+	.details-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
 	}
 </style>

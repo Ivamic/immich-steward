@@ -25,6 +25,7 @@
 		undoLocation,
 		videoUrl,
 		type AssetDetail,
+		type AssetItem,
 		type Candidate,
 		type Direction,
 		type GalleryFilter,
@@ -49,6 +50,7 @@
 	import type { StreetMark } from '#lib/map/markers.js';
 	import { atPhoto, filterFromUrl, filterToUrl, timelineAt } from '#lib/gallery/filter.js';
 	import { mode } from '#lib/mode.svelte.js';
+	import SelectionLocation from '#lib/gallery/SelectionLocation.svelte';
 	import { galleryChanges } from '#lib/gallery/selection.svelte.js';
 	import KeysDialog from '#lib/KeysDialog.svelte';
 	import GeocoderSearch from '#lib/map/GeocoderSearch.svelte';
@@ -75,7 +77,7 @@
 	import type { Highlight } from '#lib/suggestions/highlight.js';
 	import GoogleMapsMenu from '#lib/GoogleMapsMenu.svelte';
 	import CopyButton from '#lib/ui/CopyButton.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -438,6 +440,47 @@
 		found.catch((e) => (error = errorMessage(e))).finally(() => (suggestionsLoading = false));
 		return found;
 	}
+
+	// The window of the place, in View (D-254).
+	let placeOpen = $state(false);
+
+	/** The photo of the card as the window of the place of several photos takes it. */
+	function asItem(detail: AssetDetail): AssetItem {
+		return {
+			id: detail.id,
+			local_taken_at: detail.local_taken_at,
+			type: detail.type,
+			file_name: detail.file_name,
+			has_location: detail.latitude != null,
+			geoclip_confident: false,
+			similar_confident: false,
+			nearby: null,
+			width: detail.width,
+			height: detail.height,
+			camera_make: detail.camera_make,
+			camera_model: detail.camera_model,
+			version: detail.version ?? null,
+			locked: detail.locked
+		};
+	}
+
+	// The card changed its layout (View / Work): the map is another size now. After the new
+	// layout is drawn, it is fitted to it and centered on the place of the photo (D-254).
+	let seenViewing = mode.viewing;
+	$effect(() => {
+		const viewing = mode.viewing;
+		if (viewing === seenViewing) return;
+		seenViewing = viewing;
+		void tick().then(() =>
+			requestAnimationFrame(() => {
+				const place =
+					asset?.latitude != null && asset.longitude != null
+						? { lat: asset.latitude, lon: asset.longitude }
+						: null;
+				mapView?.relayout(place);
+			})
+		);
+	});
 
 	function load(assetId: string, currentFilter: GalleryFilter) {
 		error = null;
@@ -1176,6 +1219,18 @@
 								{:else}
 									<span class="muted">{m.photo_no_location()}</span>
 								{/if}
+								{#if mode.viewing}
+									<!-- Looking at the library (D-254): the place is set in the window of the
+									     place of several photos, with the map and the suggestions. -->
+									<button
+										type="button"
+										class="st-btn st-btn--ghost st-btn--sm change-place"
+										onclick={() => (placeOpen = true)}
+									>
+										<Icon name="map-pin" size={14} />
+										{m.photo_change_place()}
+									</button>
+								{/if}
 							</dd>
 							{#if asset.direction}
 								<dt>{m.photo_direction()}</dt>
@@ -1309,6 +1364,19 @@
 		src={thumbnailUrl(id, asset?.type === 'VIDEO' ? 'preview' : 'fullsize', turn, version)}
 		alt={asset?.file_name ?? ''}
 		onclose={() => (viewerOpen = false)}
+	/>
+{/if}
+
+{#if placeOpen && asset}
+	<SelectionLocation
+		items={[asItem(asset)]}
+		point={current}
+		replace
+		onsaved={() => {
+			placeOpen = false;
+			if (asset) load(asset.id, filter);
+		}}
+		onclose={() => (placeOpen = false)}
 	/>
 {/if}
 
@@ -1466,6 +1534,9 @@
 	}
 	.facts-toggle {
 		display: none;
+	}
+	.change-place {
+		margin-top: var(--space-1);
 	}
 	.little-background {
 		display: flex;

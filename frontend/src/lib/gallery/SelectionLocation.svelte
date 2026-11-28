@@ -45,6 +45,7 @@
 		groupId = null,
 		folderId = null,
 		point = null,
+		replace = false,
 		onsaved,
 		onclose
 	}: {
@@ -56,6 +57,9 @@
 		folderId?: string | null;
 		/** The place the window opens with, to confirm on the map. */
 		point?: LatLon | null;
+		/** The photos with a place get the new one too, from the start: one photo whose place is
+		 * changed on purpose (the card in View, D-254). */
+		replace?: boolean;
 		/** The save is queued (it can still be cancelled from its notice). */
 		onsaved: () => void;
 		onclose: () => void;
@@ -74,7 +78,7 @@
 	let coordinatesText = $state('');
 	let coordinatesInput = $state<HTMLInputElement>();
 	let coordinatesInvalid = $state(false);
-	let overwrite = $state(false);
+	let overwrite = $state(untrack(() => replace));
 	let highlight = $state<Highlight | null>(null);
 	let unfolded = $state<string[]>([]);
 	let revealed = $state<string[]>([]);

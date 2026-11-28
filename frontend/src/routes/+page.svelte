@@ -39,7 +39,8 @@
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 
 	// How long to wait for the photo to return to, and where to put it on the screen.
-	const AT_TIMEOUT_MS = 5000;
+	// How long a month is waited for (a large one takes a while on a small server).
+	const AT_TIMEOUT_MS = 30000;
 	const AT_SCREEN_SHARE = 1 / 3;
 	// How long the photo is kept in its place while the months above it load.
 	const AT_SETTLE_MS = 2500;
@@ -161,7 +162,10 @@
 		void scrollToPhoto(id);
 	});
 
-	/** Scrolls to the month of the photo, then, once its photos are there, to the photo. */
+	/** Scrolls to the month of the photo, then, once its photos are there, to the photo. A large
+	 * month takes a while to load, and the months above it change their height as they load: the
+	 * month is kept in view meanwhile, until the photo is there, the month came without it, or
+	 * the user scrolls. */
 	async function scrollToPhoto(id: string) {
 		let month: string;
 		try {
@@ -176,36 +180,51 @@
 			});
 		const section = timeline?.querySelector(`[data-month="${month}"]`);
 		if (!section) return;
-		place(section);
-		const deadline = Date.now() + AT_TIMEOUT_MS;
-		while (Date.now() < deadline) {
-			const tile = timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`);
-			if (tile) {
-				place(tile);
-				await keepInPlace(tile, place);
-				return;
+		await whileStill(async (still) => {
+			place(section);
+			const deadline = Date.now() + AT_TIMEOUT_MS;
+			while (Date.now() < deadline && still()) {
+				const tile = timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`);
+				if (tile) {
+					place(tile);
+					await keepInPlace(tile, place, still);
+					return;
+				}
+				// The month came without the photo (another filter): its start is as close as it
+				// gets. Its tiles are drawn a frame after it comes: looked for once more first.
+				if (loaded.has(month)) {
+					await tick();
+					await new Promise((done) => requestAnimationFrame(() => done(null)));
+					if (!timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`)) return;
+					continue;
+				}
+				const off = section.getBoundingClientRect().top - window.innerHeight * AT_SCREEN_SHARE;
+				if (Math.abs(off) > 8) place(section);
+				await new Promise((done) => setTimeout(done, 100));
 			}
-			await new Promise((done) => setTimeout(done, 50));
-		}
+		});
 	}
 
-	/** The months above the photo load their photos as they come near the screen, and an
-	 * estimated height turns into the real one: the photo moves. For a moment it is put back
-	 * where it belongs, unless the user scrolls meanwhile. */
-	async function keepInPlace(tile: Element, place: (el: Element) => void) {
+	/** Runs `work` with a check that stays true until the user scrolls, clicks or presses a key. */
+	async function whileStill(work: (still: () => boolean) => Promise<void>) {
 		let moved = false;
 		const user = () => (moved = true);
 		const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 		for (const name of events) window.addEventListener(name, user, { passive: true });
 		try {
-			const until = Date.now() + AT_SETTLE_MS;
-			while (Date.now() < until && !moved && tile.isConnected) {
-				await new Promise((done) => setTimeout(done, 100));
-				const off = tile.getBoundingClientRect().top - window.innerHeight * AT_SCREEN_SHARE;
-				if (!moved && Math.abs(off) > 8) place(tile);
-			}
+			await work(() => !moved);
 		} finally {
 			for (const name of events) window.removeEventListener(name, user);
+		}
+	}
+
+	/** The photo is put back where it belongs for a moment, as the months above it load. */
+	async function keepInPlace(tile: Element, place: (el: Element) => void, still: () => boolean) {
+		const until = Date.now() + AT_SETTLE_MS;
+		while (Date.now() < until && still() && tile.isConnected) {
+			await new Promise((done) => setTimeout(done, 100));
+			const off = tile.getBoundingClientRect().top - window.innerHeight * AT_SCREEN_SHARE;
+			if (still() && Math.abs(off) > 8) place(tile);
 		}
 	}
 

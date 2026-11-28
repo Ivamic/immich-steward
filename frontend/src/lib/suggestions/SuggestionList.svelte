@@ -478,14 +478,6 @@
 					</li>
 				{/each}
 			</ol>
-			{#if weak}
-				<button type="button" class="st-sgroup__fold" onclick={() => ontoggle(module.key)}>
-					<Icon name={unfolded.includes(module.key) ? 'chevron-up' : 'chevron-down'} size={14} />
-					{unfolded.includes(module.key)
-						? m.suggestions_weak_hide()
-						: m.suggestions_weak_more({ count: String(weak) })}
-				</button>
-			{/if}
 			{#if canCompare(module) || comparing(module)}
 				<!-- The matching of details: a part of its own under the suggestions it confirms, with
 				     its state and its two actions together (D-250). -->
@@ -511,7 +503,7 @@
 							<Tooltip text={m.details_compare_hint()}>
 								<button
 									type="button"
-									class="st-btn st-btn--ghost st-btn--sm"
+									class="st-btn st-btn--sm"
 									disabled={compareBusy(module)}
 									onclick={() => onrun(DETAILS_MODULE)}
 								>
@@ -524,7 +516,7 @@
 								<Tooltip text={m.details_again_hint()}>
 									<button
 										type="button"
-										class="st-btn st-btn--ghost st-btn--sm"
+										class="st-btn st-btn--sm"
 										disabled={compareBusy(module)}
 										onclick={oncompareagain}
 									>
@@ -535,6 +527,14 @@
 						</div>
 					{/if}
 				</section>
+			{/if}
+			{#if weak}
+				<button type="button" class="st-sgroup__fold" onclick={() => ontoggle(module.key)}>
+					<Icon name={unfolded.includes(module.key) ? 'chevron-up' : 'chevron-down'} size={14} />
+					{unfolded.includes(module.key)
+						? m.suggestions_weak_hide()
+						: m.suggestions_weak_more({ count: String(weak) })}
+				</button>
 			{/if}
 		</div>
 	{/each}
@@ -746,13 +746,16 @@
 		background: var(--color-surface-sunken);
 		color: var(--color-text-muted);
 	}
+	/* The matching of details is a part of the module above it, not a module of its own: a soft
+	   panel under its suggestions, as a note to them (D-250). */
 	.details-part {
 		display: flex;
 		flex-direction: column;
-		gap: var(--space-1);
-		margin-top: var(--space-2);
-		padding-top: var(--space-2);
-		border-top: var(--border-width) solid var(--color-border);
+		gap: var(--space-1-5);
+		margin-top: var(--space-1);
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-md);
+		background: var(--color-surface-sunken);
 	}
 	.details-head {
 		display: flex;

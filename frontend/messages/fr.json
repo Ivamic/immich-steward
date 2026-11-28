@@ -381,7 +381,7 @@
 	"module_part_change": "Changer la partie",
 	"region_title": "Sélectionner une partie de la photo",
 	"region_hint": "Faites glisser pour tracer un cadre ; faites glisser ses coins, ses côtés ou son intérieur pour l'ajuster. Molette : zoom. Bouton droit ou du milieu, ou Espace + glisser : déplacer la photo. Échap : fermer.",
-	"region_fit": "Ajuster",
+	"region_fit": "Réinitialiser le zoom",
 	"region_reset": "Réinitialiser la sélection",
 	"region_cancel": "Annuler",
 	"region_run": "Reconnaître",

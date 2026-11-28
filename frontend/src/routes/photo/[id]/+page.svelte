@@ -1224,7 +1224,7 @@
 									     place of several photos, with the map and the suggestions. -->
 									<button
 										type="button"
-										class="st-btn st-btn--ghost st-btn--sm change-place"
+										class="st-btn st-btn--sm change-place"
 										onclick={() => (placeOpen = true)}
 									>
 										<Icon name="map-pin" size={14} />

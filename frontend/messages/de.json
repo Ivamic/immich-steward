@@ -381,7 +381,7 @@
 	"module_part_change": "Teil ändern",
 	"region_title": "Einen Teil des Fotos wählen",
 	"region_hint": "Ziehen, um einen Rahmen zu zeichnen; Ecken, Seiten oder Innenfläche ziehen, um ihn anzupassen. Mausrad: Zoom. Rechte oder mittlere Taste oder Leertaste + Ziehen: Foto verschieben. Esc: schließen.",
-	"region_fit": "Einpassen",
+	"region_fit": "Zoom zurücksetzen",
 	"region_reset": "Auswahl zurücksetzen",
 	"region_cancel": "Abbrechen",
 	"region_run": "Erkennen",

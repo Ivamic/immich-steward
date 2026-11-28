@@ -381,7 +381,7 @@
 	"module_part_change": "Cambia la parte",
 	"region_title": "Seleziona una parte della foto",
 	"region_hint": "Trascina per disegnare un riquadro; trascina gli angoli, i lati o l'interno per regolarlo. Rotellina: zoom. Tasto destro o centrale, oppure Spazio + trascina: sposta la foto. Esc: chiudi.",
-	"region_fit": "Adatta",
+	"region_fit": "Reimposta lo zoom",
 	"region_reset": "Azzera la selezione",
 	"region_cancel": "Annulla",
 	"region_run": "Riconosci",

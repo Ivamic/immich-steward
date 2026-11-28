@@ -42,8 +42,9 @@ between releases.
 
 ### Fixed
 
-- **Map, close up**: the picture of a place stood on the average of its photos, which could be
-  tens of metres from where the photo shown was taken. It now stands where that photo was taken.
+- **Map, close up**: the pictures of places stood off their places, the more the more of them
+  were in view (each moved down by the ones before it). They now stand where the photo shown on
+  them was taken (not on the average of the photos of the place).
 
 ### Upgrade notes
 

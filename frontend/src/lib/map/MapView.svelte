@@ -1517,8 +1517,11 @@
 		color: var(--color-accent-text);
 	}
 	/* A place close up: the picture of its newest photo, its number in a corner. */
+	/* No `position` of its own: MapLibre places a marker with `position: absolute` and a
+	   transform. A relative one stays in the flow, and every picture moved down by the ones
+	   before it (the pictures stood off their places, the more the more of them). The number in
+	   the corner is placed against the marker, positioned by MapLibre. */
 	.map :global(.steward-picture) {
-		position: relative;
 		width: 48px;
 		height: 48px;
 		padding: 0;

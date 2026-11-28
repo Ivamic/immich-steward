@@ -100,20 +100,22 @@ def has_group_sql(group: str) -> ColumnElement[bool]:
 
 
 def picture(labels: bytes, chosen: list[str]) -> bytes:
-    """The masks of the chosen groups as a half transparent PNG, the size of the label map."""
+    """The masks of the chosen groups as a half transparent PNG, the size of the label map. With
+    Pillow alone: the core has no NumPy."""
     import io
 
-    import numpy as np
     from PIL import Image
 
     values = {"person": 1, "animal": 2, "vehicle": 3}
     with Image.open(io.BytesIO(labels)) as opened:
-        label = np.asarray(opened.convert("L"))
-    out = np.zeros((*label.shape, 4), dtype=np.uint8)
+        label = opened.convert("L")
+    out = Image.new("RGBA", label.size, (0, 0, 0, 0))
     for group in chosen:
-        out[label == values[group]] = MASK_COLORS[group]
+        value = values[group]
+        where = label.point(lambda v, value=value: 255 if v == value else 0)
+        out.paste(Image.new("RGBA", label.size, MASK_COLORS[group]), (0, 0), where)
     buffer = io.BytesIO()
-    Image.fromarray(out, mode="RGBA").save(buffer, format="PNG", optimize=True)
+    out.save(buffer, format="PNG", optimize=True)
     return buffer.getvalue()
 
 

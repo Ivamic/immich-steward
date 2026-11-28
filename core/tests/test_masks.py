@@ -351,3 +351,22 @@ def test_little_background_and_the_mask_picture(
     )
     assert alpha(Image.open(io.BytesIO(both.content)), (1, 0)) > 0
     assert signed_in.get(f"/api/assets/{library['budva.jpg']}/mask.png").status_code == 404
+
+
+def test_the_mask_picture_needs_no_numpy(monkeypatch: Any) -> None:
+    """The core image has no NumPy (it came with the worker's packages in the tests only)."""
+    import io
+    import sys
+
+    from PIL import Image
+
+    labels = io.BytesIO()
+    image = Image.new("L", (3, 1), 0)
+    image.putpixel((0, 0), 1)
+    image.putpixel((1, 0), 2)
+    image.save(labels, format="PNG")
+    monkeypatch.setitem(sys.modules, "numpy", None)
+    out = Image.open(io.BytesIO(masks.picture(labels.getvalue(), ["person"])))
+    assert alpha(out, (0, 0)) > 0
+    assert alpha(out, (1, 0)) == 0
+    assert alpha(out, (2, 0)) == 0

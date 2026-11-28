@@ -78,8 +78,11 @@
 	});
 
 	// Another image in the second place (stepping through a strip): measured anew once loaded.
+	// By its address only: the rest of `second` (its mask, which comes with the answer) may change
+	// after the images are in, and then nothing would measure them again.
+	const secondSrc = $derived(second.src);
 	$effect(() => {
-		void second.src;
+		void secondSrc;
 		boxes = null;
 		active = null;
 	});

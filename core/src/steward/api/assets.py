@@ -126,6 +126,8 @@ async def gallery_filter(
     details_confirmed: bool = False,
     nearby: bool = False,
     little_background: bool = False,
+    people: bool = False,
+    animals: bool = False,
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
     order: Literal["newest", "oldest"] = "newest",
@@ -148,6 +150,9 @@ async def gallery_filter(
         similar_confidence=settings.similar_confident_from if similar_confident else None,
         details_shared=shared,
         little_background=little,
+        with_groups=frozenset(
+            group for group, on in (("person", people), ("animal", animals)) if on
+        ),
         nearby_minutes=settings.time_neighbors_nearby_minutes if nearby else None,
         failed_module=failed_module,
         failure=failure if failed_module else None,

@@ -16,12 +16,21 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import account_settings, masks, worker_queue
 from steward.config import Settings
-from steward.models import EMBEDDING_DIM, Asset, DetailMatch, Embedding, Job, ModuleRun
+from steward.models import (
+    EMBEDDING_DIM,
+    Asset,
+    AssetObjects,
+    DetailMatch,
+    Embedding,
+    Job,
+    ModuleRun,
+)
 from steward.modules import similar
 
 log = logging.getLogger(__name__)
 
 MODULE_ID = "details"
+OBJECTS_MODULE = "objects"
 # Background comparisons waiting in the queue at most, and queued in one pass (each needs a search
 # of the similar photos).
 AUTO_QUEUE_SIZE = 100
@@ -70,7 +79,24 @@ async def again(db: AsyncSession, asset: Asset, settings: Settings, limit: int) 
         )
     )
     await db.commit()
-    return await enqueue(db, asset, settings, limit, worker_queue.PRIORITY_USER)
+    run = await enqueue(db, asset, settings, limit, worker_queue.PRIORITY_USER)
+    if run is not None and run.job_id is not None:
+        # The masks of the pairs are shown from what the module `objects` found: the photos it
+        # has not looked at yet go ahead of the background too (D-248).
+        job = await db.get(Job, run.job_id)
+        named = [UUID(other) for other in worker_queue.others_of(job)] if job else []
+        looked_at = set(
+            await db.scalars(
+                select(AssetObjects.asset_id).where(AssetObjects.asset_id.in_([asset.id, *named]))
+            )
+        )
+        for photo_id in [asset.id, *named]:
+            photo = await db.get(Asset, photo_id)
+            if photo is not None and photo_id not in looked_at:
+                await worker_queue.enqueue_module(
+                    db, photo, OBJECTS_MODULE, worker_queue.PRIORITY_USER
+                )
+    return run
 
 
 def _runs_of(account_id: UUID) -> Any:

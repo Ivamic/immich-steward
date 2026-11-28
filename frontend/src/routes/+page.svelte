@@ -41,6 +41,8 @@
 	// How long to wait for the photo to return to, and where to put it on the screen.
 	const AT_TIMEOUT_MS = 5000;
 	const AT_SCREEN_SHARE = 1 / 3;
+	// How long the photo is kept in its place while the months above it load.
+	const AT_SETTLE_MS = 2500;
 
 	let months = $state<MonthBucket[] | null>(null);
 	let marking = $state(false);
@@ -180,9 +182,30 @@
 			const tile = timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`);
 			if (tile) {
 				place(tile);
+				await keepInPlace(tile, place);
 				return;
 			}
 			await new Promise((done) => setTimeout(done, 50));
+		}
+	}
+
+	/** The months above the photo load their photos as they come near the screen, and an
+	 * estimated height turns into the real one: the photo moves. For a moment it is put back
+	 * where it belongs, unless the user scrolls meanwhile. */
+	async function keepInPlace(tile: Element, place: (el: Element) => void) {
+		let moved = false;
+		const user = () => (moved = true);
+		const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+		for (const name of events) window.addEventListener(name, user, { passive: true });
+		try {
+			const until = Date.now() + AT_SETTLE_MS;
+			while (Date.now() < until && !moved && tile.isConnected) {
+				await new Promise((done) => setTimeout(done, 100));
+				const off = tile.getBoundingClientRect().top - window.innerHeight * AT_SCREEN_SHARE;
+				if (!moved && Math.abs(off) > 8) place(tile);
+			}
+		} finally {
+			for (const name of events) window.removeEventListener(name, user);
 		}
 	}
 

@@ -14,8 +14,10 @@ between releases.
 - **View and Work**: a switch in the header. **View** is for looking at the library — the gallery
   shows all the photos without the filters and badges of the work, the card shows the photo large
   with its details and a small map; **Work** is the app as before. Remembered for each account.
-- **Show in the timeline**: a button in the photo card opens the gallery at this photo, with the
+- **In the timeline**: a button in the photo card opens the gallery at this photo, with the
   whole library shown (as in Immich).
+- **Processing**: the workers keep their order (the ones at work first, by name).
+- **View**: the map of the card shows only the place of the photo, above its details.
 - **People and animals in the details**: before two photos are compared point by point, the
   people and animals of both are left out (masks of YOLO26s-seg, AGPL-3.0): the same person or dog
   on two photos made most wrong "confirmed by details" (all 32 of 486 in a family library; with
@@ -24,8 +26,10 @@ between releases.
   **Compare again** in the card and **Forget the comparisons** on Processing. See
   [usage](docs/usage.md#people-and-animals-in-the-details).
 - **People and animals** (worker module `objects`): what is in every photo and video, found once,
-  in the background. A photo with next to no background says so, and the gallery (Work) has the
-  filter **Little background**.
+  in the background. The gallery has the filters **With people** and **With animals**; a photo
+  with next to no background says so, and the gallery (Work) has the filter **Little
+  background**. After an update only the pairs from 50 shared points with people or animals are
+  compared again; weaker ones could not be confirmed either way.
 - **Hints for videos**: similar photos and matching details now look at videos too, by their
   preview (the cover frame of Immich); a video with a location is a sample for the photos like it.
   Measured on 1754 videos with GPS: at equal similarity as reliable as photos. GeoCLIP and the

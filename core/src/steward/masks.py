@@ -20,8 +20,10 @@ from collections.abc import Mapping
 from typing import Any, NamedTuple
 from uuid import UUID
 
-from sqlalchemy import and_, exists, func, literal, or_, select, update
+from sqlalchemy import and_, cast, exists, func, literal, or_, select, tuple_, update
+from sqlalchemy.dialects.postgresql import JSONB, array
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 from sqlalchemy.sql import ColumnElement
 
 from steward import account_settings, worker_queue
@@ -40,6 +42,10 @@ MASKING_WORKER = (0, 15, 0)
 DETAILS = "details"
 # Photos whose pairs are queued again in one pass, at most.
 REQUEUE_BATCH = 50
+# Pairs given the key in one statement: the table is big (the lines of every pair).
+SETTLE_BATCH = 50_000
+# Pairs with fewer shared points take the key without being compared again (`recompute_from`).
+RECOMPUTE_FROM = 50
 # From this share of the photo under the groups there is next to no background: no place to
 # find on it (D-248; 44 photos of 15 516 in the measure).
 LITTLE_BACKGROUND = 0.75
@@ -84,6 +90,13 @@ def little_background_sql(chosen: list[str]) -> ColumnElement[bool]:
     for group in chosen:
         share = share + func.coalesce(AssetObjects.groups[group]["cover"].as_float(), 0.0)
     return exists().where(AssetObjects.asset_id == Asset.id, share >= LITTLE_BACKGROUND)
+
+
+def has_group_sql(group: str) -> ColumnElement[bool]:
+    """SQL: the module `objects` found the group in the photo."""
+    return exists().where(
+        AssetObjects.asset_id == Asset.id, cast(AssetObjects.groups, JSONB).has_key(group)
+    )
 
 
 def picture(labels: bytes, chosen: list[str]) -> bytes:
@@ -146,6 +159,26 @@ async def any_on(db: AsyncSession) -> bool:
     return False
 
 
+def _has_any(column: Any, groups: list[str]) -> ColumnElement[bool]:
+    """SQL: the groups of `AssetObjects` hold any of these (the `?|` of JSONB)."""
+    found: ColumnElement[bool] = cast(column, JSONB).has_any(array(groups))
+    return found
+
+
+def stale(key: str) -> ColumnElement[bool]:
+    """SQL: the pair was compared with other masks than `key` (or before masks existed). Written
+    so that the index on the key serves it: the pairs with the key now are most of them."""
+    return or_(
+        DetailMatch.mask_key.is_(None), DetailMatch.mask_key < key, DetailMatch.mask_key > key
+    )
+
+
+def recompute_from(personal: Mapping[str, Any]) -> int:
+    """Pairs with fewer shared points are not compared again: masks hardly ever bring a pair this
+    weak up to "confirmed" (measured: 2 of 6 000 pairs below 50 points reached 80 with masks)."""
+    return min(RECOMPUTE_FROM, int(personal["details_masked_from"]))
+
+
 async def requeue(db: AsyncSession) -> int:
     """Brings the comparisons to the masks of their accounts (see the module): pairs where it
     changes nothing take the key, the others are compared again, the ones with the most points
@@ -161,55 +194,66 @@ async def requeue(db: AsyncSession) -> int:
 async def _requeue_account(db: AsyncSession, account_id: UUID, personal: dict[str, Any]) -> int:
     key = key_of(personal)
     groups = groups_of(personal)
-    rows = list(
-        (
-            await db.execute(
-                select(DetailMatch.asset_id, DetailMatch.other_id, DetailMatch.masked)
-                .join(Asset, Asset.id == DetailMatch.asset_id)
-                .where(
-                    Asset.account_id == account_id,
-                    or_(DetailMatch.mask_key.is_(None), DetailMatch.mask_key != key),
-                )
-                .order_by(DetailMatch.inliers.desc())
-                .limit(2000)
-            )
-        ).all()
-    )
-    if not rows:
-        return 0
-    ids = {a for a, _, _ in rows} | {o for _, o, _ in rows}
-    objects = {
-        asset_id: found
-        for asset_id, found in await db.execute(
-            select(AssetObjects.asset_id, AssetObjects.groups).where(AssetObjects.asset_id.in_(ids))
+    floor = recompute_from(personal)
+    mine = select(Asset.id).where(Asset.account_id == account_id).scalar_subquery()
+    in_account = DetailMatch.asset_id.in_(mine)
+
+    async def settle(where: ColumnElement[bool]) -> int:
+        """Gives the key to a batch of the pairs (the table is big: a batch per pass)."""
+        batch = (
+            select(DetailMatch.asset_id, DetailMatch.other_id)
+            .where(in_account, stale(key), where)
+            .limit(SETTLE_BATCH)
         )
-    }
-
-    def has_groups(asset_id: UUID) -> bool | None:
-        found = objects.get(asset_id)
-        if found is None:
-            return None  # not looked at yet
-        return any(g in found for g in groups)
-
-    settle: list[tuple[UUID, UUID]] = []
-    again: dict[UUID, list[UUID]] = defaultdict(list)
-    for asset_id, other_id, masked in rows:
-        if key == OFF:
-            # Masks off: only the pairs compared with masks change.
-            (again[asset_id].append(other_id) if masked else settle.append((asset_id, other_id)))
-            continue
-        first, second = has_groups(asset_id), has_groups(other_id)
-        if first or second:
-            again[asset_id].append(other_id)
-        elif first is False and second is False and not masked:
-            settle.append((asset_id, other_id))
-        # else: waits for the module `objects`
-    for asset_id, other_id in settle:
-        await db.execute(
+        result = await db.execute(
             update(DetailMatch)
-            .where(DetailMatch.asset_id == asset_id, DetailMatch.other_id == other_id)
-            .values(mask_key=key, masked=None if key == OFF else False)
+            .where(tuple_(DetailMatch.asset_id, DetailMatch.other_id).in_(batch))
+            .values(mask_key=key, masked=None if key == OFF else DetailMatch.masked)
+            .execution_options(synchronize_session=False)
         )
+        return int(getattr(result, "rowcount", 0) or 0)
+
+    first = aliased(AssetObjects)
+    second = aliased(AssetObjects)
+    # Too few points to be confirmed either way.
+    settled = await settle(DetailMatch.inliers < floor)
+    if key == OFF:
+        # Masks off: the pairs compared without masks are what they would be now.
+        settled += await settle(DetailMatch.masked.is_not(True))
+        needs: ColumnElement[bool] = DetailMatch.masked.is_(True)
+    else:
+        # Neither photo shows any of the groups: the answer would be the same, to the bit.
+        settled += await settle(
+            and_(
+                DetailMatch.masked.is_not(True),
+                exists().where(
+                    first.asset_id == DetailMatch.asset_id, ~_has_any(first.groups, groups)
+                ),
+                exists().where(
+                    second.asset_id == DetailMatch.other_id, ~_has_any(second.groups, groups)
+                ),
+            )
+        )
+        needs = or_(
+            DetailMatch.masked.is_(True),
+            exists().where(first.asset_id == DetailMatch.asset_id, _has_any(first.groups, groups)),
+            exists().where(
+                second.asset_id == DetailMatch.other_id, _has_any(second.groups, groups)
+            ),
+        )
+    await db.commit()
+
+    rows = (
+        await db.execute(
+            select(DetailMatch.asset_id, DetailMatch.other_id)
+            .where(in_account, stale(key), DetailMatch.inliers >= floor, needs)
+            .order_by(DetailMatch.inliers.desc())
+            .limit(REQUEUE_BATCH * 20)
+        )
+    ).all()
+    again: dict[UUID, list[UUID]] = defaultdict(list)
+    for asset_id, other_id in rows:
+        again[asset_id].append(other_id)
     busy = set(
         await db.scalars(
             select(ModuleRun.asset_id).where(
@@ -229,10 +273,10 @@ async def _requeue_account(db: AsyncSession, account_id: UUID, personal: dict[st
         await worker_queue.enqueue_pairs(db, asset, DETAILS, others)
         queued += 1
     await db.commit()
-    if queued or settle:
+    if queued or settled:
         log.info(
             "masks: %d pairs took the key %s, %d photos queued to compare again",
-            len(settle),
+            settled,
             key,
             queued,
         )
@@ -240,15 +284,18 @@ async def _requeue_account(db: AsyncSession, account_id: UUID, personal: dict[st
 
 
 async def pending(db: AsyncSession, account_id: UUID) -> int:
-    """Pairs of the account not compared with its masks yet (for "being compared again")."""
-    key = key_of(await account_settings.get_all(db, account_id))
+    """Pairs of the account still to be compared again with its masks: the ones the next passes
+    queue (pairs that would change nothing take the key without it, `requeue`)."""
+    personal = await account_settings.get_all(db, account_id)
+    key = key_of(personal)
+    mine = select(Asset.id).where(Asset.account_id == account_id).scalar_subquery()
     count = await db.scalar(
         select(func.count())
         .select_from(DetailMatch)
-        .join(Asset, Asset.id == DetailMatch.asset_id)
         .where(
-            Asset.account_id == account_id,
-            or_(DetailMatch.mask_key.is_(None), DetailMatch.mask_key != key),
+            DetailMatch.asset_id.in_(mine),
+            stale(key),
+            DetailMatch.inliers >= recompute_from(personal),
         )
     )
     return int(count or 0)

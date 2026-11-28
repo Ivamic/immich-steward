@@ -92,6 +92,8 @@ class GalleryFilter:
     details_shared: dict[str, Any] | None = None
     # Only photos with next to no background (`masks.LITTLE_BACKGROUND`) under these groups.
     little_background: list[str] | None = None
+    # Only photos with these groups in them (the module `objects`, D-248): "person", "animal".
+    with_groups: frozenset[str] = frozenset()
     # Only photos without a location with a located one this many minutes before or after.
     nearby_minutes: float | None = None
     # Only photos whose latest run of this module (`ANY_MODULE`: of any module) failed (with
@@ -144,6 +146,8 @@ class GalleryFilter:
         if self.similar_confidence is not None:
             result.append(~located())
             result.append(similar_confident(self.similar_confidence))
+        for group in sorted(self.with_groups):
+            result.append(masks.has_group_sql(group))
         if self.little_background is not None:
             result.append(masks.little_background_sql(self.little_background))
         if self.details_shared is not None:

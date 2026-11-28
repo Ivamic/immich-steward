@@ -149,6 +149,9 @@ export interface GalleryFilter {
 	nearby: boolean;
 	/** Only photos with next to no background: people or animals cover most of them (D-248). */
 	little_background: boolean;
+	/** Only photos with people / with animals in them (the module `objects`, D-248). */
+	people: boolean;
+	animals: boolean;
 	/** Only photos whose latest run of this module failed... */
 	failed_module: string | null;
 	/** ...for this reason (a failure code); null: any reason. */
@@ -223,6 +226,8 @@ export function filterQuery(filter: GalleryFilter, extra: Record<string, string>
 	if (filter.details_confirmed) params.set('details_confirmed', 'true');
 	if (filter.nearby) params.set('nearby', 'true');
 	if (filter.little_background) params.set('little_background', 'true');
+	if (filter.people) params.set('people', 'true');
+	if (filter.animals) params.set('animals', 'true');
 	if (filter.failed_module) {
 		params.set('failed_module', filter.failed_module);
 		if (filter.failure) params.set('failure', filter.failure);

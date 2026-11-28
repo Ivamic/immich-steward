@@ -233,6 +233,28 @@
 		{/each}
 	</div>
 
+	<Tooltip text={m.filter_people_hint()} below>
+		<button
+			type="button"
+			class="st-chip"
+			aria-pressed={filter.people}
+			onclick={() => set({ people: !filter.people })}
+		>
+			<Icon name="users" size={14} />
+			{m.filter_people()}
+		</button>
+	</Tooltip>
+	<Tooltip text={m.filter_animals_hint()} below>
+		<button
+			type="button"
+			class="st-chip"
+			aria-pressed={filter.animals}
+			onclick={() => set({ animals: !filter.animals })}
+		>
+			{m.filter_animals()}
+		</button>
+	</Tooltip>
+
 	<SearchSelect
 		icon="camera"
 		label={m.filter_camera()}

@@ -251,7 +251,12 @@ async def get_workers(
     """Workers known to this installation and the progress of module runs on this library."""
     refusals: worker_refusals.WorkerRefusals = request.app.state.worker_refusals
     since = datetime.now(UTC) - timedelta(minutes=settings.worker_active_minutes)
-    workers = await db.scalars(select(Worker).order_by(Worker.last_seen_at.desc()))
+    # A steady order (D-250): the workers at work first, then the others, each by name; not by
+    # the last request, which changed the order at every heartbeat.
+    workers = sorted(
+        await db.scalars(select(Worker)),
+        key=lambda w: (not (w.online and w.last_seen_at >= since), w.name.casefold()),
+    )
     zone, zone_name = schedule.server_zone()
     local_now = datetime.now(zone)
     offset = local_now.utcoffset() or timedelta()

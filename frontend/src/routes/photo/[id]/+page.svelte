@@ -681,13 +681,13 @@
 				<Icon name="chevron-right" />
 			</button>
 		</Tooltip>
-		<Tooltip text={m.photo_timeline()} below>
+		<Tooltip text={m.photo_timeline_hint()} below>
 			<a
-				class="st-iconbtn"
+				class="st-btn st-btn--sm"
 				href={resolve(`/${timelineAt(id, { archived: asset?.archived, locked: asset?.locked })}`)}
-				aria-label={m.photo_timeline()}
 			>
-				<Icon name="calendar" size={18} />
+				<Icon name="calendar" size={14} />
+				{m.photo_timeline()}
 			</a>
 		</Tooltip>
 		<Tooltip text={m.photo_keys()} keys="?" below>
@@ -831,7 +831,7 @@
 							auto={mapConfig.auto}
 							{current}
 							{picked}
-							suggestions={shown}
+							suggestions={mode.viewing ? [] : shown}
 							onpick={(point) => {
 								if (!mode.viewing) pick(point);
 							}}
@@ -1405,8 +1405,8 @@
 	   the place on the right; the place panel is of the work. */
 	.card.view {
 		grid-template-columns: minmax(0, 1fr) 22rem;
-		grid-template-rows: minmax(0, 1fr) 16rem;
-		grid-template-areas: 'photo info' 'photo map';
+		grid-template-rows: 18rem minmax(0, 1fr);
+		grid-template-areas: 'photo map' 'photo info';
 	}
 	.card.view .photo {
 		grid-area: photo;

@@ -13,7 +13,9 @@ const SLOTS: Record<string, number> = {
 	// Turned photos (D-237): no place at all, the color is for the Processing page.
 	orientation: 7,
 	// Street-level images against the photo (D-244): the color is for the Processing page.
-	street: 6
+	street: 6,
+	// People and animals in the photos (D-248): the color is for the Processing page.
+	objects: 8
 };
 
 /** Palette slot of a module (1–8), or null for a module without one. */

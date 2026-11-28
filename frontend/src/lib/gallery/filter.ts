@@ -23,6 +23,8 @@ export const defaultFilter: GalleryFilter = {
 	details_confirmed: false,
 	nearby: false,
 	little_background: false,
+	people: false,
+	animals: false,
 	failed_module: null,
 	failure: null,
 	order: 'newest'
@@ -81,6 +83,8 @@ function fromUrl(
 		details_confirmed: params.get('details_confirmed') === 'true',
 		nearby: params.get('nearby') === 'true',
 		little_background: params.get('little_background') === 'true',
+		people: params.get('people') === 'true',
+		animals: params.get('animals') === 'true',
 		failed_module: params.get('failed_module'),
 		failure: params.get('failed_module') ? params.get('failure') : null,
 		order: oneOf(params.get('order'), ['newest', 'oldest'] as const, defaultFilter.order)
@@ -120,6 +124,8 @@ export function filterToUrl(filter: GalleryFilter): FilterQuery {
 	if (filter.details_confirmed) params.set('details_confirmed', 'true');
 	if (filter.nearby) params.set('nearby', 'true');
 	if (filter.little_background) params.set('little_background', 'true');
+	if (filter.people) params.set('people', 'true');
+	if (filter.animals) params.set('animals', 'true');
 	if (filter.failed_module) {
 		params.set('failed_module', filter.failed_module);
 		if (filter.failure) params.set('failure', filter.failure);
@@ -156,6 +162,8 @@ export function activeFilters(filter: GalleryFilter, mode: UiMode = 'work'): num
 		'details_confirmed',
 		'nearby',
 		'little_background',
+		'people',
+		'animals',
 		'failed_module'
 	];
 	const changed = fields.filter((field) => filter[field] !== defaults[field]).length;

@@ -197,22 +197,27 @@ def test_pairs_compared_before_masks_are_brought_to_them(
     library: Library,  # noqa: F811
 ) -> None:
     query, kotor, budva = library["query.jpg"], library["kotor.jpg"], library["budva.jpg"]
-    near = library["kotor-near.jpg"]
+    near, paris = library["kotor-near.jpg"], library["paris.jpg"]
     compared(signed_in, query, kotor, 150)  # before 0.15: no key
-    compared(signed_in, query, budva, 30)
-    compared(signed_in, query, near, 40)
+    compared(signed_in, query, budva, 120)
+    compared(signed_in, query, near, 90)
+    compared(signed_in, query, paris, 30)
     # Kotor shows a person; Budva nothing; the other photo of Kotor is not looked at yet.
     found(signed_in, query, {})
     found(signed_in, kotor, {"person": {"count": 1, "cover": 0.2}})
     found(signed_in, budva, {"vehicle": {"count": 2, "cover": 0.1}})
+    assert signed_in.get("/api/settings/masks").json() == {"pending": 3}
 
     assert requeue(signed_in) == 1
+    # Too few points to be confirmed either way: the key, at once, whatever the photos show.
+    assert pair(signed_in, query, paris).mask_key == PERSON_KEY
     # Nothing of the groups in either photo: the same answer, only the key.
     assert pair(signed_in, query, budva).mask_key == PERSON_KEY
     # A person in one of them: compared again; waiting for `objects`: left as it is.
     assert queued_others(signed_in, query) == [kotor]
     assert pair(signed_in, query, kotor).mask_key is None
     assert pair(signed_in, query, near).mask_key is None
+    assert signed_in.get("/api/settings/masks").json() == {"pending": 2}
     # Queued once.
     assert requeue(signed_in) == 0
 
@@ -248,6 +253,17 @@ def test_a_photo_compared_again_forgets_its_comparisons(
     assert db_call(signed_in, left) == 0
     # Queued ahead of the background, with its most similar photos (5 by default).
     assert len(queued_others(signed_in, query)) == 5
+
+    # And what is in them, for the masks of the pairs: the photo and the five, ahead too.
+    async def objects_queued(db: Any) -> int:
+        rows = await db.scalars(
+            select(Job).where(
+                Job.module_id == "objects", Job.priority == worker_queue.PRIORITY_USER
+            )
+        )
+        return len(rows.all())
+
+    assert db_call(signed_in, objects_queued) == 6
 
 
 def test_every_comparison_can_be_forgotten(
@@ -312,6 +328,14 @@ def test_little_background_and_the_mask_picture(
         params={"month": "2024-05", "show": ["todo", "with"], "little_background": True},
     ).json()
     assert [item["file_name"] for item in items] == ["query.jpg"]
+
+    def found_with(**params: bool) -> list[str]:
+        query = {"month": "2024-05", "show": ["todo", "with"]} | params
+        return sorted(i["file_name"] for i in signed_in.get("/api/assets", params=query).json())
+
+    assert found_with(people=True) == ["kotor.jpg", "query.jpg"]
+    assert found_with(animals=True) == ["query.jpg"]
+    assert found_with(people=True, animals=True) == ["query.jpg"]
     # Without the animals 0.6 is not enough.
     assert signed_in.put("/api/settings", json={"masks_groups": ["person"]}).is_success
     assert signed_in.get(f"/api/assets/{library['query.jpg']}").json()["little_background"] is False

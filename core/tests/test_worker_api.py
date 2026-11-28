@@ -544,3 +544,18 @@ def test_a_schedule_must_be_a_week_of_hours(signed_in: TestClient) -> None:
     assert signed_in.put(url, json={"schedule": [0] * 6}).status_code == 422
     assert signed_in.put(url, json={"schedule": [1 << 24] * 7}).status_code == 422
     assert signed_in.put(url, json={"schedule": None}).status_code == 404
+
+
+def test_workers_are_listed_in_a_steady_order(signed_in: TestClient) -> None:
+    """The ones at work first, then the others, each by name; not by their last request."""
+    zeta, alpha, gone = (
+        register(signed_in, "zeta"),
+        register(signed_in, "alpha"),
+        register(signed_in, "beta"),
+    )
+    assert signed_in.post("/api/worker/bye", headers=gone).status_code == 204
+    signed_in.post("/api/worker/lease", json={"modules": ["test"]}, headers=zeta)
+
+    names = [w["name"] for w in signed_in.get("/api/library/workers").json()["workers"]]
+    assert names == ["alpha", "zeta", "beta"]
+    del alpha

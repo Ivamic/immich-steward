@@ -505,7 +505,7 @@ class DetailMatch(Base):
     # compared before masks existed). A pair compared with other masks than the account's now
     # is compared again when one of its photos has any of the groups (`steward.masks`).
     masked: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
-    mask_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    mask_key: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
 
 
 class AssetObjects(Base):

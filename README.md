@@ -88,7 +88,8 @@ Available modules:
   [MegaLoc](https://github.com/gmberton/MegaLoc), a model made for recognizing places; on a real
   family library, about half of its suggestions are right within 1 km, and more than eight
   out of ten of its confident ones. How sure a suggestion is also depends on how far apart the
-  most similar photos lie. The search always includes the locations you have set since.
+  most similar photos lie. The search always includes the locations you have set since. Videos
+  take part too, by their cover frame.
 - **Matching details** *(optional worker)* — looks closer at what similar photos found: it
   compares the photo with the most similar ones point by point
   ([ALIKED](https://github.com/Shiaoming/ALIKED) and
@@ -96,6 +97,8 @@ Available modules:
   details with yours is marked as confirmed and shown first: on a real family library such a
   suggestion was right within 1 km 95 times out of 100. A click shows the two photos side by
   side, with lines between the details they share.
+  People and animals are left out before the comparison, so that the same person or dog on two
+  photos does not confirm a place.
 
 To check a place by eye, satellite imagery can be shown under the map: Sentinel-2 by EOX
 (no key), Esri World Imagery or MapTiler Satellite (with your own key). All of them are off
@@ -119,6 +122,11 @@ The gallery shows your photos by month and day and marks the ones with an easy a
 with a location taken minutes before or after, a confident GeoCLIP guess, a similar photo with a
 location. Videos play in the gallery and in the photo card. Everything works on a phone too.
 
+Two modes, switched in the header: **View**, to look at the library — all the photos, the photo
+card large with a small map — and **Work**, to find places. A worker module finds the people and
+animals in every photo and video once; the gallery has the filters *With people* and *With
+animals*.
+
 The **Map** page shows your photos with a location, counted by place on the server; close up the
 places show a photo, and the photos in view are listed beside the map.
 
@@ -139,15 +147,9 @@ Photos in the **locked folder** of Immich can take part too: connected once with
 password, the folder opens in the app with your PIN code; its photos are shown and processed only
 while it is open. Any point opens in **Google Maps** (satellite or Street View) with a click.
 
-### Planned
-
-- **Where exactly the photo was taken**, from the street-level images matched with it: where
-  their views cross.
-- **LLM reasoning** (Img2Loc-style) — a vision-language model reasons over the photo
-  plus the evidence collected by the other modules.
-- **External services** — optional cloud recognizers, one module per service.
-
-New modules can be added later as plugins.
+**Backups** of what you decided (the locations written and their history, marks, groups,
+settings) are made every night into a folder next to `compose.yaml`, and can be downloaded at any
+time.
 
 ## Screenshots
 
@@ -308,7 +310,7 @@ later commit than the translation.
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Stories of how you use the
   app and which photos it fails on are welcome too.
 - **Pull requests** are welcome. For anything bigger than a small fix, please discuss it in an
-  issue or a discussion first, so that your work fits the plans of the project.
+  issue or a discussion first, so that your work fits the project.
 - **Security issues** — please report them privately, see [SECURITY.md](SECURITY.md).
 - **Private matters** — for anything you'd rather not discuss in public, write to
   [ivamic@proton.me](mailto:ivamic@proton.me). Bugs and questions are better in issues and discussions:

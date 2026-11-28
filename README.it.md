@@ -101,6 +101,8 @@ Moduli disponibili:
   di dettagli in comune con la tua è segnato come confermato e mostrato per primo: su una vera
   libreria di famiglia un suggerimento così era giusto entro 1 km 95 volte su 100. Un clic
   mostra le due foto affiancate, con linee tra i dettagli in comune.
+  Persone e animali vengono lasciati fuori prima del confronto, perché la stessa persona o lo
+  stesso cane su due foto non confermi un luogo.
 
 Per controllare un luogo con i propri occhi, sotto la mappa si possono mostrare immagini
 satellitari: Sentinel-2 di EOX (senza chiave), Esri World Imagery o MapTiler Satellite (con la
@@ -126,6 +128,12 @@ con posizione scattata pochi minuti prima o dopo, una stima GeoCLIP affidabile, 
 con posizione. I video si riproducono nella galleria e nella scheda della foto. Tutto funziona
 anche sul telefono.
 
+Due modalità, da cambiare nell'intestazione: **Visione**, per guardare la libreria — tutte le
+foto, la scheda della foto in grande con una piccola mappa — e **Lavoro**, per trovare i luoghi.
+Un modulo del worker trova una volta le persone e gli animali di ogni foto e video; la galleria ha
+i filtri *Con persone* e *Con animali*. Le foto simili e il confronto dei dettagli guardano anche
+i video, dalla loro copertina.
+
 La pagina **Mappa** mostra le tue foto con posizione, contate per luogo sul server; da vicino i
 luoghi mostrano una foto, e le foto inquadrate sono elencate accanto alla mappa.
 
@@ -148,15 +156,9 @@ tua password di Immich, la cartella si apre nell'app con il tuo PIN; le sue foto
 elaborate solo mentre è aperta. Ogni punto si apre con un clic in **Google Maps** (satellite o
 Street View).
 
-### In programma
-
-- **Dove è stata scattata esattamente la foto**, dalle immagini della strada che corrispondono:
-  dove le loro direzioni si incrociano.
-- **Ragionamento con un LLM** (sul modello di Img2Loc) — un modello visione-linguaggio ragiona
-  sulla foto e sugli indizi raccolti dagli altri moduli.
-- **Servizi esterni** — riconoscimento facoltativo nel cloud, un modulo per servizio.
-
-In futuro si potranno aggiungere nuovi moduli come plugin.
+I **backup** di ciò che hai deciso (i luoghi scritti e la loro cronologia, i segni, i gruppi, le
+impostazioni) si fanno ogni notte in una cartella accanto a `compose.yaml` e si possono scaricare
+in qualsiasi momento.
 
 ## Screenshot
 
@@ -242,7 +244,7 @@ La [documentazione](docs/README.md) (in inglese) spiega tutto passo per passo:
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Sono benvenuti anche i
   racconti di come usi l'app e delle foto su cui sbaglia.
 - **Le pull request** sono benvenute. Per tutto ciò che va oltre una piccola correzione,
-  parlane prima in una issue o in una discussione, così il tuo lavoro si accorda con i piani del
+  parlane prima in una issue o in una discussione, così il tuo lavoro si accorda con il
   progetto.
 - **Problemi di sicurezza** — segnalali in privato, vedi [SECURITY.md](SECURITY.md).
 - **Questioni private** — per tutto ciò che preferisci non discutere in pubblico, scrivi a

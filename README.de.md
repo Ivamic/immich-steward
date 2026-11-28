@@ -104,6 +104,8 @@ Verfügbare Module:
   deinem gemeinsam hat, wird als bestätigt markiert und zuerst gezeigt: In einer echten
   Familienmediathek lag ein solcher Vorschlag in 95 von 100 Fällen auf 1 km genau richtig. Ein
   Klick zeigt beide Fotos nebeneinander, mit Linien zwischen den gemeinsamen Details.
+  Menschen und Tiere bleiben beim Vergleich außen vor, damit dieselbe Person oder derselbe Hund
+  auf zwei Fotos keinen Ort bestätigt.
 
 Um einen Ort mit eigenen Augen zu prüfen, lassen sich Satellitenbilder unter der Karte
 anzeigen: Sentinel-2 von EOX (ohne Schlüssel), Esri World Imagery oder MapTiler Satellite (mit
@@ -130,6 +132,12 @@ Foto mit Standort wenige Minuten davor oder danach, eine sichere GeoCLIP-Schätz
 Foto mit Standort. Videos spielen in der Galerie und in der Fotokarte. Alles funktioniert auch
 auf dem Handy.
 
+Zwei Modi, umgeschaltet in der Kopfzeile: **Ansehen**, um die Mediathek anzusehen — alle Fotos,
+die Fotokarte groß mit einer kleinen Karte — und **Arbeiten**, um Orte zu finden. Ein Worker-Modul
+findet einmal die Menschen und Tiere auf jedem Foto und Video; die Galerie hat die Filter *Mit
+Menschen* und *Mit Tieren*. Ähnliche Fotos und der Detailabgleich sehen auch Videos an, über ihr
+Titelbild.
+
 Die Seite **Karte** zeigt deine Fotos mit Standort, auf dem Server nach Orten gezählt; aus der Nähe
 zeigen die Orte ein Foto, und die Fotos im Ausschnitt stehen neben der Karte.
 
@@ -153,15 +161,9 @@ verbunden, öffnet sich der Ordner in der App mit deiner PIN; seine Fotos werden
 verarbeitet, solange er offen ist. Jeder Punkt öffnet sich mit einem Klick in **Google Maps**
 (Satellit oder Street View).
 
-### Geplant
-
-- **Wo genau das Foto aufgenommen wurde**, aus den passenden Straßenbildern: wo sich ihre
-  Blickrichtungen kreuzen.
-- **Schlussfolgern mit einem LLM** (im Stil von Img2Loc) — ein Bild-Sprach-Modell denkt über das
-  Foto und die von den anderen Modulen gesammelten Hinweise nach.
-- **Externe Dienste** — optionale Cloud-Erkennung, ein Modul pro Dienst.
-
-Neue Module können später als Plugins hinzukommen.
+**Sicherungen** dessen, was du entschieden hast (die geschriebenen Orte und ihr Verlauf,
+Markierungen, Gruppen, Einstellungen), entstehen jede Nacht in einem Ordner neben `compose.yaml`
+und lassen sich jederzeit herunterladen.
 
 ## Screenshots
 
@@ -248,8 +250,8 @@ Die [Dokumentation](docs/README.md) (auf Englisch) erklärt alles Schritt für S
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Berichte, wie du die App
   nutzt und bei welchen Fotos sie scheitert, sind ebenfalls willkommen.
 - **Pull Requests** sind willkommen. Bei allem, was über eine kleine Korrektur hinausgeht,
-  besprich es bitte zuerst in einem Issue oder einer Diskussion, damit deine Arbeit zu den Plänen
-  des Projekts passt.
+  besprich es bitte zuerst in einem Issue oder einer Diskussion, damit deine Arbeit zum Projekt
+  passt.
 - **Sicherheitsprobleme** — bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 - **Vertrauliches** — für alles, was du nicht öffentlich besprechen möchtest, schreib an
   [ivamic@proton.me](mailto:ivamic@proton.me). Fehler und Fragen gehören besser in Issues und Diskussionen:

@@ -7,6 +7,9 @@ between releases.
 
 ## [Unreleased]
 
+People and animals left out of the matching details, View and Work, nightly backups, and hints
+for videos.
+
 ### Added
 
 - **Other open-source projects**: a link on the About page to [ivamic.github.io](https://ivamic.github.io),
@@ -49,6 +52,10 @@ between releases.
 - **Map, close up**: the pictures of places stood off their places, the more the more of them
   were in view (each moved down by the ones before it). They now stand where the photo shown on
   them was taken (not on the average of the photos of the place).
+
+### Security
+
+- Dependencies were checked before the release (pip-audit, pnpm audit): nothing was found.
 
 ### Upgrade notes
 

@@ -104,6 +104,8 @@ Modules disponibles :
   centaine de détails avec la vôtre est marquée comme confirmée et affichée en premier : sur
   une vraie photothèque familiale, une telle suggestion était juste à 1 km près 95 fois sur
   100. Un clic montre les deux photos côte à côte, avec des lignes entre les détails communs.
+  Les personnes et les animaux sont laissés de côté avant la comparaison, pour que la même
+  personne ou le même chien sur deux photos ne confirme pas un lieu.
 
 Pour vérifier un lieu de ses propres yeux, des images satellite peuvent être affichées sous la
 carte : Sentinel-2 d'EOX (sans clé), Esri World Imagery ou MapTiler Satellite (avec votre propre
@@ -130,6 +132,13 @@ une photo avec un lieu prise quelques minutes avant ou après, une estimation Ge
 photo similaire avec un lieu. Les vidéos se lisent dans la galerie et dans la fiche photo. Tout
 fonctionne aussi sur un téléphone.
 
+Deux modes, à changer dans l'en-tête : **Consulter**, pour regarder la photothèque — toutes
+les photos, la fiche photo en grand avec une petite carte — et **Travailler**, pour trouver les
+lieux. Un module du worker trouve une fois les personnes et les animaux de chaque photo et
+vidéo ; la galerie a les filtres *Avec des personnes* et *Avec des animaux*. Les photos
+similaires et la comparaison des détails regardent aussi les vidéos, par leur image de
+couverture.
+
 La page **Carte** montre vos photos avec un lieu, comptées par endroit sur le serveur ; de près, les
 endroits montrent une photo, et les photos à l'écran sont listées à côté de la carte.
 
@@ -153,16 +162,9 @@ votre mot de passe Immich, le dossier s'ouvre dans l'application avec votre code
 sont affichées et traitées que tant qu'il est ouvert. Tout point s'ouvre d'un clic dans **Google
 Maps** (satellite ou Street View).
 
-### Prévu
-
-- **L'endroit exact de la prise de vue**, d'après les images de rue concordantes : là où leurs
-  directions se croisent.
-- **Raisonnement par LLM** (dans l'esprit d'Img2Loc) — un modèle vision-langage raisonne sur la
-  photo et sur les indices rassemblés par les autres modules.
-- **Services externes** — des services de reconnaissance en ligne facultatifs, un module par
-  service.
-
-De nouveaux modules pourront être ajoutés plus tard sous forme d'extensions.
+Des **sauvegardes** de ce que vous avez décidé (les lieux écrits et leur historique, les marques,
+les groupes, les réglages) sont faites chaque nuit dans un dossier à côté de `compose.yaml`, et
+peuvent être téléchargées à tout moment.
 
 ## Captures d'écran
 
@@ -248,8 +250,8 @@ La [documentation](docs/README.md) (en anglais) explique tout pas à pas :
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Les récits sur votre façon
   d'utiliser l'application et sur les photos où elle échoue sont aussi les bienvenus.
 - **Les pull requests** sont les bienvenues. Pour tout ce qui dépasse une petite correction,
-  parlez-en d'abord dans une issue ou une discussion, afin que votre travail s'inscrive dans les
-  projets du dépôt.
+  parlez-en d'abord dans une issue ou une discussion, afin que votre travail s'inscrive dans le
+  projet.
 - **Problèmes de sécurité** — merci de les signaler en privé, voir [SECURITY.md](SECURITY.md).
 - **Questions privées** — pour tout ce que vous préférez ne pas aborder publiquement, écrivez à
   [ivamic@proton.me](mailto:ivamic@proton.me). Pour les bugs et les questions, les issues et les discussions

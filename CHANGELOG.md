@@ -16,13 +16,15 @@ Faster matching of details, and a compass on the maps.
 - **The cache of the worker**: the distinctive points of a photo and its map of people and
   animals are kept, in memory and on the disk of the worker, and taken from there the next time
   the photo is compared. The answers are exactly the same. A comparison with 20 photos that comes
-  again: from 3.5 s to 1 s with a graphics card, from 71 s to 10 s on a CPU. On by default
+  again: 0.7 s with a graphics card (7 s in 0.15.0), 10 s on a CPU (71 s). On by default
   (512 MB of memory, 2 GB on the disk, in the models volume, never more than a third of its free
   space); the photos of the locked folder are never written to the disk. See
   [the cache of the worker](https://github.com/Ivamic/immich-steward/blob/main/docs/workers.md#the-cache-of-the-worker).
 - **People and animals in the details**: the masks are grown about 100 times faster, with the very
-  same pixels; with a graphics card a comparison with 20 photos took 7 s, now 3.5 s even without
-  the cache.
+  same pixels.
+- **The geometry of the pairs** is checked on the CPU while the graphics card matches the next pair,
+  and the photos are read ahead. Together with the masks: a comparison with 20 photos seen for the
+  first time takes 2.6 s with a graphics card instead of 7 s.
 - The worker writes to its log where the time of a comparison went (reading, points, masks,
   matching, geometry) and how much came from the cache.
 

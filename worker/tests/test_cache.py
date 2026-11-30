@@ -54,7 +54,7 @@ def test_the_same_arrays_come_back_from_memory_and_from_the_disk(tmp_path: Path)
     for key, value in POINTS.items():
         assert kept[key].dtype == value.dtype
         assert np.array_equal(kept[key], value)
-    assert again.tally.found == {"points": [1, 1]}
+    assert again.tally.found == {"points": [1, 1, 1]}  # from the disk
 
 
 def test_memory_keeps_the_recently_used_within_its_limit(tmp_path: Path) -> None:

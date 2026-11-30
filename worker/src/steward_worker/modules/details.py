@@ -20,6 +20,7 @@ import hashlib
 import io
 import logging
 from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -76,6 +77,20 @@ class Picture:
         self.variant = variant
         self._make = make
         self._rgb: Any = None
+        self._ahead: Future[Any] | None = None
+
+    def read_ahead(self, pool: ThreadPoolExecutor, timed: Callable[[str], Any]) -> None:
+        """Starts reading the image in the pool, while the GPU works on other images."""
+
+        def make() -> Any:
+            with timed("read"):
+                return self._make()
+
+        self._ahead = pool.submit(make)
+
+    @property
+    def read_ahead_started(self) -> bool:
+        return self._ahead is not None
 
     @classmethod
     def of(cls, image: bytes) -> "Picture":
@@ -85,7 +100,7 @@ class Picture:
     def rgb(self) -> Any:
         """The image as a PIL image in RGB; PermanentError when it cannot be read."""
         if self._rgb is None:
-            self._rgb = self._make()
+            self._rgb = self._ahead.result() if self._ahead is not None else self._make()
         return self._rgb
 
 
@@ -129,6 +144,8 @@ class DetailsModule:
         # YOLO26-seg for the masks, loaded on the first job that asks for them.
         self._objects: Any = None
         self._cache: FeatureCache | None = options.cache
+        # CPU work beside the GPU: reading images ahead and the geometry of the pairs.
+        self._pool: ThreadPoolExecutor | None = None
 
     @staticmethod
     def _weights_dir() -> Path:
@@ -170,6 +187,9 @@ class DetailsModule:
     def unload(self) -> None:
         self._extractor = None
         self._matcher = None
+        if self._pool is not None:
+            self._pool.shutdown(wait=True)
+            self._pool = None
         if self._objects is not None:
             self._objects.unload()
             self._objects = None
@@ -209,16 +229,40 @@ class DetailsModule:
 
                 torch.cuda.synchronize()
 
+    @contextlib.contextmanager
+    def _timed_cpu(self, part: str) -> Iterator[None]:
+        """Timing of work in the pool (no GPU to wait for there)."""
+        if self._cache is None:
+            yield
+            return
+        with self._cache.tally.timed(part):
+            yield
+
     def _read(self, picture: Picture) -> Any:
+        if picture.read_ahead_started:
+            with self._timed("waiting for reading"):
+                return picture.rgb
         with self._timed("read"):
             return picture.rgb
+
+    def _cpu(self) -> ThreadPoolExecutor:
+        if self._pool is None:
+            self._pool = ThreadPoolExecutor(
+                max_workers=max(1, self._options.threads), thread_name_prefix="details"
+            )
+        return self._pool
+
+    @staticmethod
+    def _points_variant(picture: Picture) -> str:
+        tag = f"aliked:{SIDE}:{MAX_KEYPOINTS}:{DetailsModule.version}:{ALIKED_TAG}"
+        return f"{picture.variant}|{tag}"
 
     def points(self, picture: Picture) -> dict[str, Any]:
         """The distinctive points of an image, from the cache when it has them: the very same
         tensors as counted anew."""
         import torch
 
-        variant = f"{picture.variant}|aliked:{SIDE}:{MAX_KEYPOINTS}:{self.version}:{ALIKED_TAG}"
+        variant = self._points_variant(picture)
         kept = self._cache.get("points", picture.source, variant) if self._cache else None
         if kept is not None:
             # A copy: the matcher must not change what the cache keeps.
@@ -231,26 +275,52 @@ class DetailsModule:
             self._cache.put("points", picture.source, variant, arrays)
         return found
 
-    def match_points(self, first: dict[str, Any], second: dict[str, Any]) -> tuple[Any, Any, Any]:
-        """The points paired up, in the pixels of each copy, and which of the pairs fit one
-        geometry."""
+    def _glue(self, first: dict[str, Any], second: dict[str, Any]) -> tuple[Any, Any]:
+        """The points paired up by LightGlue, in the pixels of each copy."""
         import torch
-
-        from steward_worker.modules.geometry import geometry_inliers
 
         assert self._matcher is not None, "load() first"
         with self._timed("LightGlue"), torch.inference_mode():
             pairs = self._matcher({"image0": first, "image1": second})["matches"][0]
             a = first["keypoints"][0][pairs[:, 0]].cpu().numpy()
             b = second["keypoints"][0][pairs[:, 1]].cpu().numpy()
-        with self._timed("geometry"):
-            agree = geometry_inliers(a, b)
-        return a, b, agree
+        return a, b
+
+    def _geometry(self, a: Any, b: Any) -> Any:
+        from steward_worker.modules.geometry import geometry_inliers
+
+        with self._timed_cpu("geometry"):
+            return geometry_inliers(a, b)
+
+    def match_points(self, first: dict[str, Any], second: dict[str, Any]) -> tuple[Any, Any, Any]:
+        """The points paired up, in the pixels of each copy, and which of the pairs fit one
+        geometry."""
+        a, b = self._glue(first, second)
+        return a, b, self._geometry(a, b)
 
     def match(self, first: dict[str, Any], second: dict[str, Any]) -> PairMatch:
+        a, b = self._glue(first, second)
+        return self._pair(first, second, a, b, self._geometry(a, b))
+
+    def _match_later(
+        self, first: dict[str, Any], second: dict[str, Any], masked: bool | None
+    ) -> Future[PairMatch]:
+        """LightGlue now, on the GPU; the geometry in the pool, while the GPU goes on with the
+        next pair. The same answer as `match`."""
+        a, b = self._glue(first, second)
+
+        def finish() -> PairMatch:
+            found = self._pair(first, second, a, b, self._geometry(a, b))
+            return found if masked is None else replace(found, masked=masked)
+
+        return self._cpu().submit(finish)
+
+    @staticmethod
+    def _pair(
+        first: dict[str, Any], second: dict[str, Any], a: Any, b: Any, agree: Any
+    ) -> PairMatch:
         import numpy as np
 
-        a, b, agree = self.match_points(first, second)
         wa, ha = first["image_size"][0].tolist()
         wb, hb = second["image_size"][0].tolist()
         # The points come sorted by their place in the photo: every n-th of the pairs, so that
@@ -276,29 +346,37 @@ class DetailsModule:
         groups = list((masks or {}).get("groups") or [])
         grow = int((masks or {}).get("grow", MASK_GROW))
         first = Picture.of(image)
+        pictures = [Picture.of(other) for other in others]
+        # The images whose points are not kept are read ahead, beside the GPU.
+        for picture in pictures:
+            if self._cache is None or not self._cache.has(
+                "points", picture.source, self._points_variant(picture)
+            ):
+                picture.read_ahead(self._cpu(), self._timed_cpu)
         photo = self.points(first)
         photo_kept = self._masked(first, photo, groups, grow) if groups else None
-        results: list[PairMatch | None] = []
-        for other in others:
+        # The geometry of each pair is counted in the pool while the GPU takes the next one.
+        results: list[Future[PairMatch] | PairMatch | None] = []
+        for picture in pictures:
             try:
-                picture = Picture.of(other)
                 found = self.points(picture)
                 if not groups:
-                    results.append(self.match(photo, found))
+                    results.append(self._match_later(photo, found, None))
                     continue
                 other_kept = self._masked(picture, found, groups, grow)
                 if photo_kept is None and other_kept is None:
-                    results.append(replace(self.match(photo, found), masked=False))
+                    results.append(self._match_later(photo, found, False))
                     continue
                 one, two = photo_kept or photo, other_kept or found
                 if min(len(one["keypoints"][0]), len(two["keypoints"][0])) < MIN_POINTS:
                     # Next to nothing left outside the masks: no sign of one place.
                     results.append(PairMatch(matches=0, inliers=0, masked=True))
                     continue
-                results.append(replace(self.match(one, two), masked=True))
+                results.append(self._match_later(one, two, True))
             except PermanentError:
                 results.append(None)
-        return results
+        with self._timed_cpu("waiting for geometry"):
+            return [r.result() if isinstance(r, Future) else r for r in results]
 
     def _masked(
         self, picture: Picture, features: dict[str, Any], groups: list[str], grow: int

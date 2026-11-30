@@ -430,8 +430,8 @@ Matching details compares a photo with up to twenty others, and the same photos 
 the photos around them. The worker keeps what the models found in each of them — its distinctive
 points and the map of people, animals and vehicles — and the next time takes them from there
 instead of counting them again. The answers are exactly the same; a comparison that comes again
-takes a fraction of the time (measured on 20 photos: from 3.5 s to 1 s with a graphics card, from
-71 s to 10 s on a CPU).
+takes a fraction of the time (measured on 20 photos: 0.7 s with a graphics card instead of 2.6 s,
+10 s on a CPU instead of 71 s).
 
 - **Where.** In the memory of the worker (`STEWARD_WORKER_CACHE_MEMORY_MB`, 512 MB) and on its
   disk (`STEWARD_WORKER_CACHE_DISK_MB`, 2 GB), so that it lasts across restarts: in Docker in the

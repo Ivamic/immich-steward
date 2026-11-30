@@ -56,14 +56,20 @@ def digest(data: bytes) -> str:
 
 
 class Tally:
-    """Where the time of one job went, and how much came from the cache: one line in the log."""
+    """Where the time of one job went, and how much came from the cache: one line in the log.
+
+    Parts done in other threads at the same time (the geometry beside the GPU) are counted each
+    in full: together they may take longer than the job."""
 
     def __init__(self) -> None:
+        self._lock = threading.Lock()
         self.reset()
 
     def reset(self) -> None:
         self.seconds: dict[str, float] = {}
-        self.found: dict[str, list[int]] = {}  # kind -> [from the cache, asked]
+        self.found: dict[
+            str, list[int]
+        ] = {}  # kind -> [from the cache, of them from the disk, asked]
 
     @contextlib.contextmanager
     def timed(self, part: str) -> Iterator[None]:
@@ -71,16 +77,23 @@ class Tally:
         try:
             yield
         finally:
-            self.seconds[part] = self.seconds.get(part, 0.0) + time.perf_counter() - started
+            spent = time.perf_counter() - started
+            with self._lock:
+                self.seconds[part] = self.seconds.get(part, 0.0) + spent
 
-    def count(self, kind: str, hit: bool) -> None:
-        entry = self.found.setdefault(kind, [0, 0])
-        entry[0] += int(hit)
-        entry[1] += 1
+    def count(self, kind: str, hit: bool, disk: bool = False) -> None:
+        with self._lock:
+            entry = self.found.setdefault(kind, [0, 0, 0])
+            entry[0] += int(hit)
+            entry[1] += int(hit and disk)
+            entry[2] += 1
 
     def line(self) -> str:
         parts = [f"{part} {seconds:.2f} s" for part, seconds in self.seconds.items()]
-        parts += [f"{kind} {hits}/{asked} cached" for kind, (hits, asked) in self.found.items()]
+        parts += [
+            f"{kind} {hits}/{asked} cached ({disk} from the disk)"
+            for kind, (hits, disk, asked) in self.found.items()
+        ]
         return ", ".join(parts)
 
 
@@ -192,6 +205,13 @@ class FeatureCache:
     def _name(kind: str, source: str, variant: str) -> str:
         return f"{kind}-{digest(f'{source}|{variant}'.encode())[:40]}.npz"
 
+    def has(self, kind: str, source: str, variant: str) -> bool:
+        """Whether `get` would likely find it (a file may still turn out unreadable); not
+        counted, and the order of use stays."""
+        name = self._name(kind, source, variant)
+        with self._lock:
+            return name in self._memory or (self._folder is not None and name in self._files)
+
     def get(self, kind: str, source: str, variant: str) -> dict[str, Any] | None:
         """The arrays counted from the image `source` (its digest) with `variant`, or None."""
         name = self._name(kind, source, variant)
@@ -215,7 +235,7 @@ class FeatureCache:
                 self._files.move_to_end(name)
             if arrays is not None:
                 self._remember(name, arrays)
-        self.tally.count(kind, arrays is not None)
+        self.tally.count(kind, arrays is not None, disk=True)
         return arrays
 
     def put(self, kind: str, source: str, variant: str, arrays: dict[str, Any]) -> None:

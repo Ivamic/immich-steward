@@ -2,6 +2,7 @@
 """The cache of what the models found in images (D-258, D-262)."""
 
 import asyncio
+import errno
 import io
 import os
 from collections.abc import Sequence
@@ -13,7 +14,8 @@ import pytest
 from test_details import PairStub
 from test_runner import FakeCore, make_worker
 
-from steward_worker.cache import FORMAT, FeatureCache, digest
+import steward_worker.cache as cache_module
+from steward_worker.cache import FORMAT, MB, FeatureCache, digest
 from steward_worker.modules import ModuleOptions, PairMatch
 
 POINTS = {
@@ -21,6 +23,12 @@ POINTS = {
     "descriptors": np.linspace(-1, 1, 1280, dtype=np.float32).reshape(1, 10, 128),
     "image_size": np.array([[1024.0, 768.0]], dtype=np.float32),
 }
+
+
+@pytest.fixture(autouse=True)
+def small_disks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The tests use limits of a few MB: below the real minimum of the disk."""
+    monkeypatch.setattr(cache_module, "DISK_MIN_MB", 0)
 
 
 def files(cache: FeatureCache) -> list[str]:
@@ -134,6 +142,69 @@ def test_label_maps_are_compressed(tmp_path: Path) -> None:
     kept = FeatureCache(0, 16, tmp_path).get("labels", "a", "1024x768")
     assert kept is not None
     assert np.array_equal(kept["labels"], labels)
+
+
+# --- The free space on the disk ----------------------------------------------------------------
+
+
+def test_the_disk_gets_at_most_a_third_of_the_free_space(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cache_module, "DISK_MIN_MB", 4)
+    free = {"bytes": 300 * MB}
+    cache = FeatureCache(0, 50, tmp_path, free_space=lambda _: free["bytes"])
+    assert cache._disk_limit == 50 * MB  # plenty of room: as asked
+
+    free["bytes"] = 30 * MB
+    cache = FeatureCache(0, 50, tmp_path, free_space=lambda _: free["bytes"])
+    assert cache._disk_limit == 10 * MB  # a third of it
+    for name in "abc":
+        cache.put("points", name, "", POINTS)
+    assert len(files(cache)) == 3
+
+    # The free space shrinks while it runs: looked at again after a minute, the oldest go.
+    free["bytes"] = 0
+    cache._checked -= cache_module.CHECK_EVERY_S
+    cache.put("points", "d", "", POINTS)
+    cache.flush()
+    assert cache._disk_limit == 0  # a third of what the cache takes is below the minimum
+    assert files(cache) == []
+    assert cache.get("points", "d", "") is None  # memory is off as well here
+
+    # Space again: the disk is used again.
+    free["bytes"] = 300 * MB
+    cache._checked -= cache_module.CHECK_EVERY_S
+    cache.put("points", "e", "", POINTS)
+    assert len(files(cache)) == 1
+
+
+def test_too_little_free_space_keeps_to_memory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(cache_module, "DISK_MIN_MB", 256)
+    cache = FeatureCache(16, 2048, tmp_path, free_space=lambda _: 600 * MB)
+    cache.put("points", "a", "", POINTS)
+    assert files(cache) == []
+    assert cache.get("points", "a", "") is not None
+
+
+def test_a_full_disk_turns_the_disk_off(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cache = FeatureCache(16, 16, tmp_path)
+    cache.put("points", "a", "", POINTS)
+    assert len(files(cache)) == 1
+
+    def full(*args: Any, **kwargs: Any) -> None:
+        raise OSError(errno.ENOSPC, "No space left on device")
+
+    monkeypatch.setattr(np, "savez", full)
+    cache.put("points", "b", "", POINTS)
+    # The cache gives its space back and keeps to memory.
+    assert files(cache) == []
+    assert cache.get("points", "b", "") is not None
+    monkeypatch.undo()
+    cache._checked -= cache_module.CHECK_EVERY_S
+    cache.put("points", "c", "", POINTS)
+    assert files(cache) == []  # until a restart
 
 
 # --- The worker: the photos of the locked folder are marked for the module's run --------------

@@ -437,7 +437,9 @@ takes a fraction of the time (measured on 20 photos: from 3.5 s to 1 s with a gr
   disk (`STEWARD_WORKER_CACHE_DISK_MB`, 2 GB), so that it lasts across restarts: in Docker in the
   models volume (`/models/cache`), from source in `~/.cache/steward-worker/cache`
   (`STEWARD_WORKER_CACHE_DIR`). A photo takes about 1 MB; the least recently used go first.
-  `0` turns either off.
+  `0` turns either off. The cache takes at most a third of the free space of that disk (looked at
+  once a minute): with less than about 750 MB free it keeps to memory, and if the disk runs full
+  it gives its space back until the worker restarts.
 - **What is in it.** Numbers computed from the photos (points and their descriptions, label
   maps), named by a hash of the image: no photos, no names, no places. The photos of the
   **locked folder** of Immich are never written to the disk: the app marks them, and the worker

@@ -9,9 +9,13 @@ The same arrays come back, so the numbers of matches stay exactly as they were.
 
 Two places, both on by default and both limited in size: the memory of the worker, and a folder
 on its disk (in the models volume in Docker), so that they last across restarts. The least
-recently used go first. A photo of the locked folder of Immich is kept in memory only: the core
-marks its image with `Cache-Control: no-store` (D-262), and a copy of it found on the disk, kept
-before the photo was locked, is removed.
+recently used go first. The disk gets at most a third of the space there is for it (free, plus
+what the cache takes itself), checked at the start and then at most once a minute while it
+writes; below DISK_MIN_MB, or once the disk turned out full, the cache keeps to memory.
+
+A photo of the locked folder of Immich is kept in memory only: the core marks its image with
+`Cache-Control: no-store` (D-262), and a copy of it found on the disk, kept before the photo was
+locked, is removed.
 
 On the disk each entry is a NumPy `.npz` file, read without pickle; a file that cannot be read is
 counted anew and replaced. Files are written by a thread of their own, so that the models do not
@@ -20,14 +24,16 @@ always safe.
 """
 
 import contextlib
+import errno
 import hashlib
 import logging
 import os
 import queue
+import shutil
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
@@ -38,6 +44,11 @@ FORMAT = "v1"
 MB = 1024 * 1024
 # Entries waiting to be written to the disk; more are not written (they stay in memory).
 WRITES_WAITING = 64
+# The disk gets at most this part of the space there is for it, and nothing when that is less
+# than DISK_MIN_MB; the free space is looked at once in this many seconds at most.
+FREE_SHARE = 3
+DISK_MIN_MB = 256
+CHECK_EVERY_S = 60.0
 
 
 def digest(data: bytes) -> str:
@@ -77,10 +88,21 @@ class FeatureCache:
     """Arrays by the image they were counted from: in memory and on the disk, each up to its
     limit in MB (0 turns it off). Safe to use from several threads."""
 
-    def __init__(self, memory_mb: float, disk_mb: float, folder: Path | None) -> None:
+    def __init__(
+        self,
+        memory_mb: float,
+        disk_mb: float,
+        folder: Path | None,
+        free_space: Callable[[Path], int] | None = None,
+    ) -> None:
         self._memory_limit = int(memory_mb * MB)
-        self._disk_limit = int(disk_mb * MB) if folder is not None else 0
-        self._folder = folder / FORMAT if folder is not None and self._disk_limit > 0 else None
+        # As asked, and as the free space allows (DISK_MIN_MB and FREE_SHARE).
+        self._asked = int(disk_mb * MB) if folder is not None else 0
+        self._disk_limit = self._asked
+        self._folder = folder / FORMAT if folder is not None and self._asked > 0 else None
+        self._free_space = free_space or (lambda path: shutil.disk_usage(path).free)
+        self._checked = 0.0
+        self._disk_full = False
         self._lock = threading.Lock()
         self._memory: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
         self._memory_size = 0
@@ -117,14 +139,43 @@ class FeatureCache:
         for _, name, size in sorted(found):
             self._files[name] = size
             self._disk_size += size
-        self._trim_disk()
+        self._fit_disk(quiet=True)
         log.info(
-            "cache: %d MB in memory, %d MB on the disk in %s (%d MB used)",
+            "cache: %d MB in memory, %d MB on the disk in %s (%d MB asked, %d MB used)",
             self._memory_limit // MB,
             self._disk_limit // MB,
             folder,
+            self._asked // MB,
             self._disk_size // MB,
         )
+        if self._disk_limit < self._asked:
+            log.info("cache: the disk gets at most a third of the free space there")
+
+    def _fit_disk(self, quiet: bool = False) -> None:
+        """The limit on the disk: as asked, but at most a third of the space there is for it
+        (free, plus what the cache takes itself), and none below DISK_MIN_MB; what is over it
+        goes. One look at the free space (well under a millisecond)."""
+        assert self._folder is not None
+        self._checked = time.monotonic()
+        try:
+            free = self._free_space(self._folder)
+        except OSError:
+            return
+        with self._lock:
+            room = (free + self._disk_size) // FREE_SHARE
+            limit = 0 if self._disk_full else min(self._asked, room)
+            if limit < DISK_MIN_MB * MB:
+                limit = 0
+            before, self._disk_limit = self._disk_limit, limit
+            self._trim_disk()
+        if quiet:
+            return
+        if limit == 0 < before:
+            log.warning("cache: too little free space on the disk, memory only for now")
+        elif before == 0 < limit:
+            log.info("cache: free space again, %d MB on the disk", limit // MB)
+        elif limit < before * 0.9:
+            log.info("cache: less free space, %d MB on the disk", limit // MB)
 
     @contextlib.contextmanager
     def private(self, digests: Iterable[str]) -> Iterator[None]:
@@ -173,6 +224,10 @@ class FeatureCache:
             private = source in self._private
             self._remember(name, arrays)
         if private or self._folder is None:
+            return
+        if time.monotonic() - self._checked >= CHECK_EVERY_S:
+            self._fit_disk()
+        if self._disk_limit <= 0:
             return
         if self._writer is None:
             self._writer = threading.Thread(target=self._write_on, name="cache-writer", daemon=True)
@@ -227,6 +282,8 @@ class FeatureCache:
         import numpy as np
 
         assert self._folder is not None
+        if self._disk_limit <= 0:  # turned off since it was asked for
+            return
         path = self._folder / name
         temporary = path.with_name(f"{name}.{threading.get_ident()}.tmp")
         try:
@@ -239,9 +296,15 @@ class FeatureCache:
             os.replace(temporary, path)
             size = path.stat().st_size
         except OSError as exc:
-            log.warning("cache: cannot write to %s (%s)", self._folder, exc)
             with contextlib.suppress(OSError):
                 temporary.unlink()
+            if exc.errno == errno.ENOSPC:
+                # Full: the cache gives its space back and keeps to memory until a restart.
+                self._disk_full = True
+                log.warning("cache: the disk is full, memory only until the worker restarts")
+                self._fit_disk(quiet=True)
+            else:
+                log.warning("cache: cannot write to %s (%s)", self._folder, exc)
             return
         with self._lock:
             old = self._files.pop(name, None)

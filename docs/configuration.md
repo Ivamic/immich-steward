@@ -212,7 +212,7 @@ These apply to the worker started with `docker compose --profile worker up -d`.
 | `STEWARD_WORKER_ONE_MODEL` | `false` | `true`: one model in memory at a time. The worker then finishes one module's photos before it loads the other model; a memory limit of `4g` is enough. |
 | `STEWARD_WORKER_MEMORY_LIMIT` | `6g` | The memory limit of the worker container. |
 | `STEWARD_WORKER_CACHE_MEMORY_MB` | `512` | Memory for the [cache of the worker](workers.md#the-cache-of-the-worker): what the models found in a photo, kept for the next time it is compared. `0`: off. |
-| `STEWARD_WORKER_CACHE_DISK_MB` | `2048` | Disk space for the same cache, in the models volume (`/models/cache`), so that it outlasts restarts. `0`: off. |
+| `STEWARD_WORKER_CACHE_DISK_MB` | `2048` | Disk space for the same cache, in the models volume (`/models/cache`), so that it outlasts restarts; at most a third of the free space there. `0`: off. |
 
 ## Worker on another computer
 
@@ -233,7 +233,7 @@ A worker started with `docker run` or from source is configured with environment
 | `STEWARD_WORKER_DEVICE` | `--device` | `auto` | Where the models run: `auto` (an NVIDIA graphics card when there is one), `cpu` or `cuda`. |
 | `STEWARD_WORKER_ID_FILE` | `--id-file` | see the note | A file that keeps the id of the worker across restarts. In Docker: `/models/steward-worker.id`; from source: `~/.cache/steward-worker/<name>.id`. |
 | `STEWARD_WORKER_CACHE_MEMORY_MB` | `--cache-memory` | `512` | Memory for the [cache of the worker](workers.md#the-cache-of-the-worker). `0`: off. |
-| `STEWARD_WORKER_CACHE_DISK_MB` | `--cache-disk` | `2048` | Disk space for the same cache, kept across restarts. `0`: off. |
+| `STEWARD_WORKER_CACHE_DISK_MB` | `--cache-disk` | `2048` | Disk space for the same cache, kept across restarts; at most a third of the free space there. `0`: off. |
 | `STEWARD_WORKER_CACHE_DIR` | `--cache-dir` | see the note | The folder of that cache. In Docker: `/models/cache` (in the models volume); from source: `~/.cache/steward-worker/cache`. |
 
 ## Updates (in Settings)

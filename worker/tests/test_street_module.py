@@ -62,6 +62,9 @@ class FakeDetails:
     def features_of(self, rgb: Any) -> dict[str, Any]:
         return {"image_size": np.array([[1000, 750]])}
 
+    def points(self, picture: Any) -> dict[str, Any]:
+        return self.features_of(picture.rgb)
+
     def match_points(self, first: Any, second: Any) -> tuple[Any, Any, Any]:
         xs = np.linspace(0.3, 0.7, 40)
         half_photo, half_image = np.tan(np.radians(32.5)), np.tan(np.radians(35))

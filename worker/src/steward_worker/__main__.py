@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import overload
 from uuid import UUID
 
+from steward_worker.cache import FeatureCache
 from steward_worker.client import CoreClient, CoreError
 from steward_worker.instance_id import default_path, load_instance_id
 from steward_worker.modules import AVAILABLE, ModuleOptions
@@ -110,6 +111,26 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="file that keeps the id of this worker across restarts (STEWARD_WORKER_ID_FILE; "
         "default: ~/.cache/steward-worker/<name>.id)",
     )
+    parser.add_argument(
+        "--cache-memory",
+        type=float,
+        default=float(env("STEWARD_WORKER_CACHE_MEMORY_MB", "512")),
+        help="MB of memory for what the models found in images, for the next time "
+        "(STEWARD_WORKER_CACHE_MEMORY_MB; 0: off)",
+    )
+    parser.add_argument(
+        "--cache-disk",
+        type=float,
+        default=float(env("STEWARD_WORKER_CACHE_DISK_MB", "2048")),
+        help="MB of the disk for the same, kept across restarts (STEWARD_WORKER_CACHE_DISK_MB; "
+        "0: off)",
+    )
+    parser.add_argument(
+        "--cache-dir",
+        default=env("STEWARD_WORKER_CACHE_DIR"),
+        help="folder of that cache (STEWARD_WORKER_CACHE_DIR; default: ~/.cache/steward-worker/"
+        "cache, in Docker /models/cache)",
+    )
     parser.add_argument("--log-level", default=env("STEWARD_LOG_LEVEL", "info"))
     return parser.parse_args(argv)
 
@@ -131,7 +152,14 @@ def main(argv: list[str] | None = None) -> None:
             f"one module. Unknown modules: {', '.join(unknown) or 'none'}; "
             f"available: {', '.join(AVAILABLE) or 'none yet'}."
         )
-    options = ModuleOptions(threads=args.threads, device=resolve_device(args.device))
+    cache = FeatureCache(
+        args.cache_memory,
+        args.cache_disk,
+        Path(args.cache_dir)
+        if args.cache_dir
+        else Path.home() / ".cache" / "steward-worker" / "cache",
+    )
+    options = ModuleOptions(threads=args.threads, device=resolve_device(args.device), cache=cache)
     config = WorkerConfig(
         name=args.name,
         device=options.device,
@@ -152,7 +180,9 @@ async def _run(
     instance_id: UUID,
 ) -> None:
     async with CoreClient(core, token, instance_id=instance_id) as client:
-        worker = Worker(client, {m: AVAILABLE[m](options) for m in module_ids}, config)
+        worker = Worker(
+            client, {m: AVAILABLE[m](options) for m in module_ids}, config, cache=options.cache
+        )
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             # Windows has no signal handlers in asyncio: Ctrl+C raises KeyboardInterrupt instead.

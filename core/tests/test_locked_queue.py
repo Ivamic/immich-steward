@@ -46,6 +46,8 @@ def test_jobs_of_locked_photos_wait_for_the_pin(
     # The worker gets the photo through the session of the open folder.
     image = client.get(f"/api/worker/jobs/{response.json()['job_id']}/image", headers=worker)
     assert image.status_code == 200
+    # The worker keeps nothing of it on its disk (D-262).
+    assert image.headers["cache-control"] == "no-store"
 
 
 def test_a_folder_closed_after_the_lease_gives_the_job_back(

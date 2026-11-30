@@ -10,6 +10,7 @@ from typing import Any
 import httpx2
 import pytest
 
+from steward_worker.cache import FeatureCache
 from steward_worker.client import (
     MIN_CORE_PROTOCOL,
     CoreClient,
@@ -47,6 +48,8 @@ class FakeCore:
     worker_recommended: str | None = None
     # Photos to compare with that the core cannot hand out.
     missing_others: set[str] = field(default_factory=set)
+    # Photos of the locked folder ("" for the photo of the job): sent with no-store (D-262).
+    locked: set[str] = field(default_factory=set)
 
     def add_job(self, module: str = "stub", others: list[str] | None = None) -> str:
         job_id = str(uuid.uuid4())
@@ -97,7 +100,9 @@ class FakeCore:
             if other in self.missing_others:
                 return httpx2.Response(404, json={"code": "other_unavailable"})
             return httpx2.Response(
-                200, content=f"image-{other}".encode() if other else b"image-bytes"
+                200,
+                content=f"image-{other}".encode() if other else b"image-bytes",
+                headers={"Cache-Control": "no-store"} if (other or "") in self.locked else {},
             )
         if self.lose_lease:
             return httpx2.Response(409, json={"code": "lease_lost"})
@@ -138,6 +143,7 @@ def make_worker(
     busy: bool = False,
     unload_after_s: float = 600,
     real_sleep: bool = False,
+    cache: FeatureCache | None = None,
 ) -> tuple[Worker, CoreClient]:
     client = CoreClient("http://core.test", TOKEN, transport=httpx2.MockTransport(core.handler))
     config = WorkerConfig(name="test", unload_after_s=unload_after_s)
@@ -151,6 +157,7 @@ def make_worker(
         config,
         sleep=None if real_sleep else no_sleep,
         busy=lambda _: busy,
+        cache=cache,
     )
     return worker, client
 

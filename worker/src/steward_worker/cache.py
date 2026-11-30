@@ -1,0 +1,263 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What the models found in an image, kept for the next time the same image comes (D-258).
+
+"Matching details" compares a photo with twenty others, and the same photos come again and again
+with the photos around them: their points (ALIKED) and their label maps (YOLO, for the masks)
+were counted anew for every pair. Now they are kept by the content of the image: the SHA-256 of
+its bytes and what they were counted with (the size, the version of the module, the weights).
+The same arrays come back, so the numbers of matches stay exactly as they were.
+
+Two places, both on by default and both limited in size: the memory of the worker, and a folder
+on its disk (in the models volume in Docker), so that they last across restarts. The least
+recently used go first. A photo of the locked folder of Immich is kept in memory only: the core
+marks its image with `Cache-Control: no-store` (D-262), and a copy of it found on the disk, kept
+before the photo was locked, is removed.
+
+On the disk each entry is a NumPy `.npz` file, read without pickle; a file that cannot be read is
+counted anew and replaced. Files are written by a thread of their own, so that the models do not
+wait for the disk (on Windows a new file may wait for the antivirus). Removing the folder is
+always safe.
+"""
+
+import contextlib
+import hashlib
+import logging
+import os
+import queue
+import threading
+import time
+from collections import OrderedDict
+from collections.abc import Iterable, Iterator
+from pathlib import Path
+from typing import Any
+
+log = logging.getLogger(__name__)
+
+# Bump when the format of the files changes: older files are then left alone in their folder.
+FORMAT = "v1"
+MB = 1024 * 1024
+# Entries waiting to be written to the disk; more are not written (they stay in memory).
+WRITES_WAITING = 64
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class Tally:
+    """Where the time of one job went, and how much came from the cache: one line in the log."""
+
+    def __init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.seconds: dict[str, float] = {}
+        self.found: dict[str, list[int]] = {}  # kind -> [from the cache, asked]
+
+    @contextlib.contextmanager
+    def timed(self, part: str) -> Iterator[None]:
+        started = time.perf_counter()
+        try:
+            yield
+        finally:
+            self.seconds[part] = self.seconds.get(part, 0.0) + time.perf_counter() - started
+
+    def count(self, kind: str, hit: bool) -> None:
+        entry = self.found.setdefault(kind, [0, 0])
+        entry[0] += int(hit)
+        entry[1] += 1
+
+    def line(self) -> str:
+        parts = [f"{part} {seconds:.2f} s" for part, seconds in self.seconds.items()]
+        parts += [f"{kind} {hits}/{asked} cached" for kind, (hits, asked) in self.found.items()]
+        return ", ".join(parts)
+
+
+class FeatureCache:
+    """Arrays by the image they were counted from: in memory and on the disk, each up to its
+    limit in MB (0 turns it off). Safe to use from several threads."""
+
+    def __init__(self, memory_mb: float, disk_mb: float, folder: Path | None) -> None:
+        self._memory_limit = int(memory_mb * MB)
+        self._disk_limit = int(disk_mb * MB) if folder is not None else 0
+        self._folder = folder / FORMAT if folder is not None and self._disk_limit > 0 else None
+        self._lock = threading.Lock()
+        self._memory: OrderedDict[str, tuple[dict[str, Any], int]] = OrderedDict()
+        self._memory_size = 0
+        # File name -> size; the least recently used first.
+        self._files: OrderedDict[str, int] = OrderedDict()
+        self._disk_size = 0
+        # Images of the locked folder in the current job (their digests).
+        self._private: frozenset[str] = frozenset()
+        self.tally = Tally()
+        self._writes: queue.Queue[tuple[str, dict[str, Any]]] = queue.Queue(WRITES_WAITING)
+        self._writer: threading.Thread | None = None
+        if self._folder is not None:
+            self._open_folder(self._folder)
+
+    @property
+    def disk(self) -> Path | None:
+        return self._folder
+
+    def _open_folder(self, folder: Path) -> None:
+        try:
+            folder.mkdir(parents=True, exist_ok=True)
+            found = []
+            for entry in os.scandir(folder):
+                if entry.name.endswith(".tmp"):  # left by a write that was cut short
+                    with contextlib.suppress(OSError):
+                        os.remove(entry.path)
+                elif entry.name.endswith(".npz"):
+                    stat = entry.stat()
+                    found.append((stat.st_mtime, entry.name, stat.st_size))
+        except OSError as exc:
+            log.warning("the cache folder %s cannot be used (%s): memory only", folder, exc)
+            self._folder = None
+            return
+        for _, name, size in sorted(found):
+            self._files[name] = size
+            self._disk_size += size
+        self._trim_disk()
+        log.info(
+            "cache: %d MB in memory, %d MB on the disk in %s (%d MB used)",
+            self._memory_limit // MB,
+            self._disk_limit // MB,
+            folder,
+            self._disk_size // MB,
+        )
+
+    @contextlib.contextmanager
+    def private(self, digests: Iterable[str]) -> Iterator[None]:
+        """While in it, what is counted from these images is not written to the disk."""
+        with self._lock:
+            self._private = frozenset(digests)
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._private = frozenset()
+
+    @staticmethod
+    def _name(kind: str, source: str, variant: str) -> str:
+        return f"{kind}-{digest(f'{source}|{variant}'.encode())[:40]}.npz"
+
+    def get(self, kind: str, source: str, variant: str) -> dict[str, Any] | None:
+        """The arrays counted from the image `source` (its digest) with `variant`, or None."""
+        name = self._name(kind, source, variant)
+        with self._lock:
+            private = source in self._private
+            kept = self._memory.get(name)
+            if kept is not None:
+                self._memory.move_to_end(name)
+                self.tally.count(kind, True)
+                return kept[0]
+            on_disk = self._folder is not None and name in self._files
+        if not on_disk:
+            self.tally.count(kind, False)
+            return None
+        arrays = self._read(name)
+        with self._lock:
+            if arrays is None or private:
+                # Unreadable, or of a photo locked since it was written: off the disk.
+                self._forget_file(name)
+            elif name in self._files:
+                self._files.move_to_end(name)
+            if arrays is not None:
+                self._remember(name, arrays)
+        self.tally.count(kind, arrays is not None)
+        return arrays
+
+    def put(self, kind: str, source: str, variant: str, arrays: dict[str, Any]) -> None:
+        name = self._name(kind, source, variant)
+        with self._lock:
+            private = source in self._private
+            self._remember(name, arrays)
+        if private or self._folder is None:
+            return
+        if self._writer is None:
+            self._writer = threading.Thread(target=self._write_on, name="cache-writer", daemon=True)
+            self._writer.start()
+        with contextlib.suppress(queue.Full):  # the disk is behind: memory only for this one
+            self._writes.put_nowait((name, arrays))
+
+    def flush(self) -> None:
+        """Waits until what is waiting is written to the disk."""
+        if self._writer is not None:
+            self._writes.join()
+
+    def _write_on(self) -> None:
+        while True:
+            name, arrays = self._writes.get()
+            try:
+                self._write(name, arrays)
+            except Exception:  # the thread must live on: the entry stays in memory only
+                log.exception("cache: cannot write %s", name)
+            finally:
+                self._writes.task_done()
+
+    def _remember(self, name: str, arrays: dict[str, Any]) -> None:
+        size = sum(int(a.nbytes) for a in arrays.values())
+        if size > self._memory_limit:
+            return
+        old = self._memory.pop(name, None)
+        if old is not None:
+            self._memory_size -= old[1]
+        self._memory[name] = (arrays, size)
+        self._memory_size += size
+        while self._memory_size > self._memory_limit:
+            _, (_, dropped) = self._memory.popitem(last=False)
+            self._memory_size -= dropped
+
+    def _read(self, name: str) -> dict[str, Any] | None:
+        import numpy as np
+
+        assert self._folder is not None
+        path = self._folder / name
+        try:
+            with np.load(path, allow_pickle=False) as loaded:
+                arrays = {key: loaded[key] for key in loaded.files}
+            # Read: it counts as just used.
+            os.utime(path)
+            return arrays
+        except Exception as exc:  # any damage of the file: counted anew
+            log.info("cache: %s cannot be read (%s), counting it anew", name, type(exc).__name__)
+            return None
+
+    def _write(self, name: str, arrays: dict[str, Any]) -> None:
+        import numpy as np
+
+        assert self._folder is not None
+        path = self._folder / name
+        temporary = path.with_name(f"{name}.{threading.get_ident()}.tmp")
+        try:
+            with temporary.open("wb") as file:
+                # Label maps shrink a lot; points (random-looking floats) hardly at all.
+                if name.startswith("labels-"):
+                    np.savez_compressed(file, **arrays)
+                else:
+                    np.savez(file, **arrays)
+            os.replace(temporary, path)
+            size = path.stat().st_size
+        except OSError as exc:
+            log.warning("cache: cannot write to %s (%s)", self._folder, exc)
+            with contextlib.suppress(OSError):
+                temporary.unlink()
+            return
+        with self._lock:
+            old = self._files.pop(name, None)
+            self._disk_size += size - (old or 0)
+            self._files[name] = size
+            self._trim_disk()
+
+    def _trim_disk(self) -> None:
+        while self._disk_size > self._disk_limit and self._files:
+            name = next(iter(self._files))
+            self._forget_file(name)
+
+    def _forget_file(self, name: str) -> None:
+        size = self._files.pop(name, None)
+        if size is None or self._folder is None:
+            return
+        self._disk_size -= size
+        with contextlib.suppress(OSError):
+            (self._folder / name).unlink()

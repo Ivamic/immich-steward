@@ -36,6 +36,7 @@ ENV PATH=/app/venv/bin:$PATH \
     HF_HOME=/models \
     TORCH_HOME=/models/torch \
     STEWARD_WORKER_ID_FILE=/models/steward-worker.id \
+    STEWARD_WORKER_CACHE_DIR=/models/cache \
     STEWARD_WORKER_IMAGE=1 \
     HF_HUB_DISABLE_PROGRESS_BARS=1
 WORKDIR /app

@@ -168,3 +168,26 @@ def test_points_in_the_mask_are_left_out() -> None:
     assert kept["image_size"] is features["image_size"]
     # Grown by 6 pixels the mask reaches the other two points as well.
     assert keep_points(features, grown(mask, 6))["keypoints"].shape[1] == 0
+
+
+def test_masks_grow_as_the_max_filter_of_pillow() -> None:
+    import numpy as np
+    from PIL import Image, ImageFilter
+
+    from steward_worker.modules.objects import grown
+
+    def pillow(mask: Any, pixels: int) -> Any:
+        image = Image.fromarray(mask.astype(np.uint8) * 255)
+        return np.asarray(image.filter(ImageFilter.MaxFilter(2 * pixels + 1))) > 127
+
+    rng = np.random.default_rng(0)
+    for _ in range(200):
+        h, w = (int(v) for v in rng.integers(1, 80, 2))
+        mask = rng.random((h, w)) < rng.choice([0.002, 0.02, 0.2, 0.6])
+        pixels = int(rng.integers(0, 12))
+        expected = pillow(mask, pixels) if pixels > 0 and mask.any() else mask
+        assert np.array_equal(grown(mask, pixels), expected)
+    # At the edges and corners of a photo-sized mask.
+    mask = np.zeros((768, 1024), bool)
+    mask[0, 0] = mask[-1, -1] = mask[300:500, :200] = True
+    assert np.array_equal(grown(mask, 6), pillow(mask, 6))

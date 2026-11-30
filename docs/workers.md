@@ -226,7 +226,7 @@ The commands install the worker for Python 3.12, which uv downloads by itself if
 [troubleshooting](troubleshooting.md#uv-sync-asks-for-microsoft-visual-c-build-tools).
 
 In the examples below, replace `192.168.1.10:8780` with the address of your server,
-`your-token` with the value of `STEWARD_WORKER_TOKEN` from the server's `.env`, and `0.15.0` with
+`your-token` with the value of `STEWARD_WORKER_TOKEN` from the server's `.env`, and `0.15.1` with
 the version of the app on your server (shown in **Settings → Updates**).
 
 ### GPU worker on Windows (PowerShell)
@@ -241,7 +241,7 @@ winget install --id astral-sh.uv -e
 Close PowerShell and open a new window, so that `git` and `uv` are found. Then:
 
 ```powershell
-git clone --branch v0.15.0 https://github.com/Ivamic/immich-steward.git D:\steward-worker
+git clone --branch v0.15.1 https://github.com/Ivamic/immich-steward.git D:\steward-worker
 cd D:\steward-worker
 uv sync --python 3.12 --frozen --no-dev --package steward-worker --extra geoclip --extra similar --extra details --extra orientation --extra street --extra cuda
 ```
@@ -261,7 +261,7 @@ Install once (Git is usually installed already; otherwise `sudo apt install git`
 ```sh
 curl -LsSf https://astral.sh/uv/install.sh | sh
 source $HOME/.local/bin/env
-git clone --branch v0.15.0 https://github.com/Ivamic/immich-steward.git ~/steward-worker
+git clone --branch v0.15.1 https://github.com/Ivamic/immich-steward.git ~/steward-worker
 cd ~/steward-worker
 uv sync --python 3.12 --frozen --no-dev --package steward-worker --extra geoclip --extra similar --extra details --extra orientation --extra street --extra cuda
 ```
@@ -383,13 +383,13 @@ docker run -d --name steward-worker --restart unless-stopped `
 
 **A worker on a graphics card (from source).** Stop it (**Ctrl+C** in its window), check out the
 new version, install it with `uv sync`, then start it as before (e.g. with
-[`start-worker.cmd`](#start-the-gpu-worker-with-one-file)). Replace `0.15.0` with the version of
+[`start-worker.cmd`](#start-the-gpu-worker-with-one-file)). Replace `0.15.1` with the version of
 the app: the page **About** (the **ⓘ** icon in the header) shows it. On Windows:
 
 ```powershell
 cd D:\steward-worker
 git fetch --tags
-git checkout v0.15.0
+git checkout v0.15.1
 uv sync --python 3.12 --frozen --no-dev --package steward-worker --extra geoclip --extra similar --extra details --extra orientation --extra street --extra cuda
 ```
 
@@ -398,7 +398,7 @@ On Linux:
 ```sh
 cd ~/steward-worker
 git fetch --tags
-git checkout v0.15.0
+git checkout v0.15.1
 uv sync --python 3.12 --frozen --no-dev --package steward-worker --extra geoclip --extra similar --extra details --extra orientation --extra street --extra cuda
 ```
 
@@ -412,17 +412,39 @@ above. On Windows:
 
 ```powershell
 cd D:\steward-worker
-git fetch --depth 1 origin tag v0.15.0
-git checkout v0.15.0
+git fetch --depth 1 origin tag v0.15.1
+git checkout v0.15.1
 ```
 
 On Linux:
 
 ```sh
 cd ~/steward-worker
-git fetch --depth 1 origin tag v0.15.0
-git checkout v0.15.0
+git fetch --depth 1 origin tag v0.15.1
+git checkout v0.15.1
 ```
+
+## The cache of the worker
+
+Matching details compares a photo with up to twenty others, and the same photos come again with
+the photos around them. The worker keeps what the models found in each of them — its distinctive
+points and the map of people, animals and vehicles — and the next time takes them from there
+instead of counting them again. The answers are exactly the same; a comparison that comes again
+takes a fraction of the time (measured on 20 photos: from 3.5 s to 1 s with a graphics card, from
+71 s to 10 s on a CPU).
+
+- **Where.** In the memory of the worker (`STEWARD_WORKER_CACHE_MEMORY_MB`, 512 MB) and on its
+  disk (`STEWARD_WORKER_CACHE_DISK_MB`, 2 GB), so that it lasts across restarts: in Docker in the
+  models volume (`/models/cache`), from source in `~/.cache/steward-worker/cache`
+  (`STEWARD_WORKER_CACHE_DIR`). A photo takes about 1 MB; the least recently used go first.
+  `0` turns either off.
+- **What is in it.** Numbers computed from the photos (points and their descriptions, label
+  maps), named by a hash of the image: no photos, no names, no places. The photos of the
+  **locked folder** of Immich are never written to the disk: the app marks them, and the worker
+  keeps them in its memory only, for as long as it runs.
+- **Removing it** is always safe, e.g. after a photo was moved to the locked folder: stop the
+  worker and delete the folder (`docker run --rm -v steward-models:/models alpine rm -rf
+  /models/cache` for the Docker worker); it fills again as the worker works.
 
 ## Schedule
 

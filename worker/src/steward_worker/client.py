@@ -152,8 +152,15 @@ class CoreClient:
 
     async def image(self, job_id: UUID, other: str | None = None) -> bytes:
         """The photo of the job, or one of the photos it is compared with."""
+        return (await self.image_kept(job_id, other))[0]
+
+    async def image_kept(self, job_id: UUID, other: str | None = None) -> tuple[bytes, bool]:
+        """The image as `image`, and whether anything of it may be kept on the disk: not for a
+        photo of the locked folder, which the core sends with `Cache-Control: no-store` (D-262)."""
         params = {"other": other} if other else None
-        return (await self._call("GET", f"/jobs/{job_id}/image", params=params)).content
+        response = await self._call("GET", f"/jobs/{job_id}/image", params=params)
+        control = response.headers.get("cache-control", "").lower()
+        return response.content, "no-store" not in control
 
     async def heartbeat(self, job_id: UUID) -> None:
         await self._call("POST", f"/jobs/{job_id}/heartbeat")

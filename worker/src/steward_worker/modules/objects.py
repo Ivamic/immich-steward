@@ -177,14 +177,21 @@ def group_mask(labels: Any, groups: list[str]) -> Any:
 
 def grown(mask: Any, pixels: int) -> Any:
     """The mask grown by about `pixels` in every direction (the edge of a YOLO mask is coarse,
-    and the points of ALIKED like the outline of a person against the background)."""
-    import numpy as np
-    from PIL import Image, ImageFilter
+    and the points of ALIKED like the outline of a person against the background).
 
+    The same pixels as the square MaxFilter of Pillow (2 * pixels + 1 wide), grown along the rows
+    and then along the columns: about 2 ms on a photo 1024 long instead of 200 (0.15.1)."""
     if pixels <= 0 or not mask.any():
         return mask
-    image = Image.fromarray(mask.astype(np.uint8) * 255)
-    return np.asarray(image.filter(ImageFilter.MaxFilter(2 * pixels + 1))) > 127
+    rows = mask.copy()
+    for d in range(1, pixels + 1):
+        rows[:, d:] |= mask[:, :-d]
+        rows[:, :-d] |= mask[:, d:]
+    out = rows.copy()
+    for d in range(1, pixels + 1):
+        out[d:, :] |= rows[:-d, :]
+        out[:-d, :] |= rows[d:, :]
+    return out
 
 
 def fitted(size: tuple[int, int], side: int) -> tuple[int, int]:
@@ -244,12 +251,27 @@ class ObjectsModule:
         kept.save(png, format="PNG", optimize=True)
         return Objects(groups=groups, found=found, labels=png.getvalue())
 
-    def mask_of(self, rgb: Any, size: tuple[int, int], groups: list[str], grow: int) -> Any:
-        """The mask of the groups for an image at `size` (the size of its points), grown; None
-        when nothing of the groups is in it."""
+    def labels_of(self, rgb: Any, size: tuple[int, int]) -> Any:
+        """The label map of an image at `size` (width, height; see LABEL)."""
         if self._segmenter is None:
             self.load()
         assert self._segmenter is not None
         labels, _ = self._segmenter.labels(rgb, size)
-        mask = group_mask(labels, groups)
-        return grown(mask, grow) if mask.any() else None
+        return labels
+
+    def mask_of(self, rgb: Any, size: tuple[int, int], groups: list[str], grow: int) -> Any:
+        """The mask of the groups for an image at `size` (the size of its points), grown; None
+        when nothing of the groups is in it."""
+        return mask_from(self.labels_of(rgb, size), groups, grow)
+
+
+def mask_from(labels: Any, groups: list[str], grow: int) -> Any:
+    """The mask of the groups on a label map, grown; None when nothing of the groups is in it."""
+    mask = group_mask(labels, groups)
+    return grown(mask, grow) if mask.any() else None
+
+
+def weights_tag() -> str:
+    """What the label maps were counted with, for the cache: the weights, or the local file."""
+    local = os.environ.get(WEIGHTS_ENV, "").strip()
+    return f"file:{local}" if local else WEIGHTS_SHA256[:16]

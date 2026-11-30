@@ -16,6 +16,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Any
 
+from steward_worker.cache import FeatureCache
 from steward_worker.modules.base import IMAGE_FORMATS, Candidate, PermanentError
 from steward_worker.modules.clustering import cluster_points
 
@@ -39,6 +40,8 @@ class ModuleOptions:
     threads: int = 2
     # "cpu", "cuda" or "auto".
     device: str = "auto"
+    # What the models found in images, for the next time (the points of `details`, D-258).
+    cache: FeatureCache | None = None
 
 
 def resolve_device(requested: str) -> str:

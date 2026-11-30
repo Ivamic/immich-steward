@@ -76,6 +76,8 @@ def test_photo_is_compared_with_the_named_photos(
     assert other.status_code == 200
     assert other.content.endswith(b":preview")
     assert other.content != photos.get(url, headers=worker).content
+    # Not of the locked folder: the worker may keep its points on its disk (D-262).
+    assert "cache-control" not in other.headers
     # A photo the job did not name is not handed out, whether it exists or not.
     for unnamed in (first, stranger):
         refused = photos.get(url, params={"other": str(unnamed)}, headers=worker)

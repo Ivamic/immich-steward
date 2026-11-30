@@ -51,7 +51,7 @@ MIN_WORKER_PROTOCOL = 1
 # The version of the last release whose worker changed: an older worker is asked to update, in its
 # log and on the Processing page. Raise it only when the worker changed (release checklist), not
 # with every release of the app: workers of the same major version keep working (the protocol).
-RECOMMENDED_WORKER_VERSION = "0.15.0"
+RECOMMENDED_WORKER_VERSION = "0.15.1"
 # Workers may send at most this many candidates per run.
 MAX_CANDIDATES = 50
 # The longest vector pgvector stores as halfvec.
@@ -367,8 +367,13 @@ async def image(
                 shown = await asyncio.to_thread(turned, found.content, turn, MAX_SIDE)
         except UnreadableImage as exc:
             await _image_failed(db, worker, job_id, str(exc), worker_queue.IMAGE_INVALID)
-        return Response(content=shown, media_type="image/jpeg")
-    return Response(content=found.content, media_type=found.media_type)
+        return Response(content=shown, media_type="image/jpeg", headers=_keep(asset))
+    return Response(content=found.content, media_type=found.media_type, headers=_keep(asset))
+
+
+def _keep(asset: Asset) -> dict[str, str]:
+    """A photo of the locked folder: the worker keeps nothing of it on its disk (D-262)."""
+    return {"Cache-Control": "no-store"} if asset.visibility == "locked" else {}
 
 
 async def _other_image(
@@ -405,7 +410,7 @@ async def _other_image(
         raise ApiError(503, "immich_unreachable") from exc
     except ImmichError as exc:
         raise ApiError(404, "other_unavailable") from exc
-    return Response(content=found.content, media_type=found.media_type)
+    return Response(content=found.content, media_type=found.media_type, headers=_keep(asset))
 
 
 async def _street_image(

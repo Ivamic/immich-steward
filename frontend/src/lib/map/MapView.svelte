@@ -324,7 +324,12 @@
 			attributionControl: { compact: true },
 			cooperativeGestures:
 				scrollingPage && matchMedia('(pointer: coarse) and (max-width: 50rem)').matches,
-			locale: { 'CooperativeGesturesHandler.MobileHelpText': m.map_two_fingers() }
+			locale: {
+				'CooperativeGesturesHandler.MobileHelpText': m.map_two_fingers(),
+				'NavigationControl.ResetBearing': m.map_reset_north(),
+				'NavigationControl.ZoomIn': m.map_zoom_in(),
+				'NavigationControl.ZoomOut': m.map_zoom_out()
+			}
 		});
 		// The full attribution opens with (i); the short one (CSS) is always visible.
 		instance.once('idle', () =>
@@ -332,7 +337,8 @@
 				.querySelector('.maplibregl-ctrl-attrib')
 				?.classList.remove('maplibregl-compact-show')
 		);
-		instance.addControl(new NavigationControl({ showCompass: false }), 'top-right');
+		// The compass shows which way the map is turned; a click turns it back to north, flat.
+		instance.addControl(new NavigationControl({ visualizePitch: true }), 'top-right');
 		instance.on('click', (event: MapMouseEvent) => onclick(instance, event));
 		instance.on('moveend', () => emitView(instance));
 		instance.once('load', () => emitView(instance));

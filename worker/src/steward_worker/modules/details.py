@@ -14,15 +14,17 @@ Needs the extras `details` and `cpu` or `cuda`. On first use the weights (~50 MB
 from GitHub into the cache of PyTorch (TORCH_HOME) and checked against their SHA-256.
 """
 
+import contextlib
 import gc
 import hashlib
 import io
 import logging
-from collections.abc import Sequence
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
+from steward_worker.cache import FeatureCache, digest
 from steward_worker.modules.base import IMAGE_FORMATS, PairMatch, PermanentError
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
@@ -45,6 +47,8 @@ SIDE = 1024
 MAX_KEYPOINTS = 2048
 # Matched pairs returned for drawing; the count is returned in full.
 MAX_LINES = 80
+# What the points were counted with, for the cache: the weights of ALIKED.
+ALIKED_TAG = WEIGHTS["aliked-n16.pth"][1][:16]
 # Masks (D-248): grown by this many pixels of the copy SIDE long; fewer points than this left on
 # a photo outside its mask match nothing.
 MASK_GROW = 6
@@ -60,6 +64,29 @@ def read(image: bytes) -> Any:
             return opened.convert("RGB")
     except (UnidentifiedImageError, OSError) as exc:
         raise PermanentError(f"cannot read the image: {exc}") from exc
+
+
+class Picture:
+    """An image to compare: the digest of its bytes, and how to read it, read only when the cache
+    has not got what is needed. `variant` tells apart images made from the same bytes (the views
+    of a panorama)."""
+
+    def __init__(self, source: str, make: Callable[[], Any], variant: str = "") -> None:
+        self.source = source
+        self.variant = variant
+        self._make = make
+        self._rgb: Any = None
+
+    @classmethod
+    def of(cls, image: bytes) -> "Picture":
+        return cls(digest(image), lambda: read(image))
+
+    @property
+    def rgb(self) -> Any:
+        """The image as a PIL image in RGB; PermanentError when it cannot be read."""
+        if self._rgb is None:
+            self._rgb = self._make()
+        return self._rgb
 
 
 def keep_points(features: dict[str, Any], mask: Any) -> dict[str, Any]:
@@ -101,6 +128,7 @@ class DetailsModule:
         self._matcher: Any = None
         # YOLO26-seg for the masks, loaded on the first job that asks for them.
         self._objects: Any = None
+        self._cache: FeatureCache | None = options.cache
 
     @staticmethod
     def _weights_dir() -> Path:
@@ -116,12 +144,12 @@ class DetailsModule:
 
         folder = self._weights_dir()
         folder.mkdir(parents=True, exist_ok=True)
-        for name, (url, digest) in WEIGHTS.items():
+        for name, (url, expected) in WEIGHTS.items():
             path = folder / name
-            if path.is_file() and sha256(path) == digest:
+            if path.is_file() and sha256(path) == expected:
                 continue
             # Checks the SHA-256 itself and leaves no file behind when it differs.
-            torch.hub.download_url_to_file(url, str(path), hash_prefix=digest, progress=False)
+            torch.hub.download_url_to_file(url, str(path), hash_prefix=expected, progress=False)
 
     def load(self) -> None:
         import torch
@@ -169,6 +197,40 @@ class DetailsModule:
             found: dict[str, Any] = self._extractor.extract(tfm.to_tensor(rgb).to(self._device))
         return found
 
+    @contextlib.contextmanager
+    def _timed(self, part: str) -> Iterator[None]:
+        if self._cache is None:
+            yield
+            return
+        with self._cache.tally.timed(part):
+            yield
+            if self._device == "cuda":  # the GPU works on after the call returns
+                import torch
+
+                torch.cuda.synchronize()
+
+    def _read(self, picture: Picture) -> Any:
+        with self._timed("read"):
+            return picture.rgb
+
+    def points(self, picture: Picture) -> dict[str, Any]:
+        """The distinctive points of an image, from the cache when it has them: the very same
+        tensors as counted anew."""
+        import torch
+
+        variant = f"{picture.variant}|aliked:{SIDE}:{MAX_KEYPOINTS}:{self.version}:{ALIKED_TAG}"
+        kept = self._cache.get("points", picture.source, variant) if self._cache else None
+        if kept is not None:
+            # A copy: the matcher must not change what the cache keeps.
+            return {k: torch.from_numpy(v.copy()).to(self._device) for k, v in kept.items()}
+        rgb = self._read(picture)
+        with self._timed("points"):
+            found = self.features_of(rgb)
+        if self._cache is not None and all(torch.is_tensor(v) for v in found.values()):
+            arrays = {k: v.detach().cpu().numpy().copy() for k, v in found.items()}
+            self._cache.put("points", picture.source, variant, arrays)
+        return found
+
     def match_points(self, first: dict[str, Any], second: dict[str, Any]) -> tuple[Any, Any, Any]:
         """The points paired up, in the pixels of each copy, and which of the pairs fit one
         geometry."""
@@ -177,11 +239,13 @@ class DetailsModule:
         from steward_worker.modules.geometry import geometry_inliers
 
         assert self._matcher is not None, "load() first"
-        with torch.inference_mode():
+        with self._timed("LightGlue"), torch.inference_mode():
             pairs = self._matcher({"image0": first, "image1": second})["matches"][0]
-        a = first["keypoints"][0][pairs[:, 0]].cpu().numpy()
-        b = second["keypoints"][0][pairs[:, 1]].cpu().numpy()
-        return a, b, geometry_inliers(a, b)
+            a = first["keypoints"][0][pairs[:, 0]].cpu().numpy()
+            b = second["keypoints"][0][pairs[:, 1]].cpu().numpy()
+        with self._timed("geometry"):
+            agree = geometry_inliers(a, b)
+        return a, b, agree
 
     def match(self, first: dict[str, Any], second: dict[str, Any]) -> PairMatch:
         import numpy as np
@@ -211,39 +275,56 @@ class DetailsModule:
         is matched exactly as without masks."""
         groups = list((masks or {}).get("groups") or [])
         grow = int((masks or {}).get("grow", MASK_GROW))
-        photo_rgb = read(image)
-        photo = self.features_of(photo_rgb)
-        photo_kept = self._masked(photo_rgb, photo, groups, grow) if groups else None
+        first = Picture.of(image)
+        photo = self.points(first)
+        photo_kept = self._masked(first, photo, groups, grow) if groups else None
         results: list[PairMatch | None] = []
         for other in others:
             try:
-                other_rgb = read(other)
-                found = self.features_of(other_rgb)
+                picture = Picture.of(other)
+                found = self.points(picture)
                 if not groups:
                     results.append(self.match(photo, found))
                     continue
-                other_kept = self._masked(other_rgb, found, groups, grow)
+                other_kept = self._masked(picture, found, groups, grow)
                 if photo_kept is None and other_kept is None:
                     results.append(replace(self.match(photo, found), masked=False))
                     continue
-                first, second = photo_kept or photo, other_kept or found
-                if min(len(first["keypoints"][0]), len(second["keypoints"][0])) < MIN_POINTS:
+                one, two = photo_kept or photo, other_kept or found
+                if min(len(one["keypoints"][0]), len(two["keypoints"][0])) < MIN_POINTS:
                     # Next to nothing left outside the masks: no sign of one place.
                     results.append(PairMatch(matches=0, inliers=0, masked=True))
                     continue
-                results.append(replace(self.match(first, second), masked=True))
+                results.append(replace(self.match(one, two), masked=True))
             except PermanentError:
                 results.append(None)
         return results
 
     def _masked(
-        self, rgb: Any, features: dict[str, Any], groups: list[str], grow: int
+        self, picture: Picture, features: dict[str, Any], groups: list[str], grow: int
     ) -> dict[str, Any] | None:
         """The features without the points on the groups; None when none of them is there."""
-        from steward_worker.modules.objects import ObjectsModule
+        from steward_worker.modules.objects import mask_from
 
+        w, h = (int(v) for v in features["image_size"][0].tolist())
+        mask = mask_from(self.labels(picture, (w, h)), groups, grow)
+        return keep_points(features, mask) if mask is not None else None
+
+    def labels(self, picture: Picture, size: tuple[int, int]) -> Any:
+        """The label map of YOLO at `size`, from the cache when it has it: the map, not a mask,
+        so that other groups or another growth need no new run of YOLO."""
+        from steward_worker.modules.objects import ObjectsModule, weights_tag
+
+        w, h = size
+        variant = f"{picture.variant}|yolo:{w}x{h}:{ObjectsModule.version}:{weights_tag()}"
+        kept = self._cache.get("labels", picture.source, variant) if self._cache else None
+        if kept is not None:
+            return kept["labels"]
+        rgb = self._read(picture)
         if self._objects is None:
             self._objects = ObjectsModule(self._options)
-        w, h = (int(v) for v in features["image_size"][0].tolist())
-        mask = self._objects.mask_of(rgb, (w, h), groups, grow)
-        return keep_points(features, mask) if mask is not None else None
+        with self._timed("masks"):
+            labels = self._objects.labels_of(rgb, size)
+        if self._cache is not None:
+            self._cache.put("labels", picture.source, variant, {"labels": labels})
+        return labels

@@ -7,6 +7,31 @@ between releases.
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-11-30
+
+Faster matching of details, and a compass on the maps.
+
+### Performance
+
+- **The cache of the worker**: the distinctive points of a photo and its map of people and
+  animals are kept, in memory and on the disk of the worker, and taken from there the next time
+  the photo is compared. The answers are exactly the same. A comparison with 20 photos that comes
+  again: from 3.5 s to 1 s with a graphics card, from 71 s to 10 s on a CPU. On by default
+  (512 MB of memory, 2 GB on the disk, in the models volume); the photos of the locked folder are
+  never written to the disk. See
+  [the cache of the worker](https://github.com/Ivamic/immich-steward/blob/main/docs/workers.md#the-cache-of-the-worker).
+- **People and animals in the details**: the masks are grown about 100 times faster, with the very
+  same pixels; with a graphics card a comparison with 20 photos took 7 s, now 3.5 s even without
+  the cache.
+- The worker writes to its log where the time of a comparison went (reading, points, masks,
+  matching, geometry) and how much came from the cache.
+
+### Added
+
+- **Compass on the maps**: a map turned with the right mouse button (or two fingers) shows which
+  way is north; a click on the compass turns it back to north and flat. The buttons of the maps
+  have titles in every language of the app.
+
 ## [0.15.0] - 2026-11-29
 
 People and animals left out of the matching details, View and Work, nightly backups, and hints
@@ -1025,7 +1050,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Ivamic/immich-steward/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Ivamic/immich-steward/compare/v0.13.2...v0.14.0
 [0.13.2]: https://github.com/Ivamic/immich-steward/compare/v0.13.1...v0.13.2

@@ -60,7 +60,8 @@ keeps the Immich session (encrypted with `STEWARD_SECRET_KEY`, never sent to the
 you see and can end in Immich. The PIN code goes to Immich when you open the folder and is neither
 stored nor logged. The session is used for the locked photos only, and only while the folder is
 open; their images reach the browser with no copy kept (`no-store`) and the workers like other
-photos. Disconnecting ends the session and forgets the locked photos.
+photos, marked so that a worker keeps nothing of them on its disk. Disconnecting ends the session
+and forgets the locked photos.
 
 ## Your Immich password and API key
 
@@ -81,3 +82,9 @@ reverse proxy with HTTPS (the Immich password passes through the app when you si
 The worker token and the photos travel between the app and the workers over plain HTTP. That is
 fine inside your home network or a VPN, but do not connect workers to the app over the internet
 without HTTPS. Anyone who has the token can get photos from the app, so keep it secret.
+
+A worker keeps no photos. It keeps numbers computed from them — the distinctive points and the
+maps of people and animals used to match details — in its memory and in a folder on its disk,
+named by a hash of the image, to compare faster the next time
+([the cache of the worker](workers.md#the-cache-of-the-worker)); the photos of the locked folder
+stay out of that folder.

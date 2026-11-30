@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from steward_worker import __version__
+from steward_worker.cache import FeatureCache, digest
 from steward_worker.client import (
     CoreClient,
     CoreError,
@@ -86,8 +87,10 @@ class Worker:
         config: WorkerConfig,
         sleep: Callable[[float], Awaitable[None]] | None = None,
         busy: Callable[[float | None], bool] = system_busy,
+        cache: FeatureCache | None = None,
     ) -> None:
         self._client = client
+        self._cache = cache
         self._modules = modules
         self._config = config
         self._busy = busy
@@ -251,7 +254,7 @@ class Worker:
         )
         heartbeat = asyncio.create_task(self._heartbeat(job))
         try:
-            image = await self._client.image(job.job_id)
+            image, keep = await self._client.image_kept(job.job_id)
             if job.module not in self._loaded:
                 if self._config.one_model:
                     self._unload_idle(force=True)
@@ -268,7 +271,7 @@ class Worker:
             started = time.monotonic()
             output: list[Any] | Embedding | Orientation | Objects | dict[str, PairMatch]
             if isinstance(module, PairModule):
-                output = await self._compare(job, module, image)
+                output = await self._compare(job, module, image, keep)
             else:
                 output = await asyncio.to_thread(module.run, image)
             self._loaded[job.module] = time.monotonic()
@@ -316,7 +319,7 @@ class Worker:
                 await heartbeat
 
     async def _compare(
-        self, job: LeasedJob, module: PairModule, image: bytes
+        self, job: LeasedJob, module: PairModule, image: bytes, keep: bool = True
     ) -> dict[str, PairMatch]:
         """The job's photo against the photos the core named; a photo that cannot be had or
         read is left out, the rest still count. They are fetched a few at a time: street-level
@@ -324,20 +327,24 @@ class Worker:
         started = time.monotonic()
         gate = asyncio.Semaphore(OTHERS_AT_ONCE)
 
-        async def fetch(other: str) -> bytes | None:
+        async def fetch(other: str) -> tuple[bytes, bool] | None:
             async with gate:
                 try:
-                    return await self._client.image(job.job_id, other)
+                    return await self._client.image_kept(job.job_id, other)
                 except OtherUnavailable:
                     log.info("job %s: %s cannot be had, skipping it", job.job_id, other)
                     return None
 
         fetched = await asyncio.gather(*(fetch(other) for other in job.others))
         others = {
-            other: content
-            for other, content in zip(job.others, fetched, strict=True)
-            if content is not None
+            other: found[0]
+            for other, found in zip(job.others, fetched, strict=True)
+            if found is not None
         }
+        # Photos of the locked folder: nothing of them on the disk (D-262).
+        private = [digest(found[0]) for found in fetched if found is not None and not found[1]]
+        if not keep:
+            private.append(digest(image))
         log.info(
             "job %s: %d of %d to compare with fetched in %.1f s",
             job.job_id,
@@ -348,11 +355,14 @@ class Worker:
         # Masks only for a module that takes them (`details`, D-248).
         compare: Any = module.compare
         if job.masks and "masks" in inspect.signature(compare).parameters:
-            pairs = await asyncio.to_thread(
-                functools.partial(compare, masks=job.masks), image, list(others.values())
-            )
-        else:
-            pairs = await asyncio.to_thread(module.compare, image, list(others.values()))
+            compare = functools.partial(compare, masks=job.masks)
+        with self._cache.private(private) if self._cache else contextlib.nullcontext():
+            if self._cache:
+                self._cache.tally.reset()
+            pairs = await asyncio.to_thread(compare, image, list(others.values()))
+        if self._cache and self._cache.tally.found:
+            # Where the time went, and what the cache gave (no names of photos).
+            log.info("job %s: %s", job.job_id, self._cache.tally.line())
         return {other: pair for other, pair in zip(others, pairs, strict=True) if pair is not None}
 
     async def _heartbeat(self, job: LeasedJob) -> None:

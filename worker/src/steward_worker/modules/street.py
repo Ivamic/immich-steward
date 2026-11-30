@@ -21,8 +21,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from steward_worker.cache import digest
 from steward_worker.modules.base import IMAGE_FORMATS, PermanentError, StreetMatch
-from steward_worker.modules.details import DetailsModule
+from steward_worker.modules.details import DetailsModule, Picture
 from steward_worker.modules.geoclip import ModuleOptions
 from steward_worker.modules.similar import SimilarModule
 
@@ -57,6 +58,8 @@ class _View:
     """What is compared: an ordinary image, or one view of a panorama."""
 
     rgb: Any
+    # The same, for the points of `details` (and their cache).
+    picture: Picture
     # The panorama view: its index, and the panorama it was cut from (for the lines).
     view: int | None = None
 
@@ -108,13 +111,16 @@ class StreetModule:
         read: list[tuple[Any, list[_View]] | None] = []
         for other in others:
             rgb = _read(other)
+            source = digest(other)
             if rgb is None:
                 read.append(None)
             elif rgb.width >= PANO_RATIO * rgb.height:
                 views = pano_views(rgb)
-                read.append((rgb, [_View(v, i) for i, v in enumerate(views)]))
+                read.append(
+                    (rgb, [_View(v, _view_picture(source, v, i), i) for i, v in enumerate(views)])
+                )
             else:
-                read.append((rgb, [_View(rgb)]))
+                read.append((rgb, [_View(rgb, _picture(source, rgb))]))
 
         flat = [view for entry in read if entry for view in entry[1]]
         vectors = self._similar.vectors([photo, *(v.rgb for v in flat)])
@@ -138,7 +144,7 @@ class StreetModule:
             key=lambda i: -best[i][0],  # type: ignore[index]
         )
         checked = set(order[:CHECKED])
-        photo_points = self._details.features_of(photo) if checked else None
+        photo_points = self._details.points(_picture(digest(image), photo)) if checked else None
         results: list[StreetMatch | None] = []
         matched: list[_Matched] = []
         for i, (entry, found) in enumerate(zip(read, best, strict=True)):
@@ -173,7 +179,7 @@ class StreetModule:
     def _match(self, index: int, photo_points: Any, view: _View, similarity: float) -> _Matched:
         import numpy as np
 
-        other = self._details.features_of(view.rgb)
+        other = self._details.points(view.picture)
         a, b, agree = self._details.match_points(photo_points, other)
         wa, ha = photo_points["image_size"][0].tolist()
         wb, hb = other["image_size"][0].tolist()
@@ -240,6 +246,18 @@ def photo_fov(images: Sequence[tuple[Any, Any, float]]) -> float:
 
     found = min(PHOTO_FOVS, key=disagreement)
     return float(found) if disagreement(found) < FOV_GAIN * disagreement(PHOTO_FOV) else PHOTO_FOV
+
+
+def _picture(source: str, rgb: Any) -> Picture:
+    """An image already read, for the points of `details`."""
+    return Picture(source, lambda: rgb)
+
+
+def _view_picture(source: str, rgb: Any, view: int) -> Picture:
+    """A view cut from a panorama: the panorama's bytes and how the view was cut."""
+    return Picture(
+        source, lambda: rgb, f"pano:{view}:{PANO_VIEWS}:{PANO_FOV}:{PANO_VIEW_SIDE}:{PANO_RATIO}"
+    )
 
 
 def _read(image: bytes) -> Any:

@@ -434,7 +434,7 @@ takes a fraction of the time (measured on 20 photos: 0.7 s with a graphics card 
 10 s on a CPU instead of 71 s).
 
 - **Where.** In the memory of the worker (`STEWARD_WORKER_CACHE_MEMORY_MB`, 512 MB) and on its
-  disk (`STEWARD_WORKER_CACHE_DISK_MB`, 2 GB), so that it lasts across restarts: in Docker in the
+  disk (`STEWARD_WORKER_CACHE_DISK_MB`, 8 GB), so that it lasts across restarts: in Docker in the
   models volume (`/models/cache`), from source in `~/.cache/steward-worker/cache`
   (`STEWARD_WORKER_CACHE_DIR`). A photo takes about 1 MB; the least recently used go first.
   `0` turns either off. The cache takes at most a third of the free space of that disk (looked at

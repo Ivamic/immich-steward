@@ -121,7 +121,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument(
         "--cache-disk",
         type=float,
-        default=float(env("STEWARD_WORKER_CACHE_DISK_MB", "2048")),
+        default=float(env("STEWARD_WORKER_CACHE_DISK_MB", "8192")),
         help="MB of the disk for the same, kept across restarts (STEWARD_WORKER_CACHE_DISK_MB; "
         "0: off)",
     )

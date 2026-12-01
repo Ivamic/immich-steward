@@ -17,7 +17,7 @@ Faster matching of details, and a compass on the maps.
   animals are kept, in memory and on the disk of the worker, and taken from there the next time
   the photo is compared. The answers are exactly the same. A comparison with 20 photos that comes
   again: 0.7 s with a graphics card (7 s in 0.15.0), 10 s on a CPU (71 s). On by default
-  (512 MB of memory, 2 GB on the disk, in the models volume, never more than a third of its free
+  (512 MB of memory, 8 GB on the disk, in the models volume, never more than a third of its free
   space); the photos of the locked folder are never written to the disk. See
   [the cache of the worker](https://github.com/Ivamic/immich-steward/blob/main/docs/workers.md#the-cache-of-the-worker).
 - **People and animals in the details**: the masks are grown about 100 times faster, with the very
@@ -33,6 +33,12 @@ Faster matching of details, and a compass on the maps.
 - **Compass on the maps**: a map turned with the right mouse button (or two fingers) shows which
   way is north; a click on the compass turns it back to north and flat. The buttons of the maps
   have titles in every language of the app.
+
+### Security
+
+- Dependencies were checked before the release (pip-audit, pnpm audit): nothing in the app or its
+  images; `cross-spawn`, used only by the tools that build the web UI, was updated to 7.1.2
+  (GHSA-ghv9-86vm-4v8m).
 
 ## [0.15.0] - 2026-11-29
 

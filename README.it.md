@@ -55,6 +55,14 @@
 >
 > Se `.env` ha una riga `STEWARD_VERSION=…`, toglila prima: terrebbe la versione vecchia. [Dettagli](docs/updating.md#coming-from-05-or-older) (in inglese).
 
+> [!NOTE]
+> **Dalla 0.15.1 il worker tiene una cache** di ciò che i modelli hanno trovato nelle tue foto (i
+> loro punti e le mappe di persone e animali, non le foto): il confronto dei dettagli è più volte
+> più veloce. Fino a 512 MB di memoria e 8 GB di disco nel volume dei modelli, mai più di un terzo
+> dello spazio libero. Le foto della cartella bloccata non finiscono mai sul disco. Per spegnerla,
+> metti in `.env` `STEWARD_WORKER_CACHE_DISK_MB=0` (il disco) e `STEWARD_WORKER_CACHE_MEMORY_MB=0`
+> (la memoria). [Dettagli](docs/updating.md#the-cache-of-the-worker-from-0151) (in inglese).
+
 > **Stato: in sviluppo attivo.** Una prima versione: la revisione delle foto senza posizione, i
 > suggerimenti dalle foto vicine nel tempo, GeoCLIP e le foto simili della tua libreria
 > funzionano già; gli altri moduli arriveranno. Aspettati bug e cambiamenti tra una versione e

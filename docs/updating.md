@@ -40,6 +40,31 @@ Old images take disk space; remove them afterwards with:
 docker image prune
 ```
 
+### The cache of the worker (from 0.15.1)
+
+> [!NOTE]
+> From 0.15.1 the worker keeps a **cache** of what its models found in your photos: their
+> distinctive points and their maps of people and animals, never the photos themselves. When a
+> photo is compared again, they come from there, and matching details runs several times faster
+> with the very same answers. It needs nothing from you after the update.
+
+- **Where and how much.** Up to 512 MB in the memory of the worker and up to 8 GB on its disk: in
+  the models volume (`/models/cache`) for the worker in Docker, in `~/.cache/steward-worker/cache`
+  for a worker run from source. The disk never gets more than a third of its free space; with
+  less than about 750 MB free the cache keeps to memory, and the least recently used entries go
+  first.
+- **The locked folder.** Its photos are kept in memory only and never written to the disk.
+- **Turn it off or change it** in `.env` (for the worker on the server) or in the environment of a
+  worker on another computer, then restart the worker:
+
+  ```sh
+  STEWARD_WORKER_CACHE_DISK_MB=0      # no cache on the disk; e.g. 2048 for 2 GB
+  STEWARD_WORKER_CACHE_MEMORY_MB=0    # no cache in memory; e.g. 256
+  ```
+
+- **Removing it** is always safe: delete the folder, it fills again as the worker works. See
+  [The cache of the worker](workers.md#the-cache-of-the-worker).
+
 ### Coming from 0.5 or older
 
 Installs from before 0.6.0 were made with `git clone`, and their `compose.yaml` named one release.

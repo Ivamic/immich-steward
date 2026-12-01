@@ -55,6 +55,14 @@
 >
 > Si `.env` contient une ligne `STEWARD_VERSION=…`, supprimez-la d'abord : elle garderait l'ancienne version. [Détails](docs/updating.md#coming-from-05-or-older) (en anglais).
 
+> [!NOTE]
+> **Depuis la 0.15.1, le worker garde un cache** de ce que les modèles ont trouvé dans vos photos
+> (leurs points et les cartes des personnes et des animaux, pas les photos) : la comparaison des
+> détails va plusieurs fois plus vite. Jusqu'à 512 Mo de mémoire et 8 Go de disque dans le volume
+> des modèles, jamais plus d'un tiers de l'espace libre. Les photos du dossier verrouillé ne vont
+> jamais sur le disque. Pour le couper, mettez dans `.env` `STEWARD_WORKER_CACHE_DISK_MB=0` (le
+> disque) et `STEWARD_WORKER_CACHE_MEMORY_MB=0` (la mémoire). [Détails](docs/updating.md#the-cache-of-the-worker-from-0151) (en anglais).
+
 > **Statut : en développement actif.** Une première version : la revue des photos sans lieu, les
 > suggestions tirées des photos proches dans le temps, GeoCLIP et les photos similaires de votre
 > propre photothèque fonctionnent déjà ; les autres modules sont encore à venir. Attendez-vous à

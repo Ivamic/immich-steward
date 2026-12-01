@@ -51,6 +51,14 @@
 >
 > If `.env` has a line `STEWARD_VERSION=…`, remove it first: it would keep the old version. [Details](docs/updating.md#coming-from-05-or-older).
 
+> [!NOTE]
+> **From 0.15.1 the worker keeps a cache** of what the models found in your photos (their points
+> and maps of people and animals, no photos), so that matching details runs several times faster:
+> up to 512 MB of memory and 8 GB of disk in the models volume, never more than a third of its free
+> space. The photos of the locked folder never reach the disk. To turn it off, set
+> `STEWARD_WORKER_CACHE_DISK_MB=0` (the disk) and `STEWARD_WORKER_CACHE_MEMORY_MB=0` (the memory)
+> in `.env`. [Details](docs/updating.md#the-cache-of-the-worker-from-0151).
+
 > **Status: under active development.** An early version: reviewing photos without a location,
 > suggestions from photos taken close in time, GeoCLIP and similar photos of your own library
 > already work; the other modules are still to come. Expect bugs and changes between versions, and keep a backup of your Immich

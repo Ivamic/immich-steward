@@ -55,6 +55,14 @@
 >
 > Steht in `.env` eine Zeile `STEWARD_VERSION=…`, entferne sie vorher: Sie würde die alte Version festhalten. [Details](docs/updating.md#coming-from-05-or-older) (Englisch).
 
+> [!NOTE]
+> **Ab 0.15.1 führt der Worker einen Cache** dessen, was die Modelle in deinen Fotos gefunden haben
+> (ihre Punkte und Karten von Menschen und Tieren, keine Fotos): Der Abgleich der Details läuft
+> dadurch um ein Vielfaches schneller. Bis zu 512 MB Arbeitsspeicher und 8 GB Platz im Volume der
+> Modelle, nie mehr als ein Drittel des freien Platzes. Fotos aus dem gesperrten Ordner kommen nie
+> auf die Platte. Zum Abschalten in `.env` `STEWARD_WORKER_CACHE_DISK_MB=0` (Platte) und
+> `STEWARD_WORKER_CACHE_MEMORY_MB=0` (Speicher) setzen. [Details](docs/updating.md#the-cache-of-the-worker-from-0151) (Englisch).
+
 > **Status: in aktiver Entwicklung.** Eine frühe Version: Die Durchsicht von Fotos ohne Standort,
 > Vorschläge aus zeitlich nahen Fotos, GeoCLIP und ähnliche Fotos deiner eigenen Mediathek
 > funktionieren bereits; die anderen Module folgen noch. Rechne mit Fehlern und Änderungen

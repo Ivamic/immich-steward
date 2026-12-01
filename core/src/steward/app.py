@@ -69,6 +69,21 @@ class SPAStaticFiles(StaticFiles):
             return await super().get_response("index.html", scope)
 
 
+def configure_logging(level: str) -> None:
+    """The messages of the app itself (`steward.*`: what was queued, synced, backed up) at the
+    level of STEWARD_LOG_LEVEL, beside those of the web server. Uvicorn sets up only its own
+    loggers: before 0.15.2 everything below a warning of the app was dropped."""
+    app_log = logging.getLogger("steward")
+    app_log.setLevel(level.upper())
+    if not any(getattr(h, "steward", False) for h in app_log.handlers):
+        handler = logging.StreamHandler()
+        handler.steward = True  # type: ignore[attr-defined]
+        handler.setFormatter(logging.Formatter("%(levelname)s:     %(name)s: %(message)s"))
+        app_log.addHandler(handler)
+    # Not to the root logger as well, where another handler would print it twice.
+    app_log.propagate = False
+
+
 def create_app(
     settings: Settings | None = None,
     immich_factory: ImmichClientFactory = ImmichClient,
@@ -77,6 +92,7 @@ def create_app(
     """`immich_factory` and `immich_transport` let tests replace the real Immich server."""
     if settings is None:
         settings = get_settings()
+        configure_logging(settings.log_level)
         for warning in environment_warnings(os.environ):
             log.warning(warning)
 

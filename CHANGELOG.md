@@ -19,6 +19,9 @@ Matching details keeps a fast worker busy.
   fast worker gets as much as it can take and a slow one no more than before. Each round of
   queuing stops after 20 seconds, so as not to keep the database busy, and the log says how long it
   took.
+- **The log of the app** now has its own messages, at the level of `STEWARD_LOG_LEVEL`
+  (`info` by default): what was queued for the workers, synced, backed up. Only those of the web
+  server showed up, so the log could not tell, e.g., why a queue was empty.
 
 ## [0.15.1] - 2026-12-01
 

@@ -7,6 +7,7 @@ compares the photo with the most similar of them point by point. The answers are
 """
 
 import logging
+import time
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -32,9 +33,13 @@ log = logging.getLogger(__name__)
 MODULE_ID = "details"
 OBJECTS_MODULE = "objects"
 # Background comparisons waiting in the queue at most, and queued in one pass (each needs a search
-# of the similar photos).
-AUTO_QUEUE_SIZE = 100
+# of the similar photos). A pass queues twice what the workers took since the last one, within
+# these bounds: a worker with a GPU and the cache takes a hundred a minute and more (0.15.2), a
+# slower one gets no more than it can take. A pass stops after AUTO_PASS_S, whatever is left.
+AUTO_QUEUE_SIZE = 1000
 AUTO_BATCH = 50
+AUTO_BATCH_MAX = 500
+AUTO_PASS_S = 20.0
 # A photo not confirmed is looked at again this long after its last comparison: photos that got
 # a location since may be similar to it now.
 RECHECK_EVERY = timedelta(days=1)
@@ -150,6 +155,17 @@ async def rerun_failed(
     return count
 
 
+# What the last pass left in the queue, to see how fast the workers take it (one core process).
+_pace: dict[str, int | None] = {"left": None}
+
+
+def pass_size(queued: int, left: int | None) -> int:
+    """How many to queue now: twice what the workers took since the last pass (`left` then,
+    `queued` now), at least AUTO_BATCH and at most AUTO_BATCH_MAX, within AUTO_QUEUE_SIZE."""
+    taken = max(0, left - queued) if left is not None else 0
+    return min(AUTO_QUEUE_SIZE - queued, max(AUTO_BATCH, min(AUTO_BATCH_MAX, 2 * taken)))
+
+
 async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
     """Tops up the background queue with photos without a location that have their similar
     photos found: first those never compared, newest first; then those compared more than
@@ -170,9 +186,12 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
             Job.priority == worker_queue.PRIORITY_BACKGROUND,
         )
     )
-    room = min(AUTO_QUEUE_SIZE - (queued or 0), AUTO_BATCH)
+    queued = queued or 0
+    room = pass_size(queued, _pace["left"])
+    _pace["left"] = queued
     if room <= 0:
         return 0
+    started = time.monotonic()
 
     def has_run(module_id: str, *conditions: Any) -> Any:
         return exists().where(
@@ -229,6 +248,8 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
     personal: dict[UUID, dict[str, Any]] = {}
     count = 0
     for asset in [*never, *again]:
+        if time.monotonic() - started > AUTO_PASS_S:
+            break  # the rest in the next pass: the database is shared with Immich
         if asset.account_id not in personal:
             personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
         mine = personal[asset.account_id]
@@ -240,6 +261,7 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
         )
         if queued_run is not None:
             count += 1
+            _pace["left"] = (_pace["left"] or 0) + 1
             continue
         # Nothing to do for it now: noted, so that it waits a day for the next look.
         now = datetime.now(UTC)

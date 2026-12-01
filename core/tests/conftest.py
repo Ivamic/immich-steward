@@ -556,3 +556,11 @@ def sync(client: TestClient, full: bool | None = None) -> dict[str, Any]:
     run_jobs(client)
     library: dict[str, Any] = client.get("/api/library").json()
     return library
+
+
+@pytest.fixture(autouse=True)
+def fresh_pace() -> None:
+    """The pace of the background comparisons is kept by the process: every test starts anew."""
+    from steward import details
+
+    details._pace["left"] = None

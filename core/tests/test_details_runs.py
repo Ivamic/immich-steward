@@ -4,6 +4,7 @@
 from typing import Any
 from uuid import UUID
 
+import pytest
 from conftest import sync
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -72,6 +73,30 @@ def test_photos_without_a_location_are_queued_once(
     assert auto(signed_in) == 1
     assert detail_runs(signed_in) == [("query.jpg", "queued", 5)]
     assert auto(signed_in) == 0
+
+
+def test_the_pass_follows_the_pace_of_the_workers() -> None:
+    # The first pass, and a slow worker: the usual 50.
+    assert details.pass_size(0, None) == 50
+    assert details.pass_size(80, 100) == 50
+    # A fast worker took all 100 since the last pass: twice that.
+    assert details.pass_size(0, 100) == 200
+    assert details.pass_size(0, 400) == 500  # at most
+    # Never past the size of the queue.
+    assert details.pass_size(900, 1000) == 100
+    assert details.pass_size(details.AUTO_QUEUE_SIZE, None) == 0
+
+
+def test_a_pass_stops_when_it_takes_too_long(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(details, "AUTO_PASS_S", -1.0)
+    assert auto(signed_in) == 0
+    assert detail_runs(signed_in) == []
+    monkeypatch.undo()
+    assert auto(signed_in) == 1
 
 
 def test_the_number_of_photos_compared_is_a_personal_setting(

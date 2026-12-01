@@ -8,6 +8,7 @@ Jobs of workers (ML modules) live in the same table but are leased through the w
 import asyncio
 import contextlib
 import logging
+import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -423,9 +424,15 @@ class JobRunner:
             for module_id in modules:
                 if module_id == details.MODULE_ID:
                     if module_id in with_gpu and not worker_queue.is_paused(paused, module_id):
+                        started = time.monotonic()
                         added = await details.auto_enqueue(db, self._settings)
                         if added:
-                            log.info("queued %d photos for %s", added, module_id)
+                            log.info(
+                                "queued %d photos for %s in %.1f s",
+                                added,
+                                module_id,
+                                time.monotonic() - started,
+                            )
                     continue
                 if module_id in active and not worker_queue.is_paused(paused, module_id):
                     added = await worker_queue.auto_enqueue(db, module_id)

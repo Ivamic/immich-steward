@@ -7,6 +7,19 @@ between releases.
 
 ## [Unreleased]
 
+## [0.15.2] - 2026-12-01
+
+Matching details keeps a fast worker busy.
+
+### Fixed
+
+- **Matching details in the background** kept a worker with a graphics card waiting: the app
+  queued at most 50 photos a minute, and since 0.15.1 such a worker compares a hundred and more.
+  The app now queues twice what the workers took in the last minute (50 to 500 at a time), so a
+  fast worker gets as much as it can take and a slow one no more than before. Each round of
+  queuing stops after 20 seconds, so as not to keep the database busy, and the log says how long it
+  took.
+
 ## [0.15.1] - 2026-12-01
 
 Faster matching of details, and a compass on the maps.
@@ -1058,7 +1071,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.2...HEAD
+[0.15.2]: https://github.com/Ivamic/immich-steward/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Ivamic/immich-steward/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Ivamic/immich-steward/compare/v0.13.2...v0.14.0

@@ -17,6 +17,7 @@ from uuid import UUID
 from sqlalchemy import ColumnElement, and_, delete, exists, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from steward import worker_queue
 from steward.config import Settings
 from steward.crypto import SecretBox
 from steward.deps import ImmichClientFactory
@@ -132,6 +133,7 @@ async def disconnect(
             Asset.account_id == account.id, Asset.visibility.in_(LOCKED_VISIBILITIES)
         )
     )
+    await worker_queue.drop_orphan_jobs(db, account.id)
     await db.delete(folder)
     if commit:
         await db.commit()

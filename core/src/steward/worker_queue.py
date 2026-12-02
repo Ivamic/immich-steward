@@ -273,7 +273,7 @@ async def forget_worker(db: AsyncSession, worker: Worker) -> None:
         select(Job).where(Job.worker_id == worker.id, Job.status == "running").with_for_update()
     )
     for job in jobs:
-        _requeue(job, await _run_of(db, job), refund=True)
+        await _requeue_or_drop(db, job)
     await db.delete(worker)
     await db.commit()
 
@@ -299,7 +299,7 @@ async def say_goodbye(db: AsyncSession, worker: Worker) -> None:
         select(Job).where(Job.worker_id == worker.id, Job.status == "running").with_for_update()
     )
     for job in jobs:
-        _requeue(job, await _run_of(db, job), refund=True)
+        await _requeue_or_drop(db, job)
     await db.commit()
 
 
@@ -640,7 +640,7 @@ async def register(
             select(Job).where(Job.worker_id == worker.id, Job.status == "running").with_for_update()
         )
         for job in jobs:
-            _requeue(job, await _run_of(db, job), refund=True)
+            await _requeue_or_drop(db, job)
     await db.commit()
     return worker
 
@@ -709,6 +709,11 @@ async def lease(db: AsyncSession, worker: Worker, modules: list[str], lease_s: i
             await db.commit()
             return None
         run = await _run_of(db, job)
+        if run is None:
+            # Its photo is gone (`drop_orphan_jobs`): nothing to run.
+            await db.delete(job)
+            await db.flush()
+            continue
         if job.attempts >= job.max_attempts:
             # Lease ran out on the last attempt: the job keeps crashing or hanging its workers.
             _finish(job, run, "failed", error=LEASE_EXPIRED, code=LEASE_EXPIRED)
@@ -731,8 +736,14 @@ async def leased_job(db: AsyncSession, worker: Worker, job_id: UUID) -> Lease:
         raise ApiError(404, "job_not_found")
     if job.worker_id != worker.id or job.status != "running":
         raise ApiError(409, "lease_lost")
+    run = await _run_of(db, job)
+    if run is None:
+        # Its photo was removed while the worker ran it: the worker drops it, as a lost lease.
+        await db.delete(job)
+        await db.commit()
+        raise ApiError(409, "lease_lost")
     worker.last_seen_at = datetime.now(UTC)
-    return Lease(job, await _run_of(db, job))
+    return Lease(job, run)
 
 
 async def heartbeat(db: AsyncSession, leased: Lease, lease_s: int) -> None:
@@ -854,10 +865,36 @@ async def fail(db: AsyncSession, leased: Lease, error: str, retry: bool, code: s
     await db.commit()
 
 
-async def _run_of(db: AsyncSession, job: Job) -> ModuleRun:
-    run = await db.scalar(select(ModuleRun).where(ModuleRun.job_id == job.id))
-    assert run is not None, f"module job {job.id} has no run"
-    return run
+async def _run_of(db: AsyncSession, job: Job) -> ModuleRun | None:
+    """The run of a module job; None once its photo is gone (the run goes with the photo, the
+    job does not)."""
+    return await db.scalar(select(ModuleRun).where(ModuleRun.job_id == job.id))
+
+
+async def _requeue_or_drop(db: AsyncSession, job: Job) -> None:
+    """Puts a job its worker no longer runs back in the queue; one whose photo is gone is
+    dropped."""
+    run = await _run_of(db, job)
+    if run is None:
+        await db.delete(job)
+    else:
+        _requeue(job, run, refund=True)
+
+
+async def drop_orphan_jobs(db: AsyncSession, account_id: UUID) -> int:
+    """Removes the account's module jobs still to run whose photo is gone: removing a photo
+    removes its runs, not its jobs, and a worker cannot run a job without its run."""
+    result = await db.execute(
+        delete(Job)
+        .where(
+            Job.kind == MODULE_JOB,
+            Job.account_id == account_id,
+            Job.status.in_(ACTIVE),
+            ~exists().where(ModuleRun.job_id == Job.id),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount  # type: ignore[attr-defined,no-any-return]
 
 
 def _requeue(job: Job, run: ModuleRun, refund: bool) -> None:

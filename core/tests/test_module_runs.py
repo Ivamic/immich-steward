@@ -9,12 +9,12 @@ from typing import Any
 import pytest
 from conftest import WORKER_TOKEN, FakeImmich, sync
 from fastapi.testclient import TestClient
-from sqlalchemy import update
+from sqlalchemy import delete, func, select, update
 
 from steward import worker_queue
 from steward.api.worker import PROTOCOL_VERSION
 from steward.config import Settings
-from steward.models import Account, Asset, ModulePause, Worker
+from steward.models import Account, Asset, Job, ModulePause, Worker
 
 AUTH = {"Authorization": f"Bearer {WORKER_TOKEN}"}
 GPS = {"latitude": 42.4, "longitude": 19.26}
@@ -556,3 +556,79 @@ def test_workers_that_are_gone_can_be_removed(signed_in: TestClient) -> None:
     signed_in.portal.call(runner.forget_old_workers)  # type: ignore[union-attr]
     names = [w["name"] for w in signed_in.get("/api/library/workers").json()["workers"]]
     assert names == ["recent"]
+
+
+def count_jobs(client: TestClient) -> int:
+    async def count() -> int:
+        async with client.app.state.sessionmaker() as db:  # type: ignore[attr-defined]
+            query = select(func.count()).select_from(Job).where(Job.kind == worker_queue.MODULE_JOB)
+            return int(await db.scalar(query) or 0)
+
+    return int(client.portal.call(count))  # type: ignore[union-attr]
+
+
+def remove_photo_behind_the_queue(client: TestClient, asset_id: str) -> None:
+    """Removes the photo the way 0.15.2 and earlier did: its runs go, its jobs stay."""
+
+    async def remove() -> None:
+        async with client.app.state.sessionmaker() as db:  # type: ignore[attr-defined]
+            await db.execute(delete(Asset).where(Asset.id == uuid.UUID(asset_id)))
+            await db.commit()
+
+    client.portal.call(remove)  # type: ignore[union-attr]
+
+
+def test_a_job_whose_photo_is_gone_does_not_stop_the_queue(
+    library: dict[str, str], signed_in: TestClient
+) -> None:
+    worker = start_worker(signed_in)
+    for name in ("todo1.jpg", "todo2.jpg"):
+        signed_in.post(f"/api/assets/{library[name]}/modules/geoclip/run")
+    remove_photo_behind_the_queue(signed_in, library["todo1.jpg"])
+
+    job = signed_in.post("/api/worker/lease", json={"modules": ["geoclip"]}, headers=worker)
+    assert job.status_code == 200
+    assert job.json()["asset_id"] == library["todo2.jpg"]
+    assert count_jobs(signed_in) == 1  # the orphan is dropped on the way
+
+
+def test_a_running_job_whose_photo_is_gone(library: dict[str, str], signed_in: TestClient) -> None:
+    worker = start_worker(signed_in)
+    signed_in.post(f"/api/assets/{library['todo1.jpg']}/modules/geoclip/run")
+    job = signed_in.post("/api/worker/lease", json={"modules": ["geoclip"]}, headers=worker).json()
+    remove_photo_behind_the_queue(signed_in, library["todo1.jpg"])
+
+    # The worker reporting on it is told to drop it.
+    body = {"module_version": "1", "candidates": []}
+    result = signed_in.post(f"/api/worker/jobs/{job['job_id']}/result", json=body, headers=worker)
+    assert (result.status_code, result.json()["code"]) == (409, "lease_lost")
+    assert count_jobs(signed_in) == 0
+
+
+@pytest.mark.parametrize("stop", ["restart", "bye"])
+def test_a_worker_holding_a_job_whose_photo_is_gone_stops_and_starts(
+    library: dict[str, str], signed_in: TestClient, stop: str
+) -> None:
+    worker = start_worker(signed_in)
+    signed_in.post(f"/api/assets/{library['todo1.jpg']}/modules/geoclip/run")
+    signed_in.post("/api/worker/lease", json={"modules": ["geoclip"]}, headers=worker)
+    remove_photo_behind_the_queue(signed_in, library["todo1.jpg"])
+
+    if stop == "bye":
+        assert signed_in.post("/api/worker/bye", headers=worker).status_code == 204
+    start_worker(signed_in)  # registers again: what its row held goes back, or away
+    assert count_jobs(signed_in) == 0
+
+
+def test_removing_photos_in_immich_drops_their_jobs(
+    library: dict[str, str], signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    worker = start_worker(signed_in)
+    for name in ("todo1.jpg", "todo2.jpg"):
+        signed_in.post(f"/api/assets/{library[name]}/modules/geoclip/run")
+    del fake_immich.assets[immich_id(fake_immich, "todo1.jpg")]
+    sync(signed_in, full=True)
+
+    assert count_jobs(signed_in) == 1
+    job = signed_in.post("/api/worker/lease", json={"modules": ["geoclip"]}, headers=worker)
+    assert job.json()["asset_id"] == library["todo2.jpg"]

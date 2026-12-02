@@ -136,6 +136,8 @@ async def sync_account(
         stats.removed = removed.rowcount  # type: ignore[attr-defined]
     if locked_full and folder is not None:
         folder.synced_at = started
+    if stats.removed:
+        await worker_queue.drop_orphan_jobs(db, account.id)
 
     stats.albums = await sync_albums(db, client, account, refresh_all=full)
     # Photos that got (or lost) a location in Immich join (or leave) the similar-photos search.

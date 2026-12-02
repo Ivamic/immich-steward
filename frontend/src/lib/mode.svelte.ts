@@ -28,10 +28,15 @@ function remember(value: UiMode) {
 class ModeState {
 	#loaded = $state(false);
 	#early = remembered();
+	// Derived: what reads the mode follows the mode alone, not every personal setting saved (a
+	// setting saved on the card loaded it again and dropped the picked point).
+	#current = $derived<UiMode>(
+		this.#loaded ? accountSettings.values.ui_mode : (this.#early ?? 'work')
+	);
 
 	/** The mode now: the account's, or until it is known the one this browser last had. */
 	get current(): UiMode {
-		return this.#loaded ? accountSettings.values.ui_mode : (this.#early ?? 'work');
+		return this.#current;
 	}
 
 	get viewing(): boolean {

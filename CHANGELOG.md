@@ -15,6 +15,8 @@ between releases.
   got an error on it. Such jobs are now dropped, both when the photo goes and, for the ones left
   by earlier versions, when a worker comes across them; nothing needs to be done by hand.
   ([#37](https://github.com/Ivamic/immich-steward/issues/37))
+- **Street-level images** on the photo card: showing or hiding them no longer drops the point
+  just put on the map (and the coordinates typed in).
 
 ## [0.15.2] - 2026-12-01
 

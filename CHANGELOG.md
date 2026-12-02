@@ -12,8 +12,8 @@ between releases.
 - **The workers stopped taking jobs** (`POST /lease: HTTP 500` in the log of the worker, `module
   job … has no run` in the log of the app) once a photo was removed from Immich while a job for
   it waited in the queue: the job stayed without its photo, and every worker that asked for work
-  got an error on it. Such jobs are now dropped, both when the photo goes and, for the ones left
-  by earlier versions, when a worker comes across them; nothing needs to be done by hand.
+  got an error on it. Such jobs are now dropped when the photo goes, and the ones left by earlier
+  versions are dropped by the update; nothing needs to be done by hand.
   ([#37](https://github.com/Ivamic/immich-steward/issues/37))
 - **Street-level images** on the photo card: showing or hiding them no longer drops the point
   just put on the map (and the coordinates typed in).

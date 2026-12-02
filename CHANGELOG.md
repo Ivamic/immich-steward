@@ -7,6 +7,10 @@ between releases.
 
 ## [Unreleased]
 
+## [0.15.3] - 2026-12-03
+
+The workers keep taking jobs after photos are removed from Immich.
+
 ### Fixed
 
 - **The workers stopped taking jobs** (`POST /lease: HTTP 500` in the log of the worker, `module
@@ -1085,7 +1089,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.2...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.3...HEAD
+[0.15.3]: https://github.com/Ivamic/immich-steward/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/Ivamic/immich-steward/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/Ivamic/immich-steward/compare/v0.14.0...v0.15.0

@@ -49,6 +49,8 @@ WRITES_WAITING = 64
 FREE_SHARE = 3
 DISK_MIN_MB = 256
 CHECK_EVERY_S = 60.0
+# The kind of the entries that tell the digest of an image by its fingerprint (`source_of`).
+SOURCE = "source"
 
 
 def digest(data: bytes) -> str:
@@ -268,21 +270,26 @@ class FeatureCache:
         with self._lock:
             return name in self._memory or (self._folder is not None and name in self._files)
 
-    def get(self, kind: str, source: str, variant: str) -> dict[str, Any] | None:
-        """The arrays counted from the image `source` (its digest) with `variant`, or None."""
+    def get(
+        self, kind: str, source: str, variant: str, counted: bool = True
+    ) -> dict[str, Any] | None:
+        """The arrays counted from the image `source` (its digest) with `variant`, or None.
+        `counted`: whether the look goes into the share found (not for `source_of`)."""
         name = self._name(kind, source, variant)
         with self._lock:
             private = source in self._private
             kept = self._memory.get(name)
             if kept is not None:
                 self._memory.move_to_end(name)
-                self.tally.count(kind, True)
-                self.hits.count(True)
+                if counted:
+                    self.tally.count(kind, True)
+                    self.hits.count(True)
                 return kept[0]
             on_disk = self._folder is not None and name in self._files
         if not on_disk:
-            self.tally.count(kind, False)
-            self.hits.count(False)
+            if counted:
+                self.tally.count(kind, False)
+                self.hits.count(False)
             return None
         arrays = self._read(name)
         with self._lock:
@@ -293,9 +300,23 @@ class FeatureCache:
                 self._files.move_to_end(name)
             if arrays is not None:
                 self._remember(name, arrays)
-        self.tally.count(kind, arrays is not None, disk=True)
-        self.hits.count(arrays is not None, disk=True)
+        if counted:
+            self.tally.count(kind, arrays is not None, disk=True)
+            self.hits.count(arrays is not None, disk=True)
         return arrays
+
+    def source_of(self, fingerprint: str) -> str | None:
+        """The digest of the image the core named by `fingerprint` (D-266), when it was fetched
+        before: what was counted from it can then be found without fetching it again."""
+        kept = self.get(SOURCE, fingerprint, "", counted=False)
+        return str(kept["digest"]) if kept is not None else None
+
+    def learn(self, fingerprint: str, source: str) -> None:
+        """Remembers the digest of the image the core named by `fingerprint`; kept and dropped
+        like the arrays, within the same limits."""
+        import numpy as np
+
+        self.put(SOURCE, fingerprint, "", {"digest": np.asarray(source)})
 
     def put(self, kind: str, source: str, variant: str, arrays: dict[str, Any]) -> None:
         name = self._name(kind, source, variant)

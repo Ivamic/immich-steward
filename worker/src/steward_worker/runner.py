@@ -34,6 +34,7 @@ from steward_worker.client import (
 )
 from steward_worker.load import system_busy
 from steward_worker.modules import (
+    Deferred,
     Embedding,
     Objects,
     Orientation,
@@ -389,6 +390,16 @@ class Worker:
         images come from their providers through the core, a second or so each."""
         started = time.monotonic()
         gate = asyncio.Semaphore(OTHERS_AT_ONCE)
+        loop = asyncio.get_running_loop()
+        # Photos fetched before, by their fingerprints (D-266): not fetched now, only when the
+        # module finds the cache lacks something of them.
+        known: dict[str, str] = {}
+        if self._cache is not None and getattr(module, "takes_deferred", False):
+            for other in job.others:
+                mark = job.fingerprints.get(other)
+                source = self._cache.source_of(mark) if mark else None
+                if source is not None:
+                    known[other] = source
 
         async def fetch(other: str) -> tuple[bytes, bool] | None:
             async with gate:
@@ -398,22 +409,40 @@ class Worker:
                     log.info("job %s: %s cannot be had, skipping it", job.job_id, other)
                     return None
 
-        fetched = await asyncio.gather(*(fetch(other) for other in job.others))
-        others = {
-            other: found[0]
-            for other, found in zip(job.others, fetched, strict=True)
-            if found is not None
-        }
+        def fetch_later(other: str) -> bytes:
+            # In the thread of the module, while the loop waits for it.
+            try:
+                data, _ = asyncio.run_coroutine_threadsafe(
+                    self._client.image_kept(job.job_id, other), loop
+                ).result()
+            except OtherUnavailable as exc:
+                raise PermanentError(f"{other} cannot be had") from exc
+            return data
+
+        now = [other for other in job.others if other not in known]
+        fetched = dict(
+            zip(now, await asyncio.gather(*(fetch(other) for other in now)), strict=True)
+        )
+        others: dict[str, bytes | Deferred] = {}
+        for other in job.others:
+            if other in known:
+                others[other] = Deferred(known[other], functools.partial(fetch_later, other))
+            elif (found := fetched[other]) is not None:
+                others[other] = found[0]
+                mark = job.fingerprints.get(other)
+                if mark and found[1] and self._cache is not None:
+                    self._cache.learn(mark, digest(found[0]))
         # Photos of the locked folder: nothing of them on the disk (D-262).
-        private = [digest(found[0]) for found in fetched if found is not None and not found[1]]
+        private = [digest(found[0]) for found in fetched.values() if found and not found[1]]
         if not keep:
             private.append(digest(image))
         log.info(
-            "job %s: %d of %d to compare with fetched in %.1f s",
+            "job %s: %d of %d to compare with fetched in %.1f s, %d known from earlier jobs",
             job.job_id,
-            len(others),
+            sum(found is not None for found in fetched.values()),
             len(job.others),
             time.monotonic() - started,
+            len(known),
         )
         # Masks only for a module that takes them (`details`, D-248).
         compare: Any = module.compare

@@ -284,6 +284,7 @@ def test_the_worker_gets_the_partners_photo_a_comparison_names(
     worker = worker_on(signed_in, "cuda")
     job = lease(signed_in, worker, ["details"]).json()
     url = f"/api/worker/jobs/{job['job_id']}/image"
+    assert theirs in job["fingerprints"]
 
     # Read with the user's own key, which Immich lets see what partners share (D-269).
     assert signed_in.get(url, params={"other": theirs}, headers=worker).status_code == 200

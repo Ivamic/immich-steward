@@ -479,7 +479,9 @@ the photos around them. The worker keeps what the models found in each of them â
 points and the map of people, animals and vehicles â€” and the next time takes them from there
 instead of counting them again. The answers are exactly the same; a comparison that comes again
 takes a fraction of the time (measured on 20 photos: 0.7 s with a graphics card instead of 2.6 s,
-10 s on a CPU instead of 71 s).
+10 s on a CPU instead of 71 s). With an app from 0.16 the worker does not even download a photo
+it has everything of: the app names each photo by a fingerprint that changes when the photo is
+edited in Immich, and the worker downloads the photo only when its cache lacks something.
 
 - **Where.** In the memory of the worker (`STEWARD_WORKER_CACHE_MEMORY_MB`, 512 MB) and on its
   disk (`STEWARD_WORKER_CACHE_DISK_MB`, 8 GB), so that it lasts across restarts: in Docker in the
@@ -489,7 +491,8 @@ takes a fraction of the time (measured on 20 photos: 0.7 s with a graphics card 
   once a minute): with less than about 750 MB free it keeps to memory, and if the disk runs full
   it gives its space back until the worker restarts.
 - **What is in it.** Numbers computed from the photos (points and their descriptions, label
-  maps), named by a hash of the image: no photos, no names, no places. The photos of the
+  maps), named by a hash of the image, and which fingerprint belongs to which hash: no photos,
+  no names, no places. The photos of the
   **locked folder** of Immich are never written to the disk: the app marks them, and the worker
   keeps them in its memory only, for as long as it runs.
 - **Removing it** is always safe, e.g. after a photo was moved to the locked folder: stop the

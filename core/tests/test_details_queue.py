@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Jobs of pair modules (`details`): the photo of the job is compared with other photos."""
 
+from datetime import timedelta
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -178,3 +179,38 @@ def test_answers_go_when_the_image_of_a_photo_changes(photos: TestClient) -> Non
     db_call(photos, forget)
 
     assert matches(photos) == []
+
+
+def test_the_photos_to_compare_with_come_with_fingerprints(photos: TestClient) -> None:
+    _, second = asset_ids(photos)
+    worker = worker_on(photos, "cuda")
+
+    def fingerprints() -> dict[str, str]:
+        enqueue_pairs(photos, [second])
+        job = lease(photos, worker, ["details"]).json()
+        body = {"module_version": "1", "candidates": [], "pairs": []}
+        photos.post(f"/api/worker/jobs/{job['job_id']}/result", json=body, headers=worker)
+        marks: dict[str, str] = job["fingerprints"]
+        return marks
+
+    marks = fingerprints()
+    assert list(marks) == [str(second)]
+    # The same photo, the same fingerprint: a worker need not fetch it again (D-266).
+    assert fingerprints() == marks
+
+    async def change(db: Any, visibility: str | None = None) -> None:
+        asset = await db.get(Asset, second)
+        asset.immich_updated_at = asset.immich_updated_at + timedelta(minutes=1)
+        if visibility:
+            asset.visibility = visibility
+        await db.commit()
+
+    # Edited in Immich since: another preview, another fingerprint.
+    db_call(photos, change)
+    again = fingerprints()
+    assert list(again) == [str(second)]
+    assert again != marks
+
+    # Of the locked folder: none, it is fetched every time and never kept (D-262).
+    db_call(photos, lambda db: change(db, "locked"))
+    assert fingerprints() == {}

@@ -2,7 +2,7 @@
 """HTTP client of the worker API of the core (`/api/worker/...`)."""
 
 import base64
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from types import TracebackType
 from typing import Any, Self
 from uuid import UUID, uuid4
@@ -78,6 +78,9 @@ class LeasedJob:
     # `details` (D-248): what to leave out of both photos, {"groups": [...], "grow": pixels};
     # None: nothing (cores before 0.15 never say).
     masks: dict[str, Any] | None = None
+    # `details` (D-266): fingerprints of the photos to compare with, by their names, which change
+    # when the photo does; none for a photo of the locked folder (cores before 0.16 send none).
+    fingerprints: dict[str, str] = field(default_factory=dict)
 
 
 class CoreClient:
@@ -148,6 +151,9 @@ class CoreClient:
             lease_seconds=int(data["lease_seconds"]),
             others=tuple(str(other) for other in data.get("others") or ()),
             masks=data.get("masks") or None,
+            fingerprints={
+                str(other): str(mark) for other, mark in (data.get("fingerprints") or {}).items()
+            },
         )
 
     async def image(self, job_id: UUID, other: str | None = None) -> bytes:

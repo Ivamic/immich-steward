@@ -52,11 +52,22 @@ class FakeCore:
     missing_others: set[str] = field(default_factory=set)
     # Photos of the locked folder ("" for the photo of the job): sent with no-store (D-262).
     locked: set[str] = field(default_factory=set)
+    # The photos to compare with the worker fetched, in order.
+    fetched: list[str] = field(default_factory=list)
 
-    def add_job(self, module: str = "stub", others: list[str] | None = None) -> str:
+    def add_job(
+        self,
+        module: str = "stub",
+        others: list[str] | None = None,
+        fingerprints: dict[str, str] | None = None,
+    ) -> str:
         job_id = str(uuid.uuid4())
-        job = {"job_id": job_id, "module": module, "asset_id": str(uuid.uuid4())}
-        self.jobs.append(job | ({"others": others} if others is not None else {}))
+        job: dict[str, Any] = {"job_id": job_id, "module": module, "asset_id": str(uuid.uuid4())}
+        if others is not None:
+            job["others"] = others
+        if fingerprints is not None:
+            job["fingerprints"] = fingerprints
+        self.jobs.append(job)
         return job_id
 
     def handler(self, request: httpx2.Request) -> httpx2.Response:
@@ -100,6 +111,8 @@ class FakeCore:
             if self.image_error:
                 return httpx2.Response(self.image_error[0], json=self.image_error[1])
             other = request.url.params.get("other")
+            if other:
+                self.fetched.append(other)
             if other in self.missing_others:
                 return httpx2.Response(404, json={"code": "other_unavailable"})
             return httpx2.Response(

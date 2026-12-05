@@ -9,6 +9,7 @@ from the core, which fetches it from Immich with the key of the photo's owner.
 import asyncio
 import base64
 import binascii
+import hashlib
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, NoReturn
@@ -16,6 +17,8 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import (
     __version__,
@@ -122,6 +125,22 @@ class LeasedJob(BaseModel):
     others: list[str] = Field(default_factory=list)
     # `details` (D-248): what to leave out of both photos, {"groups": [...], "grow": pixels}.
     masks: dict[str, Any] | None = None
+    # `details` (D-266): a fingerprint of each photo to compare with, which changes when its
+    # preview does; a worker that fetched the photo before need not fetch it again. None for a
+    # photo of the locked folder, which is fetched every time and never kept (D-262).
+    fingerprints: dict[str, str] = Field(default_factory=dict)
+
+
+def fingerprint(asset: Asset) -> str:
+    """Of the preview Immich gives of the photo (`_other_image`): another one after an edit."""
+    text = f"{asset.immich_id}|{asset.immich_updated_at.isoformat()}|{asset.is_edited}|preview"
+    return hashlib.sha256(text.encode()).hexdigest()[:32]
+
+
+async def _fingerprints(db: AsyncSession, others: list[str]) -> dict[str, str]:
+    ids = [UUID(other) for other in others]
+    assets = await db.scalars(select(Asset).where(Asset.id.in_(ids), Asset.visibility != "locked"))
+    return {str(asset.id): fingerprint(asset) for asset in assets}
 
 
 class CandidateIn(BaseModel):
@@ -301,6 +320,8 @@ async def lease(
     if leased is None:
         return Response(status_code=204)
     assert leased.job.module_id is not None
+    others = worker_queue.others_of(leased.job)
+    details_job = leased.job.module_id == masks.DETAILS
     mask = None
     if leased.job.module_id == masks.DETAILS and leased.job.account_id is not None:
         personal = await account_settings.get_all(db, leased.job.account_id)
@@ -314,8 +335,9 @@ async def lease(
         asset_id=leased.run.asset_id,
         attempt=leased.job.attempts,
         lease_seconds=settings.worker_lease_seconds,
-        others=worker_queue.others_of(leased.job),
+        others=others,
         masks=mask,
+        fingerprints=await _fingerprints(db, others) if others and details_job else {},
     )
 
 

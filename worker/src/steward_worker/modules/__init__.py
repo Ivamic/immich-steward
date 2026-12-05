@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from steward_worker.modules.base import (
     Candidate,
+    Deferred,
     Embedding,
     Objects,
     Orientation,
@@ -39,6 +40,7 @@ AVAILABLE: dict[str, Callable[[ModuleOptions], WorkerModule | PairModule]] = {
 __all__ = [
     "AVAILABLE",
     "Candidate",
+    "Deferred",
     "Embedding",
     "ModuleOptions",
     "Objects",

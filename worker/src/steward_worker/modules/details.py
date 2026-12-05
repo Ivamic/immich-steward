@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any
 
 from steward_worker.cache import FeatureCache, digest
-from steward_worker.modules.base import IMAGE_FORMATS, PairMatch, PermanentError
+from steward_worker.modules.base import IMAGE_FORMATS, Deferred, PairMatch, PermanentError
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
 log = logging.getLogger(__name__)
@@ -93,7 +93,10 @@ class Picture:
         return self._ahead is not None
 
     @classmethod
-    def of(cls, image: bytes) -> "Picture":
+    def of(cls, image: "bytes | Deferred") -> "Picture":
+        if isinstance(image, Deferred):
+            # Fetched only when the cache lacks what is needed (D-266).
+            return cls(image.source, lambda: read(image.fetch()))
         return cls(digest(image), lambda: read(image))
 
     @property
@@ -135,6 +138,8 @@ class DetailsModule:
     # Bump when the weights, the size or the geometry check change: the counts stop being
     # comparable.
     version = "1"
+    # Photos to compare with may come not fetched yet (`Deferred`, D-266).
+    takes_deferred = True
 
     def __init__(self, options: ModuleOptions) -> None:
         self._options = options
@@ -339,9 +344,13 @@ class DetailsModule:
         return PairMatch(matches=len(a), inliers=int(agree.sum()), lines=lines)
 
     def compare(
-        self, image: bytes, others: Sequence[bytes], masks: dict[str, Any] | None = None
+        self,
+        image: bytes,
+        others: Sequence[bytes | Deferred],
+        masks: dict[str, Any] | None = None,
     ) -> list[PairMatch | None]:
-        """The photo against each of the others; None where the other photo cannot be read.
+        """The photo against each of the others; None where the other photo cannot be read or
+        had (a `Deferred` one).
 
         With `masks` ({"groups": [...], "grow": pixels}, D-248) the points on those groups are
         left out of both photos before the matching; a pair where neither photo has any of them

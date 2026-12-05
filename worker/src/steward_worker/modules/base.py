@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contract of the modules a worker runs."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Protocol, runtime_checkable
 
@@ -98,6 +98,17 @@ class PermanentError(Exception):
     """Running the job again cannot help (e.g. the image cannot be decoded)."""
 
 
+@dataclass(frozen=True)
+class Deferred:
+    """A photo to compare with, not fetched yet (D-266): the digest of its bytes is known from
+    an earlier job, so what the cache keeps of it is found without them. `fetch` gets the bytes,
+    in the thread of the module, only when the cache lacks something; it raises PermanentError
+    when the photo cannot be had. Only for a module with `takes_deferred`."""
+
+    source: str
+    fetch: Callable[[], bytes]
+
+
 class WorkerModule(Protocol):
     id: str
     # Changes when the model or the algorithm changes; stored with the result.
@@ -134,5 +145,6 @@ class PairModule(Protocol):
     def compare(self, image: bytes, others: Sequence[bytes]) -> Sequence[PairMatch | None]:
         """The photo against each of the others, in their order; None where the other photo
         cannot be read. Runs in a thread. A module may take `masks` too (`details`, D-248): the
-        groups the core asks to leave out, given when the job names them."""
+        groups the core asks to leave out, given when the job names them; and one with
+        `takes_deferred = True`, others not fetched yet (`Deferred`)."""
         ...

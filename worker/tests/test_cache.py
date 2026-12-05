@@ -16,7 +16,8 @@ from test_runner import FakeCore, StubModule, make_worker
 
 import steward_worker.cache as cache_module
 from steward_worker.cache import FORMAT, MB, FeatureCache, digest
-from steward_worker.modules import ModuleOptions, PairMatch
+from steward_worker.modules import Deferred, ModuleOptions, PairMatch, PermanentError
+from steward_worker.modules.details import Picture
 
 POINTS = {
     "keypoints": np.arange(20, dtype=np.float32).reshape(1, 10, 2),
@@ -398,3 +399,111 @@ def test_the_core_gets_the_state_of_the_cache_once_a_minute(tmp_path: Path) -> N
     sent = core.caches[0]
     assert sent is not None
     assert (sent["memory_limit_mb"], sent["disk_limit_mb"], sent["asked"]) == (64, 0, 0)
+
+
+# --- Fingerprints (D-266): a photo fetched before is not fetched again -------------------------
+
+
+class DeferredProbe(PairStub):
+    """A module that takes photos not fetched yet, as `details`: it keeps something of each
+    photo in the cache by its digest and fetches a photo only when the cache lacks it."""
+
+    takes_deferred = True
+
+    def __init__(self, cache: FeatureCache) -> None:
+        super().__init__()
+        self.cache = cache
+        self.read: list[bytes] = []
+
+    def compare(self, image: bytes, others: Sequence[bytes | Deferred]) -> list[PairMatch | None]:
+        found: list[PairMatch | None] = []
+        for other in others:
+            source = other.source if isinstance(other, Deferred) else digest(other)
+            if self.cache.get("points", source, "") is None:
+                try:
+                    data = other.fetch() if isinstance(other, Deferred) else other
+                except PermanentError:
+                    found.append(None)
+                    continue
+                self.read.append(data)
+                self.cache.put("points", source, "", POINTS)
+            found.append(PairMatch(matches=10, inliers=5))
+        return found
+
+
+def run_jobs(core: FakeCore, cache: FeatureCache, *jobs: dict[str, str]) -> DeferredProbe:
+    module = DeferredProbe(cache)
+    worker, _ = make_worker(core, module, cache=cache)  # type: ignore[arg-type]
+    for marks in jobs:
+        core.add_job(others=list(marks), fingerprints=marks)
+        assert asyncio.run(worker.run_once()) is True
+    return module
+
+
+def test_a_photo_fetched_before_is_not_fetched_again() -> None:
+    core, cache = FakeCore(), FeatureCache(16, 0, None)
+
+    run_jobs(core, cache, {"a": "fa", "b": "fb"}, {"a": "fa", "b": "fb", "c": "fc"})
+
+    assert core.fetched == ["a", "b", "c"]
+    assert [len(result["pairs"]) for result in core.results.values()] == [2, 3]
+    # The look at the fingerprints is not a look of the module.
+    assert cache.hits.asked == 5
+
+
+def test_a_photo_changed_since_is_fetched_again() -> None:
+    core, cache = FakeCore(), FeatureCache(16, 0, None)
+
+    run_jobs(core, cache, {"a": "fa"}, {"a": "fa-edited"})
+
+    assert core.fetched == ["a", "a"]
+
+
+def test_the_module_fetches_a_photo_whose_points_the_cache_lost() -> None:
+    core, cache = FakeCore(), FeatureCache(16, 0, None)
+    run_jobs(core, cache, {"a": "fa"})
+    cache._memory.pop(cache._name("points", digest(b"image-a"), ""))
+
+    module = run_jobs(core, cache, {"a": "fa"})
+
+    assert core.fetched == ["a", "a"]
+    assert module.read == [b"image-a"]
+
+
+def test_a_photo_gone_since_is_left_out_of_the_pairs() -> None:
+    core, cache = FakeCore(), FeatureCache(16, 0, None)
+    run_jobs(core, cache, {"a": "fa", "b": "fb"})
+    cache._memory.pop(cache._name("points", digest(b"image-a"), ""))
+    core.missing_others = {"a"}
+
+    run_jobs(core, cache, {"a": "fa", "b": "fb"})
+
+    *_, last = core.results.values()
+    assert [pair["other"] for pair in last["pairs"]] == ["b"]
+
+
+def test_a_locked_photo_or_one_without_a_fingerprint_is_always_fetched() -> None:
+    core, cache = FakeCore(locked={"b"}), FeatureCache(16, 0, None)
+    module = DeferredProbe(cache)
+    worker, _ = make_worker(core, module, cache=cache)  # type: ignore[arg-type]
+    for _ in range(2):
+        # An older core sends no fingerprints; a locked photo's is never kept (D-262).
+        core.add_job(others=["a", "b"], fingerprints={"b": "fb"})
+        assert asyncio.run(worker.run_once()) is True
+
+    assert core.fetched == ["a", "b", "a", "b"]
+
+
+def test_a_picture_not_fetched_yet_is_read_only_when_needed() -> None:
+    asked: list[str] = []
+
+    def fetch() -> bytes:
+        asked.append("a")
+        raise PermanentError("gone")
+
+    picture = Picture.of(Deferred("digest-of-a", fetch))
+
+    assert (picture.source, asked) == ("digest-of-a", [])
+    with pytest.raises(PermanentError):
+        _ = picture.rgb
+    assert asked == ["a"]

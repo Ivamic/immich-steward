@@ -11,6 +11,9 @@ from steward.deps import CurrentAccount, DbDep
 
 router = APIRouter(prefix="/settings")
 
+# The sections of the filter panel of the gallery.
+FilterSection = Literal["sets", "todo", "hints", "content", "which", "place", "service"]
+
 
 class AccountSettings(BaseModel):
     gallery_tooltip: bool
@@ -30,6 +33,9 @@ class AccountSettings(BaseModel):
     details_candidates_manual: int
     street_shown: bool
     ui_mode: Literal["work", "view"]
+    filter_folded_work: bool
+    filter_folded_view: bool
+    filter_sections: list[FilterSection]
 
 
 class AccountSettingsIn(BaseModel):
@@ -55,6 +61,9 @@ class AccountSettingsIn(BaseModel):
     details_candidates_manual: int | None = Field(default=None, ge=1, le=worker_queue.MAX_OTHERS)
     street_shown: bool | None = None
     ui_mode: Literal["work", "view"] | None = None
+    filter_folded_work: bool | None = None
+    filter_folded_view: bool | None = None
+    filter_sections: list[FilterSection] | None = Field(default=None, max_length=8)
 
 
 @router.get("")

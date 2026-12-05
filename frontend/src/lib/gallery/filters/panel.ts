@@ -1,0 +1,333 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The filter panel of the gallery (D-272, D-289): its sections, the filters in each, how many
+// are on, the chips of the filters on and the search of a filter. The panel draws what is here.
+import {
+	ANY_MODULE,
+	NO_ALBUM,
+	SHOW_CATEGORIES,
+	type GalleryFilter,
+	type Inclusion,
+	type Mark,
+	type Orientation,
+	type Presence,
+	type ShowCategory,
+	type UiMode
+} from '#lib/api.js';
+import { m } from '#lib/paraglide/messages.js';
+import { matches } from '#lib/search.js';
+import { moduleName, failureReason } from '#lib/suggestions/format.js';
+import type { IconName } from '#lib/ui/icons.js';
+import { defaultFilterOf, WORK_MARKS } from '../filter.js';
+
+export type SectionId = 'sets' | 'todo' | 'hints' | 'content' | 'which' | 'service';
+
+/** The sections of each mode, in order: what to do and the hints are of the work (D-254). */
+export const SECTIONS: Record<UiMode, readonly SectionId[]> = {
+	work: ['sets', 'todo', 'hints', 'content', 'which', 'service'],
+	view: ['sets', 'content', 'which', 'service']
+};
+
+export const SECTION_ICON: Record<SectionId, IconName> = {
+	sets: 'bookmark',
+	todo: 'list-todo',
+	hints: 'sparkles',
+	content: 'scan-search',
+	which: 'images',
+	service: 'wrench'
+};
+
+export const sectionTitle = (section: SectionId): string =>
+	({
+		sets: m.filter_section_sets,
+		todo: m.filter_section_todo,
+		hints: m.filter_section_hints,
+		content: m.filter_section_content,
+		which: m.filter_section_which,
+		service: m.filter_section_service
+	})[section]();
+
+/** What the hints are measured by, as the core says (`FilterOptions`). */
+export interface PanelContext {
+	nearbyMinutes: number;
+}
+
+/** A filter of the panel: a mark, the archive or the locked folder ("without / with / only"), a
+ * group of "what to do", or a choice of "which photos". */
+export type Entry =
+	| { kind: 'mark'; key: Mark; section: SectionId; color?: string }
+	| { kind: 'inclusion'; key: 'archived' | 'locked_folder'; section: SectionId }
+	| { kind: 'show'; key: ShowCategory; section: SectionId }
+	| { kind: 'which'; key: 'orientation' | 'camera' | 'album' | 'period'; section: SectionId };
+
+export const ENTRIES: readonly Entry[] = [
+	...SHOW_CATEGORIES.map((key): Entry => ({ kind: 'show', key, section: 'todo' })),
+	{ kind: 'mark', key: 'geoclip_confident', section: 'hints', color: 'var(--module-2)' },
+	{ kind: 'mark', key: 'similar_confident', section: 'hints', color: 'var(--module-3)' },
+	{ kind: 'mark', key: 'details_confirmed', section: 'hints', color: 'var(--module-5)' },
+	{ kind: 'mark', key: 'nearby', section: 'hints', color: 'var(--module-1)' },
+	{ kind: 'mark', key: 'people', section: 'content' },
+	{ kind: 'mark', key: 'animals', section: 'content' },
+	{ kind: 'mark', key: 'vehicles', section: 'content' },
+	{ kind: 'mark', key: 'little_background', section: 'content' },
+	{ kind: 'which', key: 'orientation', section: 'which' },
+	{ kind: 'which', key: 'camera', section: 'which' },
+	{ kind: 'which', key: 'album', section: 'which' },
+	{ kind: 'which', key: 'period', section: 'which' },
+	{ kind: 'inclusion', key: 'archived', section: 'service' },
+	{ kind: 'inclusion', key: 'locked_folder', section: 'service' },
+	{ kind: 'mark', key: 'failed', section: 'service' }
+];
+
+/** Whether the mode offers the filter: the hints and the failed runs are of the work. */
+export const offered = (entry: Entry, mode: UiMode): boolean =>
+	SECTIONS[mode].includes(entry.section) &&
+	!(mode === 'view' && entry.kind === 'mark' && WORK_MARKS.includes(entry.key));
+
+const SHOW_LABEL: Record<ShowCategory, () => string> = {
+	todo: m.filter_view_todo,
+	with: m.filter_view_with,
+	skipped: m.filter_view_skipped,
+	not_applicable: m.filter_view_not_applicable
+};
+const SHOW_HINT: Record<ShowCategory, () => string> = {
+	todo: m.filter_view_todo_hint,
+	with: m.filter_view_with_hint,
+	skipped: m.filter_view_skipped_hint,
+	not_applicable: m.filter_view_not_applicable_hint
+};
+const MARK_LABEL: Record<Mark, () => string> = {
+	geoclip_confident: m.filter_geoclip_confident,
+	similar_confident: m.filter_similar_confident,
+	details_confirmed: m.filter_details_confirmed,
+	nearby: m.filter_nearby,
+	people: m.filter_people,
+	animals: m.filter_animals,
+	vehicles: m.filter_vehicles,
+	little_background: m.filter_little_background,
+	failed: m.filter_failed
+};
+
+export function entryLabel(entry: Entry): string {
+	switch (entry.kind) {
+		case 'show':
+			return SHOW_LABEL[entry.key]();
+		case 'mark':
+			return MARK_LABEL[entry.key]();
+		case 'inclusion':
+			return entry.key === 'archived' ? m.filter_archived() : m.filter_locked_folder();
+		case 'which':
+			return {
+				orientation: m.filter_orientation,
+				camera: m.filter_camera,
+				album: m.filter_album,
+				period: m.filter_period
+			}[entry.key]();
+	}
+}
+
+/** "What it is" of the filter, shown on hover and searched in. */
+export function entryHint(entry: Entry, context: PanelContext): string {
+	switch (entry.kind) {
+		case 'show':
+			return SHOW_HINT[entry.key]();
+		case 'inclusion':
+			return entry.key === 'archived' ? m.filter_archived_hint() : m.filter_locked_folder_hint();
+		case 'which':
+			return entry.key === 'orientation' ? m.filter_orientation_hint() : '';
+		case 'mark':
+			return {
+				geoclip_confident: m.filter_geoclip_confident_hint,
+				similar_confident: m.filter_similar_confident_hint,
+				details_confirmed: m.filter_details_confirmed_hint,
+				nearby: () => m.filter_nearby_hint({ minutes: context.nearbyMinutes }),
+				people: m.filter_people_hint,
+				animals: m.filter_animals_hint,
+				vehicles: m.filter_vehicles_hint,
+				little_background: m.filter_little_background_hint,
+				failed: m.filter_failed_hint
+			}[entry.key]();
+	}
+}
+
+/** The three states of a filter of "without / with / only": the archive and the locked folder
+ * are left out by default ("off" is "without"). */
+export const inclusionPresence = (value: Inclusion): Presence =>
+	value === 'off' ? 'without' : value;
+export const presenceInclusion = (value: Presence): Inclusion =>
+	value === 'without' ? 'off' : value;
+
+export const presenceWord = (value: Presence): string =>
+	value === 'without'
+		? m.filter_without()
+		: value === 'with'
+			? m.filter_with()
+			: m.filter_only_short();
+
+/** Whether the filter is on: differs from the default of the mode. */
+export function isOn(entry: Entry, filter: GalleryFilter, mode: UiMode): boolean {
+	const defaults = defaultFilterOf(mode);
+	switch (entry.kind) {
+		case 'show':
+			return filter.show.join() !== defaults.show.join();
+		case 'mark':
+			return filter.marks[entry.key] !== defaults.marks[entry.key];
+		case 'inclusion':
+			return filter[entry.key] !== defaults[entry.key];
+		case 'which':
+			return {
+				orientation: filter.orientations.length > 0,
+				camera: filter.cameras.length > 0,
+				album: filter.album !== null,
+				period: Boolean(filter.date_from || filter.date_to)
+			}[entry.key];
+	}
+}
+
+/** How many filters of the section are on ("what to do" counts once). */
+export function sectionCount(section: SectionId, filter: GalleryFilter, mode: UiMode): number {
+	const entries = ENTRIES.filter((e) => e.section === section && offered(e, mode));
+	const on = entries.filter((e) => e.kind !== 'show' && isOn(e, filter, mode)).length;
+	const shown =
+		entries.some((e) => e.kind === 'show') &&
+		filter.show.join() !== defaultFilterOf(mode).show.join();
+	return on + (shown ? 1 : 0);
+}
+
+/** The groups of "what to do" with one turned over; the last one chosen stays. */
+export function toggleShow(filter: GalleryFilter, category: ShowCategory): GalleryFilter {
+	const chosen = filter.show.includes(category)
+		? filter.show.filter((c) => c !== category)
+		: [...filter.show, category];
+	if (!chosen.length) return filter;
+	return { ...filter, show: SHOW_CATEGORIES.filter((c) => chosen.includes(c)) };
+}
+
+export function setPresence(filter: GalleryFilter, entry: Entry, value: Presence): GalleryFilter {
+	if (entry.kind === 'inclusion') return { ...filter, [entry.key]: presenceInclusion(value) };
+	if (entry.kind !== 'mark') return filter;
+	const next = { ...filter, marks: { ...filter.marks, [entry.key]: value } };
+	// "With" the failed runs is no filter: the module and the reason go with it.
+	return entry.key === 'failed' && value === 'with'
+		? { ...next, failed_module: ANY_MODULE, failure: null }
+		: next;
+}
+
+/** A filter that is on, as a chip over the gallery: what it is and how to take it away. */
+export interface Chip {
+	id: string;
+	label: string;
+	clear: (filter: GalleryFilter) => GalleryFilter;
+}
+
+/** What the chips name that the panel does not know: cameras, albums, the period. */
+export interface ChipNames {
+	camera: (value: string) => string;
+	album: (id: string) => string;
+	period: string;
+}
+
+const ORIENTATION_LABEL: Record<Orientation, () => string> = {
+	landscape: m.filter_orientation_landscape,
+	portrait: m.filter_orientation_portrait,
+	square: m.filter_orientation_square
+};
+export const orientationLabel = (o: Orientation): string => ORIENTATION_LABEL[o]();
+
+export function chips(filter: GalleryFilter, mode: UiMode, names: ChipNames): Chip[] {
+	const defaults = defaultFilterOf(mode);
+	const result: Chip[] = [];
+	if (mode === 'work' && filter.show.join() !== defaults.show.join()) {
+		result.push({
+			id: 'show',
+			label: filter.show.map((c) => SHOW_LABEL[c]()).join(' + '),
+			clear: (f) => ({ ...f, show: [...defaults.show] })
+		});
+	}
+	if (filter.type !== 'all') {
+		result.push({
+			id: 'type',
+			label: filter.type === 'image' ? m.filter_type_image() : m.filter_type_video(),
+			clear: (f) => ({ ...f, type: 'all' })
+		});
+	}
+	for (const entry of ENTRIES) {
+		if (!offered(entry, mode) || entry.kind === 'show' || !isOn(entry, filter, mode)) continue;
+		if (entry.kind === 'mark') {
+			const value = presenceWord(filter.marks[entry.key]);
+			let name = entryLabel(entry);
+			if (entry.key === 'failed' && filter.failed_module !== ANY_MODULE) {
+				name += ` · ${moduleName(filter.failed_module)}`;
+				if (filter.failure) name += ` · ${failureReason(filter.failure)}`;
+			}
+			result.push({
+				id: entry.key,
+				label: m.filter_chip({ name, value }),
+				clear: (f) => setPresence(f, entry, defaults.marks[entry.key])
+			});
+		} else if (entry.kind === 'inclusion') {
+			result.push({
+				id: entry.key,
+				label: m.filter_chip({
+					name: entryLabel(entry),
+					value: presenceWord(inclusionPresence(filter[entry.key]))
+				}),
+				clear: (f) => ({ ...f, [entry.key]: defaults[entry.key] })
+			});
+		} else {
+			result.push(whichChip(entry.key, filter, names));
+		}
+	}
+	return result;
+}
+
+function whichChip(
+	key: 'orientation' | 'camera' | 'album' | 'period',
+	filter: GalleryFilter,
+	names: ChipNames
+): Chip {
+	switch (key) {
+		case 'orientation':
+			return {
+				id: key,
+				label: m.filter_chip({
+					name: m.filter_orientation(),
+					value: filter.orientations.map(orientationLabel).join(', ')
+				}),
+				clear: (f) => ({ ...f, orientations: [] })
+			};
+		case 'camera':
+			return {
+				id: key,
+				label:
+					filter.cameras.length === 1
+						? names.camera(filter.cameras[0])
+						: m.filter_cameras_count({ count: filter.cameras.length }),
+				clear: (f) => ({ ...f, cameras: [] })
+			};
+		case 'album':
+			return {
+				id: key,
+				label: filter.album === NO_ALBUM ? m.filter_album_none() : names.album(filter.album ?? ''),
+				clear: (f) => ({ ...f, album: null })
+			};
+		case 'period':
+			return {
+				id: key,
+				label: names.period,
+				clear: (f) => ({ ...f, date_from: null, date_to: null })
+			};
+	}
+}
+
+/** The filters of the mode whose name or "what it is" has every word typed (D-289). */
+export function search(query: string, mode: UiMode, context: PanelContext): Entry[] {
+	if (!query.trim()) return [];
+	return ENTRIES.filter(
+		(entry) =>
+			offered(entry, mode) &&
+			(matches(entryLabel(entry), query) || matches(entryHint(entry, context), query))
+	);
+}
+
+/** Every mark, in the order of the panel (for the tests). */
+export const MARK_ENTRIES = ENTRIES.filter((e) => e.kind === 'mark').map((e) => e.key);

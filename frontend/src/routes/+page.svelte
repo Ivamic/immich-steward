@@ -2,14 +2,24 @@
 <script lang="ts">
 	import {
 		getAsset,
+		getFilterOptions,
 		getMonths,
+		getShowCounts,
 		markPhotos,
+		NO_ALBUM,
 		type AssetItem,
+		type FilterOptions,
 		type GalleryFilter,
-		type MonthBucket
+		type MonthBucket,
+		type ShowCounts
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
-	import FilterBar from '#lib/gallery/FilterBar.svelte';
+	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
+	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
+	import { chips } from '#lib/gallery/filters/panel.js';
+	import { cameraName } from '#lib/suggestions/format.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import PauseBar from '#lib/PauseBar.svelte';
 	import MonthSection from '#lib/gallery/MonthSection.svelte';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
@@ -53,7 +63,14 @@
 	let width = $state(0);
 	let timeline = $state<HTMLElement>();
 	let filterHeight = $state(0);
-	let nearbyMinutes = $state(15);
+	let options = $state<FilterOptions>({
+		cameras: [],
+		albums: [],
+		failed_modules: [],
+		nearby_minutes: 15
+	});
+	const nearbyMinutes = $derived(options.nearby_minutes);
+	let counts = $state<ShowCounts | null>(null);
 	// The photo shown large while a tile is pressed long.
 	let peek = $state<AssetItem | null>(null);
 	// The tile the mouse rests on, for its tooltip.
@@ -68,6 +85,55 @@
 	let locationOpen = $state(false);
 
 	const filter = $derived(filterFromUrl(page.url.searchParams, mode.current));
+
+	$effect(() => {
+		getFilterOptions()
+			.then((result) => (options = result))
+			.catch(() => {});
+	});
+
+	// The panel of the mode: folded or not, and its open sections (personal settings, D-289).
+	const folded = $derived(
+		mode.viewing
+			? accountSettings.values.filter_folded_view
+			: accountSettings.values.filter_folded_work
+	);
+	const fold = (value: boolean) =>
+		accountSettings.change(
+			mode.viewing ? { filter_folded_view: value } : { filter_folded_work: value }
+		);
+
+	const dayFormat = $derived(new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }));
+	function day(value: string): string {
+		const [y, mo, d] = value.split('-').map(Number);
+		return dayFormat.format(new Date(y, mo - 1, d));
+	}
+	const periodLabel = $derived.by(() => {
+		const { date_from: from, date_to: to } = filter;
+		if (from && to) return m.filter_period_range({ from: day(from), to: day(to) });
+		if (from) return m.filter_period_from({ date: day(from) });
+		if (to) return m.filter_period_to({ date: day(to) });
+		return m.filter_period();
+	});
+	const on = $derived(
+		chips(filter, mode.current, {
+			camera: (value) => {
+				const camera = options.cameras.find((c) => c.value === value);
+				return (camera && cameraName(camera.make, camera.model)) || m.filter_camera_unknown();
+			},
+			album: (id) =>
+				id === NO_ALBUM
+					? m.filter_album_none()
+					: (options.albums.find((a) => a.id === id)?.name ?? m.filter_album()),
+			period: periodLabel
+		})
+	);
+	const oldest = $derived(filter.order === 'oldest');
+	const types = [
+		['all', m.filter_type_all],
+		['image', m.filter_type_image],
+		['video', m.filter_type_video]
+	] as const;
 	const query = $derived(filterToUrl(filter));
 	const total = $derived(months?.reduce((sum, b) => sum + b.count, 0) ?? null);
 	// Nothing left to do, rather than nothing matching a narrowed filter.
@@ -137,6 +203,12 @@
 		getMonths(current)
 			.then((result) => (months = result))
 			.catch((e) => (error = errorMessage(e)));
+		counts = null;
+		if (!mode.viewing) {
+			getShowCounts(current)
+				.then((result) => (counts = result))
+				.catch(() => {});
+		}
 	});
 
 	// Photos changed (a location saved, photos marked or turned): the month counts too.
@@ -250,70 +322,125 @@
 
 <svelte:window {onkeydown} />
 
-<FilterBar {filter} {total} bind:height={filterHeight} bind:nearbyMinutes onchange={changeFilter} />
-<!-- Beside the timeline of years on the right, as the photos are. -->
-<div class="beside-scrubber"><PauseBar /></div>
+<div class="gallery">
+	<FilterPanel
+		{filter}
+		mode={mode.current}
+		{options}
+		{counts}
+		{folded}
+		open={accountSettings.values.filter_sections}
+		{periodLabel}
+		onchange={changeFilter}
+		onfold={fold}
+		onopen={(sections) => accountSettings.change({ filter_sections: sections as never })}
+	/>
+	<div class="main">
+		<div class="bars" bind:offsetHeight={filterHeight}>
+			<div class="view">
+				<Tooltip text={m.filter_type_hint()} below>
+					<div class="st-seg" role="radiogroup" aria-label={m.filter_type()}>
+						{#each types as [value, label] (value)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={filter.type === value}
+								onclick={() => changeFilter({ ...filter, type: value })}
+							>
+								{label()}
+							</button>
+						{/each}
+					</div>
+				</Tooltip>
+				<span class="grow"></span>
+				{#if total !== null}
+					<span class="total"
+						>{m.gallery_total({ count: new Intl.NumberFormat().format(total) })}</span
+					>
+				{/if}
+				<Tooltip text={oldest ? m.gallery_order_to_newest() : m.gallery_order_to_oldest()} below>
+					<button
+						type="button"
+						class="st-btn st-btn--ghost st-btn--sm"
+						onclick={() => changeFilter({ ...filter, order: oldest ? 'newest' : 'oldest' })}
+					>
+						<Icon name="arrow-down-up" size={14} />
+						{oldest ? m.gallery_order_oldest() : m.gallery_order_newest()}
+					</button>
+				</Tooltip>
+			</div>
+			<ActiveFilters
+				{filter}
+				chips={on}
+				onchange={changeFilter}
+				onreset={() => changeFilter({ ...defaultFilterOf(mode.current), order: filter.order })}
+			/>
+		</div>
+		<!-- Beside the timeline of years on the right, as the photos are. -->
+		<div class="beside-scrubber"><PauseBar /></div>
 
-{#if error}
-	<p class="error" role="alert">{error}</p>
-{:else if months === null}
-	<div class="loading" aria-busy="true" aria-label={m.status_loading()}>
-		<Skeleton width="8rem" height="1rem" />
-		<div class="skeleton-grid">
-			{#each { length: 18 }, i (i)}
-				<Skeleton width="160px" height="160px" radius="2px" />
-			{/each}
-		</div>
+		{#if error}
+			<p class="error" role="alert">{error}</p>
+		{:else if months === null}
+			<div class="loading" aria-busy="true" aria-label={m.status_loading()}>
+				<Skeleton width="8rem" height="1rem" />
+				<div class="skeleton-grid">
+					{#each { length: 18 }, i (i)}
+						<Skeleton width="160px" height="160px" radius="2px" />
+					{/each}
+				</div>
+			</div>
+		{:else if months.length === 0}
+			{#if allDone}
+				<EmptyState
+					icon="map-pin-check"
+					title={m.gallery_all_done()}
+					text={m.gallery_all_done_text()}
+				/>
+			{:else}
+				<EmptyState icon="filter" title={m.gallery_empty()} text={m.gallery_empty_text()}>
+					<button
+						type="button"
+						class="st-btn st-btn--sm"
+						onclick={() => changeFilter(defaultFilterOf(mode.current))}
+					>
+						{m.filter_reset()}
+					</button>
+				</EmptyState>
+			{/if}
+		{:else}
+			<div id="timeline" class="timeline" bind:this={timeline}>
+				<div bind:clientWidth={width}>
+					<!-- Re-created when the filter changes, so that no month keeps stale items. -->
+					{#key query}
+						{#each months as bucket (bucket.month)}
+							<MonthSection
+								{bucket}
+								{filter}
+								{width}
+								{query}
+								{selection}
+								{nearbyMinutes}
+								hints={!mode.viewing}
+								onpeek={(item) => {
+									tip = null;
+									peek = item;
+								}}
+								tooltip={accountSettings.values.gallery_tooltip}
+								ontip={(next) => (tip = next)}
+								onitems={(month, items) => loaded.set(month, items)}
+								onpick={pick}
+							/>
+						{/each}
+					{/key}
+				</div>
+			</div>
+			{#if timeline}
+				<Scrubber {timeline} top={filterHeight} />
+			{/if}
+		{/if}
 	</div>
-{:else if months.length === 0}
-	{#if allDone}
-		<EmptyState
-			icon="map-pin-check"
-			title={m.gallery_all_done()}
-			text={m.gallery_all_done_text()}
-		/>
-	{:else}
-		<EmptyState icon="filter" title={m.gallery_empty()} text={m.gallery_empty_text()}>
-			<button
-				type="button"
-				class="st-btn st-btn--sm"
-				onclick={() => changeFilter(defaultFilterOf(mode.current))}
-			>
-				{m.filter_reset()}
-			</button>
-		</EmptyState>
-	{/if}
-{:else}
-	<div id="timeline" class="timeline" bind:this={timeline}>
-		<div bind:clientWidth={width}>
-			<!-- Re-created when the filter changes, so that no month keeps stale items. -->
-			{#key query}
-				{#each months as bucket (bucket.month)}
-					<MonthSection
-						{bucket}
-						{filter}
-						{width}
-						{query}
-						{selection}
-						{nearbyMinutes}
-						hints={!mode.viewing}
-						onpeek={(item) => {
-							tip = null;
-							peek = item;
-						}}
-						tooltip={accountSettings.values.gallery_tooltip}
-						ontip={(next) => (tip = next)}
-						onitems={(month, items) => loaded.set(month, items)}
-						onpick={pick}
-					/>
-				{/each}
-			{/key}
-		</div>
-	</div>
-	{#if timeline}
-		<Scrubber {timeline} top={filterHeight} />
-	{/if}
-{/if}
+</div>
 
 {#if tip && !peek}
 	<TileTooltip item={tip.item} anchor={tip.anchor} onclose={() => (tip = null)} />
@@ -349,6 +476,43 @@
 {/if}
 
 <style>
+	/* The panel on the left, the gallery beside it; the margins cover the page padding. */
+	.gallery {
+		display: flex;
+		align-items: flex-start;
+		margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) 0;
+	}
+	.main {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding-inline: var(--space-6);
+	}
+	/* Over the gallery, under the header: the type and the order, then the filters on. */
+	.bars {
+		position: sticky;
+		top: var(--header-height);
+		z-index: var(--z-sticky);
+		margin-inline: calc(var(--space-6) * -1);
+		padding-inline: var(--space-6) 4rem;
+		border-bottom: var(--border-width) solid var(--color-border);
+		background: var(--color-bg);
+	}
+	.view {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		padding-block: var(--space-2);
+	}
+	.grow {
+		flex-grow: 1;
+	}
+	.total {
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
+		font-variant-numeric: tabular-nums;
+		white-space: nowrap;
+	}
 	.beside-scrubber,
 	.timeline {
 		/* room for the scrubber on the right */

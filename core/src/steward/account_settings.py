@@ -59,6 +59,11 @@ DEFAULTS: dict[str, Any] = {
     # "view" — looking at the library, the tools of the work out of the way (the gallery shows
     # all the photos without the hints, the card the photo first).
     "ui_mode": "work",
+    # The filter panel of the gallery (D-289): folded into a strip, in each mode (in "view" by
+    # default), and the sections open in it.
+    "filter_folded_work": False,
+    "filter_folded_view": True,
+    "filter_sections": ["todo", "hints", "content"],
 }
 # Settings whose change rebuilds the groups.
 GROUP_RULE = (

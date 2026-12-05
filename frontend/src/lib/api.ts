@@ -879,6 +879,10 @@ export interface AccountSettings {
 	street_shown: boolean;
 	/** How the app is used (D-254): finding places, or looking at the library. */
 	ui_mode: UiMode;
+	/** The filter panel of the gallery folded into a strip, in each mode, and its open sections. */
+	filter_folded_work: boolean;
+	filter_folded_view: boolean;
+	filter_sections: string[];
 }
 
 export const DETAILS_MODULE = 'details';

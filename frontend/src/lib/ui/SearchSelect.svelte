@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- A drop-down list like a <select>, with a search field on top when the list is long: typing
      keeps the names that contain it (any part, whatever the case and the accents). The arrows
-     move, Enter picks, Esc closes. The first entry ("any") clears the choice. -->
+     move, Enter picks, Esc closes. The first entry ("any") clears the choice. With `values`,
+     several can be chosen: a pick turns one over and the list stays open. -->
 <script module lang="ts">
 	export interface SearchOption {
 		value: string;
@@ -26,7 +27,11 @@
 		label,
 		anyLabel,
 		icon,
-		onchange
+		values,
+		many,
+		block = false,
+		onchange,
+		ontoggle
 	}: {
 		options: SearchOption[];
 		/** The value picked; null: "any". */
@@ -36,7 +41,15 @@
 		/** The first entry, which clears the choice. */
 		anyLabel: string;
 		icon?: IconName;
+		/** Several chosen: these (then `value` is not used). */
+		values?: string[];
+		/** The trigger with several chosen. */
+		many?: (count: number) => string;
+		/** As wide as its place. */
+		block?: boolean;
 		onchange: (value: string | null) => void;
+		/** Several chosen: one turned over. */
+		ontoggle?: (value: string) => void;
 	} = $props();
 
 	const id = $props.id();
@@ -54,15 +67,27 @@
 	const shown = $derived(
 		query.trim() ? options.filter((o) => matches(o.label, query)) : [any, ...options]
 	);
-	const current = $derived(options.find((o) => o.value === value) ?? null);
+	const chosen = (option: SearchOption) =>
+		values
+			? option.value === ''
+				? !values.length
+				: values.includes(option.value)
+			: option.value === (value ?? '');
+	const current = $derived(
+		values
+			? values.length === 1
+				? (options.find((o) => o.value === values[0]) ?? null)
+				: null
+			: (options.find((o) => o.value === value) ?? null)
+	);
+	const triggerLabel = $derived(
+		current ? current.label : values && values.length > 1 ? (many?.(values.length) ?? '') : anyLabel
+	);
 
 	function show() {
 		open = true;
 		query = '';
-		active = Math.max(
-			0,
-			shown.findIndex((o) => o.value === (value ?? ''))
-		);
+		active = Math.max(0, shown.findIndex(chosen));
 		// After the list is drawn.
 		queueMicrotask(() => {
 			(searchable ? search : list)?.focus();
@@ -76,6 +101,10 @@
 	}
 
 	function pick(option: SearchOption) {
+		if (values && ontoggle && option.value) {
+			ontoggle(option.value);
+			return;
+		}
 		onchange(option.value || null);
 		close();
 	}
@@ -117,7 +146,7 @@
 
 <svelte:window onpointerdown={closeOutside} />
 
-<div class="wrap" bind:this={root}>
+<div class="wrap" class:block bind:this={root}>
 	<button
 		bind:this={trigger}
 		type="button"
@@ -135,7 +164,7 @@
 	>
 		{#if icon}<Icon name={icon} size={14} />{/if}
 		<span class="value">
-			{current ? current.label : anyLabel}
+			{triggerLabel}
 			{#if current?.hint}<span class="hint">{current.hint}</span>{/if}
 		</span>
 		<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
@@ -167,6 +196,7 @@
 				id="{id}-list"
 				role="listbox"
 				aria-label={label}
+				aria-multiselectable={values ? true : undefined}
 				tabindex={searchable ? -1 : 0}
 				aria-activedescendant={!searchable && shown.length ? `${id}-${active}` : undefined}
 				onkeydown={searchable ? undefined : onkeydown}
@@ -180,13 +210,13 @@
 						class="st-menu__item"
 						data-index={index}
 						data-active={index === active}
-						aria-selected={option.value === (value ?? '')}
+						aria-selected={chosen(option)}
 						onpointermove={() => (active = index)}
 						onclick={() => pick(option)}
 					>
 						<span class="st-menu__label">{option.label}</span>
 						{#if option.hint}<span class="st-menu__hint">{option.hint}</span>{/if}
-						{#if option.value === (value ?? '')}
+						{#if chosen(option)}
 							<span class="st-menu__check"><Icon name="check" size={14} /></span>
 						{/if}
 					</li>
@@ -202,6 +232,11 @@
 	.wrap {
 		position: relative;
 		display: inline-flex;
+	}
+	.block,
+	.block .trigger {
+		width: 100%;
+		max-width: none;
 	}
 	.trigger {
 		max-width: 14rem;

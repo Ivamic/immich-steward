@@ -1,0 +1,603 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!-- The filter panel of the gallery on the left (B2, D-272, D-289): sections that fold, each with
+     how many of its filters are on; a search of a filter (key /); the whole panel folds into a
+     strip of the sections' icons. What it shows is in `panel.ts`. -->
+<script lang="ts">
+	import {
+		ANY_MODULE,
+		NO_ALBUM,
+		ORIENTATIONS,
+		type FilterOptions,
+		type GalleryFilter,
+		type Orientation,
+		type ShowCounts,
+		type UiMode
+	} from '#lib/api.js';
+	import { locked } from '#lib/locked.svelte.js';
+	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
+	import {
+		cameraName,
+		FAILURE_GROUPS,
+		failureGroupName,
+		failureReason,
+		moduleName
+	} from '#lib/suggestions/format.js';
+	import ChipPopover from '#lib/ui/ChipPopover.svelte';
+	import Icon from '#lib/ui/Icon.svelte';
+	import PresenceSwitch from '#lib/ui/PresenceSwitch.svelte';
+	import SearchSelect from '#lib/ui/SearchSelect.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import { defaultFilterOf } from '../filter.js';
+	import {
+		ENTRIES,
+		entryHint,
+		entryLabel,
+		inclusionPresence,
+		offered,
+		orientationLabel,
+		search,
+		SECTION_ICON,
+		sectionCount,
+		sectionTitle,
+		SECTIONS,
+		setPresence,
+		toggleShow,
+		type Entry,
+		type SectionId
+	} from './panel.js';
+
+	let {
+		filter,
+		mode,
+		options,
+		counts,
+		folded,
+		open,
+		periodLabel,
+		onchange,
+		onfold,
+		onopen
+	}: {
+		filter: GalleryFilter;
+		mode: UiMode;
+		options: FilterOptions;
+		/** The photos of each group of "what to do"; null while they load. */
+		counts: ShowCounts | null;
+		folded: boolean;
+		/** The sections open. */
+		open: readonly string[];
+		periodLabel: string;
+		onchange: (filter: GalleryFilter) => void;
+		onfold: (folded: boolean) => void;
+		onopen: (sections: string[]) => void;
+	} = $props();
+
+	let query = $state('');
+	let field = $state<HTMLInputElement>();
+	const context = $derived({ nearbyMinutes: options.nearby_minutes });
+	const sections = $derived(SECTIONS[mode]);
+	const found = $derived(search(query, mode, context));
+	const number = $derived(new Intl.NumberFormat(getLocale()));
+	const defaults = $derived(defaultFilterOf(mode));
+	const changed = $derived(sections.some((s) => sectionCount(s, filter, mode) > 0));
+
+	const set = (patch: Partial<GalleryFilter>) => onchange({ ...filter, ...patch });
+
+	function flip(section: SectionId) {
+		onopen(open.includes(section) ? open.filter((s) => s !== section) : [...open, section]);
+	}
+
+	/** From the strip: the panel unfolds at the section. */
+	function unfoldAt(section: SectionId) {
+		if (!open.includes(section)) onopen([...open, section]);
+		onfold(false);
+	}
+
+	function flipOrientation(orientation: Orientation) {
+		const on = filter.orientations.includes(orientation);
+		set({
+			orientations: ORIENTATIONS.filter((o) =>
+				o === orientation ? !on : filter.orientations.includes(o)
+			)
+		});
+	}
+
+	function flipCamera(camera: string) {
+		const on = filter.cameras.includes(camera);
+		set({
+			cameras: on ? filter.cameras.filter((c) => c !== camera) : [...filter.cameras, camera].sort()
+		});
+	}
+
+	// Key / finds a filter, as in the mockup; not while typing somewhere.
+	function onkeydown(event: KeyboardEvent) {
+		if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey) return;
+		const target = event.target as HTMLElement | null;
+		if (target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"]')) {
+			return;
+		}
+		event.preventDefault();
+		onfold(false);
+		queueMicrotask(() => field?.focus());
+	}
+
+	// A folder closed while its photos are filtered for: the filter goes, or the page would show
+	// nothing (or wait for photos it cannot get).
+	$effect(() => {
+		if (locked.state && !locked.open && filter.locked_folder !== 'off') {
+			onchange({ ...filter, locked_folder: 'off' });
+		}
+	});
+
+	const cameraOptions = $derived(
+		options.cameras.map((camera) => ({
+			value: camera.value,
+			label: cameraName(camera.make, camera.model) || m.filter_camera_unknown(),
+			hint: number.format(camera.count)
+		}))
+	);
+	const albumOptions = $derived([
+		{ value: NO_ALBUM, label: m.filter_album_none() },
+		...options.albums.map((album) => ({
+			value: album.id,
+			label: album.name,
+			hint: number.format(album.count)
+		}))
+	]);
+	const ORIENTATION_BOX: Record<Orientation, [number, number]> = {
+		landscape: [16, 11],
+		portrait: [11, 16],
+		square: [13, 13]
+	};
+	const shownEntry = (entry: Entry) =>
+		offered(entry, mode) &&
+		!(entry.key === 'locked_folder' && !locked.open && filter.locked_folder === 'off');
+</script>
+
+<svelte:window {onkeydown} />
+
+{#snippet row(entry: Entry)}
+	{#if entry.kind === 'show'}
+		{@const checked = filter.show.includes(entry.key)}
+		<Tooltip text={entryHint(entry, context)}>
+			<label class="st-check st-check--sm show">
+				<input
+					type="checkbox"
+					{checked}
+					disabled={checked && filter.show.length === 1}
+					onchange={() => onchange(toggleShow(filter, entry.key))}
+				/>
+				<span class="name">{entryLabel(entry)}</span>
+				<span class="count">{counts ? number.format(counts[entry.key]) : ''}</span>
+			</label>
+		</Tooltip>
+	{:else if entry.kind === 'mark' || entry.kind === 'inclusion'}
+		{@const value =
+			entry.kind === 'mark' ? filter.marks[entry.key] : inclusionPresence(filter[entry.key])}
+		<div class="row">
+			<Tooltip text={entryHint(entry, context)}>
+				<span class="name">
+					{#if entry.kind === 'mark' && entry.color}
+						<span class="dot" style:background={entry.color}></span>
+					{:else if entry.key === 'locked_folder'}
+						<Icon name="lock" size={12} />
+					{/if}
+					{entryLabel(entry)}
+				</span>
+			</Tooltip>
+			<PresenceSwitch
+				{value}
+				label={entryLabel(entry)}
+				onchange={(next) => onchange(setPresence(filter, entry, next))}
+			/>
+		</div>
+		{#if entry.key === 'failed' && filter.marks.failed !== 'with'}
+			<div class="more">
+				<select
+					class="st-input st-input--select st-input--sm"
+					aria-label={m.filter_failed()}
+					value={filter.failed_module}
+					onchange={(e) => set({ failed_module: e.currentTarget.value, failure: null })}
+				>
+					<option value={ANY_MODULE}>{m.filter_failed_module_any()}</option>
+					{#each options.failed_modules as module (module)}
+						<option value={module}>{moduleName(module)}</option>
+					{/each}
+				</select>
+				<select
+					class="st-input st-input--select st-input--sm"
+					aria-label={m.filter_failed_reason()}
+					value={filter.failure ?? ''}
+					onchange={(e) => set({ failure: e.currentTarget.value || null })}
+				>
+					<option value="">{m.filter_failed_any()}</option>
+					{#each FAILURE_GROUPS as { group, codes } (group)}
+						<optgroup label={failureGroupName(group)}>
+							{#each codes as code (code)}
+								<option value={code}>{failureReason(code)}</option>
+							{/each}
+						</optgroup>
+					{/each}
+				</select>
+			</div>
+		{/if}
+	{:else if entry.key === 'orientation'}
+		<div class="row">
+			<Tooltip text={entryHint(entry, context)}>
+				<span class="name">{entryLabel(entry)}</span>
+			</Tooltip>
+			<div class="orientations">
+				{#each ORIENTATIONS as orientation (orientation)}
+					{@const [w, h] = ORIENTATION_BOX[orientation]}
+					<Tooltip text={orientationLabel(orientation)}>
+						<button
+							type="button"
+							class="st-btn st-btn--sm orientation"
+							aria-pressed={filter.orientations.includes(orientation)}
+							aria-label={orientationLabel(orientation)}
+							onclick={() => flipOrientation(orientation)}
+						>
+							<span class="frame" style:width="{w}px" style:height="{h}px"></span>
+						</button>
+					</Tooltip>
+				{/each}
+			</div>
+		</div>
+	{:else if entry.key === 'camera'}
+		<SearchSelect
+			block
+			icon="camera"
+			label={m.filter_camera()}
+			anyLabel={m.filter_camera_any()}
+			value={null}
+			values={filter.cameras}
+			many={(count) => m.filter_cameras_count({ count })}
+			options={cameraOptions}
+			onchange={() => set({ cameras: [] })}
+			ontoggle={flipCamera}
+		/>
+	{:else if entry.key === 'album'}
+		<SearchSelect
+			block
+			icon="images"
+			label={m.filter_album()}
+			anyLabel={m.filter_album_any()}
+			value={filter.album}
+			options={albumOptions}
+			onchange={(album) => set({ album })}
+		/>
+	{:else if entry.key === 'period'}
+		<ChipPopover
+			label={periodLabel}
+			icon="calendar"
+			active={Boolean(filter.date_from || filter.date_to)}
+			clearLabel={m.filter_clear()}
+			onclear={() => set({ date_from: null, date_to: null })}
+		>
+			<label class="st-field">
+				<span class="st-field__label">{m.filter_date_from()}</span>
+				<input
+					type="date"
+					value={filter.date_from ?? ''}
+					onchange={(e) => set({ date_from: e.currentTarget.value || null })}
+				/>
+			</label>
+			<label class="st-field">
+				<span class="st-field__label">{m.filter_date_to()}</span>
+				<input
+					type="date"
+					value={filter.date_to ?? ''}
+					onchange={(e) => set({ date_to: e.currentTarget.value || null })}
+				/>
+			</label>
+		</ChipPopover>
+	{/if}
+{/snippet}
+
+{#if folded}
+	<aside class="panel strip" aria-label={m.filter_button()}>
+		<Tooltip text={m.filter_unfold()}>
+			<button
+				type="button"
+				class="st-btn st-btn--ghost st-btn--sm"
+				aria-label={m.filter_unfold()}
+				onclick={() => onfold(false)}
+			>
+				<Icon name="panel-left-open" size={18} />
+			</button>
+		</Tooltip>
+		<span class="rule" aria-hidden="true"></span>
+		{#each sections as section (section)}
+			{@const count = sectionCount(section, filter, mode)}
+			<Tooltip text={sectionTitle(section)}>
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm rail"
+					class:on={count > 0}
+					aria-label={sectionTitle(section)}
+					onclick={() => unfoldAt(section)}
+				>
+					<Icon name={SECTION_ICON[section]} size={18} />
+					{#if count}<span class="badge">{count}</span>{/if}
+				</button>
+			</Tooltip>
+		{/each}
+	</aside>
+{:else}
+	<aside class="panel" aria-label={m.filter_button()}>
+		<div class="head">
+			<h2>{m.filter_button()}</h2>
+			{#if changed}
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm"
+					onclick={() => onchange({ ...defaults, type: filter.type, order: filter.order })}
+				>
+					{m.filter_reset()}
+				</button>
+			{/if}
+			<Tooltip text={m.filter_fold()}>
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm"
+					aria-label={m.filter_fold()}
+					onclick={() => onfold(true)}
+				>
+					<Icon name="panel-left-close" size={18} />
+				</button>
+			</Tooltip>
+		</div>
+		<label class="st-input st-input--sm find">
+			<Icon name="search" size={14} />
+			<input
+				bind:this={field}
+				type="search"
+				aria-label={m.filter_search()}
+				placeholder={m.filter_search()}
+				bind:value={query}
+				onkeydown={(e) => {
+					if (e.key === 'Escape') {
+						query = '';
+						field?.blur();
+					}
+				}}
+			/>
+			<kbd class="key">/</kbd>
+		</label>
+
+		{#if query.trim()}
+			<div class="results">
+				{#each found.filter(shownEntry) as entry (entry.key)}
+					<div class="result">
+						<span class="group">{sectionTitle(entry.section)}</span>
+						{@render row(entry)}
+					</div>
+				{:else}
+					<p class="none">{m.filter_search_none()}</p>
+				{/each}
+			</div>
+		{:else}
+			{#each sections as section (section)}
+				{@const count = sectionCount(section, filter, mode)}
+				{@const expanded = open.includes(section)}
+				<section class="section">
+					<button
+						type="button"
+						class="title"
+						aria-expanded={expanded}
+						onclick={() => flip(section)}
+					>
+						<Icon name={SECTION_ICON[section]} size={16} />
+						<span class="label">{sectionTitle(section)}</span>
+						{#if count}<span class="st-badge st-badge--accent">{count}</span>{/if}
+						<Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={14} />
+					</button>
+					{#if expanded}
+						<div class="body">
+							{#if section === 'sets'}
+								<p class="none">{m.filter_sets_soon()}</p>
+							{/if}
+							{#each ENTRIES.filter((e) => e.section === section && shownEntry(e)) as entry (entry.key)}
+								{@render row(entry)}
+							{/each}
+						</div>
+					{/if}
+				</section>
+			{/each}
+		{/if}
+	</aside>
+{/if}
+
+<style>
+	/* Stays in view as the gallery scrolls, under the header, as high as the screen. */
+	.panel {
+		position: sticky;
+		top: var(--header-height);
+		align-self: start;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		box-sizing: border-box;
+		width: var(--filter-panel-width, 19rem);
+		height: calc(100dvh - var(--header-height));
+		padding: var(--space-3);
+		overflow-y: auto;
+		border-inline-end: var(--border-width) solid var(--color-border);
+		background: var(--color-surface);
+		scrollbar-width: thin;
+	}
+	.strip {
+		--filter-panel-width: 3.25rem;
+		align-items: center;
+		padding-inline: var(--space-1);
+		overflow: visible;
+	}
+	.rule {
+		width: 1.5rem;
+		height: 1px;
+		margin-block: var(--space-1);
+		background: var(--color-border);
+	}
+	.rail {
+		position: relative;
+	}
+	.rail.on {
+		color: var(--color-accent-text, var(--color-accent));
+	}
+	.badge {
+		position: absolute;
+		top: -2px;
+		right: -2px;
+		min-width: 1rem;
+		height: 1rem;
+		padding-inline: 3px;
+		border-radius: var(--radius-full);
+		background: var(--color-accent);
+		color: var(--gray-0);
+		font-size: 0.625rem;
+		line-height: 1rem;
+		text-align: center;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	h2 {
+		flex-grow: 1;
+		margin: 0;
+		font-size: var(--text-md, 1rem);
+		font-weight: var(--weight-semibold, 600);
+	}
+	.find {
+		flex-shrink: 0;
+		margin-block: var(--space-1) var(--space-2);
+	}
+	.find input {
+		flex-grow: 1;
+		min-width: 0;
+		outline: none;
+		box-shadow: none;
+	}
+	.key {
+		padding-inline: 4px;
+		border: var(--border-width) solid var(--color-border);
+		border-radius: var(--radius-xs);
+		color: var(--color-text-muted);
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+	}
+	.section {
+		border-top: var(--border-width) solid var(--color-border);
+	}
+	.title {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		width: 100%;
+		padding: var(--space-2) 0;
+		border: 0;
+		background: transparent;
+		color: var(--color-text-muted);
+		font: inherit;
+		text-align: start;
+		cursor: pointer;
+	}
+	.title:hover {
+		color: var(--color-text);
+	}
+	.title .label {
+		flex-grow: 1;
+		font-size: var(--text-xs);
+		font-weight: var(--weight-medium);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		padding: 0 0 var(--space-3) var(--space-6);
+	}
+	/* The name and the switch on one line; a long name sends the switch to the next, right. */
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+		padding-block: 2px;
+	}
+	.row :global(.st-seg) {
+		margin-inline-start: auto;
+	}
+	.name {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1-5);
+		font-size: var(--text-sm);
+	}
+	.dot {
+		flex-shrink: 0;
+		width: 8px;
+		height: 8px;
+		border-radius: 2px;
+	}
+	.show {
+		width: 100%;
+		align-items: center;
+	}
+	.show .name {
+		flex-grow: 1;
+	}
+	.count {
+		color: var(--color-text-muted);
+		font-family: var(--font-mono);
+		font-size: var(--text-xs);
+		font-variant-numeric: tabular-nums;
+	}
+	.more {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-1);
+		padding-inline-start: var(--space-3);
+	}
+	.orientations {
+		display: inline-flex;
+		gap: var(--space-1);
+		margin-inline-start: auto;
+	}
+	.orientation {
+		width: 2.5rem;
+		justify-content: center;
+	}
+	.orientation[aria-pressed='true'] {
+		border-color: var(--color-accent);
+		color: var(--color-accent-text, var(--color-accent));
+	}
+	.frame {
+		box-sizing: border-box;
+		border: 1.5px solid currentColor;
+		border-radius: 2px;
+	}
+	.results {
+		display: flex;
+		flex-direction: column;
+	}
+	.result {
+		padding-block: var(--space-1-5);
+		border-bottom: var(--border-width) solid var(--color-border);
+	}
+	.group {
+		display: block;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+	}
+	.none {
+		margin: 0;
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
+	}
+</style>

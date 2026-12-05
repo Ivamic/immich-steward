@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+import { describe, expect, it } from 'vitest';
+import { MARKS, NO_ALBUM, type GalleryFilter } from '#lib/api.js';
+import { defaultFilter, viewFilter } from '../filter.js';
+import {
+	chips,
+	ENTRIES,
+	entryHint,
+	MARK_ENTRIES,
+	offered,
+	search,
+	sectionCount,
+	SECTIONS,
+	setPresence,
+	toggleShow
+} from './panel.js';
+
+const names = {
+	camera: (v: string) => `cam ${v}`,
+	album: (id: string) => `album ${id}`,
+	period: 'May'
+};
+const context = { nearbyMinutes: 15 };
+const entry = (key: string) => ENTRIES.find((e) => e.key === key)!;
+
+describe('the filter panel (D-289)', () => {
+	it('has every mark, each with what it is', () => {
+		expect(new Set(MARK_ENTRIES)).toEqual(new Set(MARKS));
+		for (const e of ENTRIES) {
+			if (e.kind === 'mark') expect(entryHint(e, context)).not.toBe('');
+		}
+	});
+
+	it('leaves the work out of the mode "view"', () => {
+		const view = ENTRIES.filter((e) => offered(e, 'view')).map((e) => e.key);
+		expect(view).toContain('people');
+		expect(view).toContain('archived');
+		expect(view).not.toContain('geoclip_confident');
+		expect(view).not.toContain('little_background');
+		expect(view).not.toContain('failed');
+		expect(view).not.toContain('todo');
+		expect(SECTIONS.view).not.toContain('hints');
+	});
+
+	it('counts the filters on in each section', () => {
+		const filter = setPresence(
+			setPresence(
+				{ ...defaultFilter, show: ['todo', 'skipped'], cameras: ['x'] },
+				entry('people'),
+				'without'
+			),
+			entry('archived'),
+			'only'
+		);
+		expect(sectionCount('todo', filter, 'work')).toBe(1);
+		expect(sectionCount('content', filter, 'work')).toBe(1);
+		expect(sectionCount('which', filter, 'work')).toBe(1);
+		expect(sectionCount('service', filter, 'work')).toBe(1);
+		expect(sectionCount('hints', filter, 'work')).toBe(0);
+		expect(filter.archived).toBe('only');
+	});
+
+	it('keeps the last group of "what to do" chosen', () => {
+		expect(toggleShow(defaultFilter, 'todo')).toBe(defaultFilter);
+		expect(toggleShow(defaultFilter, 'skipped').show).toEqual(['todo', 'skipped']);
+		expect(toggleShow({ ...defaultFilter, show: ['skipped', 'todo'] }, 'todo').show).toEqual([
+			'skipped'
+		]);
+	});
+
+	it('forgets the module of the failed runs with "with"', () => {
+		const failed = {
+			...defaultFilter,
+			marks: { ...defaultFilter.marks, failed: 'only' as const },
+			failed_module: 'geoclip',
+			failure: 'image_invalid'
+		};
+		expect(setPresence(failed, entry('failed'), 'with')).toMatchObject({
+			failed_module: 'any',
+			failure: null
+		});
+	});
+
+	it('names each filter on as a chip that takes it away', () => {
+		const filter = {
+			...setPresence(defaultFilter, entry('vehicles'), 'only'),
+			show: ['todo' as const, 'with' as const],
+			type: 'video' as const,
+			cameras: ['a'],
+			album: NO_ALBUM,
+			orientations: ['portrait' as const],
+			date_from: '2024-05-01'
+		};
+		const on = chips(filter, 'work', names);
+		expect(on.map((c) => c.id)).toEqual([
+			'show',
+			'type',
+			'vehicles',
+			'orientation',
+			'camera',
+			'album',
+			'period'
+		]);
+		expect(on.find((c) => c.id === 'camera')?.label).toBe('cam a');
+		expect(on.find((c) => c.id === 'period')?.label).toBe('May');
+		let cleared: GalleryFilter = filter;
+		for (const chip of on) cleared = chip.clear(cleared);
+		expect(cleared).toEqual(defaultFilter);
+		expect(chips(defaultFilter, 'work', names)).toEqual([]);
+		expect(chips(viewFilter, 'view', names)).toEqual([]);
+	});
+
+	it('finds a filter by its name or what it is', () => {
+		expect(search('', 'work', context)).toEqual([]);
+		expect(search('vehic', 'work', context).map((e) => e.key)).toEqual(['vehicles']);
+		// "Cars" is only in what it is.
+		expect(search('cars', 'work', context).map((e) => e.key)).toEqual(['vehicles']);
+		expect(search('geoclip', 'view', context)).toEqual([]);
+	});
+});

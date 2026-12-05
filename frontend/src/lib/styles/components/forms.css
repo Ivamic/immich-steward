@@ -235,3 +235,9 @@
 .st-seg--icons button {
 	padding-inline: var(--space-1-5);
 }
+/* A small segmented control inside a list, e.g. "without / with / only" of a filter (D-289). */
+.st-seg--xs button {
+	min-height: 1.5rem;
+	padding-inline: var(--space-2);
+	font-size: var(--text-xs);
+}

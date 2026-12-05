@@ -19,7 +19,10 @@ const DEFAULTS: AccountSettings = {
 	masks_enabled: true,
 	masks_groups: ['person', 'animal'],
 	street_shown: false,
-	ui_mode: 'work'
+	ui_mode: 'work',
+	filter_folded_work: false,
+	filter_folded_view: true,
+	filter_sections: ['todo', 'hints', 'content']
 };
 
 class AccountSettingsState {
@@ -39,6 +42,13 @@ class AccountSettingsState {
 
 	async set(change: Partial<AccountSettings>): Promise<void> {
 		this.values = await setAccountSettings(change);
+	}
+
+	/** Changes at once and keeps it in the background: for what the page shows as it is clicked
+	 * (the filter panel folded, its sections). Not kept: it stays until the next load. */
+	change(change: Partial<AccountSettings>): void {
+		this.values = { ...this.values, ...change };
+		setAccountSettings(change).catch(() => {});
 	}
 }
 

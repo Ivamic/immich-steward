@@ -1280,8 +1280,8 @@
 			image.alt = photo.file_name;
 			name.textContent = photo.file_name;
 			item.append(image, name, meta);
-			// A partner's photo has no card here (D-269).
-			if (pinned && !photo.partner) {
+			// A partner's photo opens too, only to look at (D-269).
+			if (pinned) {
 				const link = document.createElement('a');
 				link.href = resolve('/photo/[id]', { id: photo.asset_id });
 				link.target = '_blank';

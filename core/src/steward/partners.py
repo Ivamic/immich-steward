@@ -110,9 +110,12 @@ def sharing_with(account_id: UUID) -> Any:
     )
 
 
-def readable(account_id: UUID) -> ColumnElement[bool]:
+def readable(account_id: UUID, with_partners: bool = True) -> ColumnElement[bool]:
     """Photos the account may take suggestions from: its own, and those of its partners that
-    Immich shows it (the timeline: not archived, not locked, not in the trash)."""
+    Immich shows it (the timeline: not archived, not locked, not in the trash). Without
+    `with_partners` (left out for one photo, D-269): its own only."""
+    if not with_partners:
+        return Asset.account_id == account_id
     return or_(
         Asset.account_id == account_id,
         and_(

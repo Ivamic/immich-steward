@@ -283,6 +283,8 @@ export interface Direction {
 }
 
 export interface AssetDetail {
+	/** A partner's photo (D-269): whose it is. Only to look at: nothing of it can be changed. */
+	partner?: string | null;
 	/** Which way the camera looked, if known. Absent: an older core. */
 	direction?: Direction | null;
 	/** What is in the photo (D-248): the groups found and their share of it; absent or null: not
@@ -894,26 +896,30 @@ export interface PendingPoint {
 function cameraQuery(
 	excludeCameras: string[],
 	sameCameraOnly = false,
-	pending: PendingPoint[] = []
+	pending: PendingPoint[] = [],
+	withoutPartners = false
 ): string {
 	const params = new URLSearchParams(excludeCameras.map((value) => ['exclude_camera', value]));
 	if (sameCameraOnly) params.set('same_camera_only', 'true');
+	if (withoutPartners) params.set('without_partners', 'true');
 	for (const { assetId, point } of pending) {
 		params.append('pending', `${assetId},${point.lat},${point.lon}`);
 	}
 	return params.size ? `?${params}` : '';
 }
 
-/** `pending`: locations saved a moment ago; the time neighbors take them at once. */
+/** `pending`: locations saved a moment ago; the time neighbors take them at once.
+ * `withoutPartners`: the photos of partners left out for this photo (D-269). */
 export const getSuggestions = (
 	id: string,
 	excludeCameras: string[] = [],
 	sameCameraOnly = false,
-	pending: PendingPoint[] = []
+	pending: PendingPoint[] = [],
+	withoutPartners = false
 ) =>
 	request<ModuleSuggestions[]>(
 		'GET',
-		`/api/assets/${id}/suggestions${cameraQuery(excludeCameras, sameCameraOnly, pending)}`
+		`/api/assets/${id}/suggestions${cameraQuery(excludeCameras, sameCameraOnly, pending, withoutPartners)}`
 	);
 
 /** Queues a worker module for the photo, or a part of it, ahead of the background runs. */
@@ -923,11 +929,12 @@ export const runModule = (
 	excludeCameras: string[] = [],
 	region: Region | null = null,
 	sameCameraOnly = false,
-	turn: Turn = 0
+	turn: Turn = 0,
+	withoutPartners = false
 ) =>
 	request<ModuleSuggestions[]>(
 		'POST',
-		`/api/assets/${id}/modules/${module}/run${cameraQuery(excludeCameras, sameCameraOnly)}`,
+		`/api/assets/${id}/modules/${module}/run${cameraQuery(excludeCameras, sameCameraOnly, [], withoutPartners)}`,
 		{ turn, ...(region ? { region } : {}) }
 	);
 export const getAsset = (id: string, filter: GalleryFilter) =>

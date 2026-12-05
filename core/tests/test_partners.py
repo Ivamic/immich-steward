@@ -212,6 +212,12 @@ def test_nearby_in_time_takes_the_partners_photos(
     neighbor = block["candidates"][0]["evidence"]["neighbors"][0]
     assert neighbor["partner"] == "Alex"
 
+    # Left out for this photo: they only added noise to it.
+    params = {"without_partners": "true"}
+    modules = signed_in.get(f"/api/assets/{mine}/suggestions", params=params).json()
+    block = next(m for m in modules if m["module"] == "time_neighbors")
+    assert (block["track"], block["candidates"]) == ([], [])
+
 
 def test_the_preview_of_a_partners_photo_is_shown_and_nobody_elses(
     signed_in: TestClient,
@@ -225,8 +231,48 @@ def test_the_preview_of_a_partners_photo_is_shown_and_nobody_elses(
 
     assert signed_in.get(f"/api/assets/{theirs}/thumbnail").status_code == 200
     assert signed_in.get(f"/api/assets/{strangers}/thumbnail").status_code == 404
-    # The photo itself is not the account's to open.
-    assert signed_in.get(f"/api/assets/{theirs}").status_code == 404
+
+
+def test_a_partners_photo_opens_only_to_look_at(
+    signed_in: TestClient,
+    fake_immich: FakeImmich,
+    library: Library,  # noqa: F811
+    partner: UUID,
+) -> None:
+    theirs = add_photo(signed_in, fake_immich, partner, "theirs.jpg")
+    strangers = add_photo(signed_in, fake_immich, uuid.uuid4(), "strangers.jpg")
+    partners_list(signed_in)
+
+    card = signed_in.get(f"/api/assets/{theirs}")
+    assert card.status_code == 200
+    shown = card.json()
+    assert (shown["file_name"], shown["partner"]) == ("theirs.jpg", "Alex")
+    # What the partner did with it is theirs: no albums, history or gallery around it.
+    assert (shown["albums"], shown["location_history"], shown["can_undo"]) == ([], [], False)
+    assert (shown["previous_id"], shown["next_id"]) == (None, None)
+    # No suggestions for it: nothing of it is the account's to change.
+    assert signed_in.get(f"/api/assets/{theirs}/suggestions").status_code == 404
+    assert signed_in.get(f"/api/assets/{strangers}").status_code == 404
+    # The account's own photos say nothing of a partner.
+    assert signed_in.get(f"/api/assets/{library['query.jpg']}").json()["partner"] is None
+
+
+def test_the_partners_photos_can_be_left_out_for_one_photo(
+    signed_in: TestClient,
+    fake_immich: FakeImmich,
+    library: Library,  # noqa: F811
+    partner: UUID,
+) -> None:
+    add_photo(signed_in, fake_immich, partner, "theirs.jpg")
+    partners_list(signed_in)
+    query = library["query.jpg"]
+    assert "theirs.jpg" in similar_files(signed_in, query)
+
+    params = {"without_partners": "true"}
+    modules = signed_in.get(f"/api/assets/{query}/suggestions", params=params).json()
+    block = next(m for m in modules if m["key"] == "similar")
+    files = {n["file_name"] for c in block["candidates"] for n in c["evidence"]["neighbors"]}
+    assert files and "theirs.jpg" not in files
 
 
 def test_a_partners_photo_is_never_changed(

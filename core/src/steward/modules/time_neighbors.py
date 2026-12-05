@@ -57,7 +57,7 @@ class TimeNeighbors:
                 select(Asset)
                 .where(
                     # The account's photos and those its partners share with it (D-269).
-                    partners.readable(ctx.account.id),
+                    partners.readable(ctx.account.id, ctx.with_partners),
                     Asset.is_trashed.is_(False),
                     or_(
                         and_(Asset.latitude.is_not(None), Asset.longitude.is_not(None)),

@@ -1065,5 +1065,10 @@
 	"workers_cache_found_hour": "gefunden: {hour} in der letzten Stunde, {total} seit dem Start",
 	"workers_cache_found_total": "gefunden: {total} seit dem Start",
 	"workers_cache_disk_limited": "Festplatte kleiner als die eingestellten {asked}: wenig freier Platz",
-	"workers_cache_disk_full": "Festplatte voll: nur Speicher bis zum Neustart des Workers"
+	"workers_cache_disk_full": "Festplatte voll: nur Speicher bis zum Neustart des Workers",
+	"candidate_partner": "Fotos von Partnern: {names}",
+	"suggestions_partners_use": "Fotos von Partnern verwenden",
+	"suggestions_partners_hint": "Nur für dieses Foto: Haken entfernen, um die Fotos von Partnern aus seinen Vorschlägen herauszunehmen, wenn sie nur stören. Das nächste Foto verwendet sie wieder.",
+	"photo_partner_title": "Foto von {name}",
+	"photo_partner_text": "Ein Partner teilt es in Immich mit Ihnen. Hier ist es nur zum Ansehen: Ort, Drehung und Alben kann nur sein Besitzer ändern, und es bekommt keine Vorschläge."
 }

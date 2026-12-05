@@ -88,6 +88,8 @@ class ModuleContext:
     same_camera_only: bool = False
     # Locations saved in the browser a moment ago and not sent yet: asset id -> (lat, lon).
     pending: Mapping[UUID, tuple[float, float]] = field(default_factory=dict)
+    # Photos of partners count (D-269); left out for this photo when they only add noise.
+    with_partners: bool = True
 
 
 class LocationModule(Protocol):

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import type { Candidate, ModuleSuggestions, NeighborEvidence } from '#lib/api.js';
+import type { Candidate, ModuleSuggestions, NeighborEvidence, TrackPoint } from '#lib/api.js';
 import {
 	cameraName,
 	candidateLabel,
@@ -9,6 +9,7 @@ import {
 	formatDelta,
 	formatDistance,
 	formatDuration,
+	hasPartners,
 	hiddenModules,
 	neighborMeta,
 	numberCandidates,
@@ -124,6 +125,42 @@ describe('suggestion formatting', () => {
 		);
 		expect(neighborMeta({ ...photo('a.jpg'), details: 0 }, '')).toContain('0 shared details');
 		expect(neighborMeta({ ...photo('a.jpg'), details: null }, '')).not.toContain('details');
+	});
+
+	it('says whose partners the photos behind a suggestion are, and offers to leave them out', () => {
+		const photo = (file_name: string, partner: string | null = null): NeighborEvidence => ({
+			asset_id: file_name,
+			file_name,
+			delta_s: -3600,
+			estimated: false,
+			similarity: 0.42,
+			local_taken_at: '2019-07-14T12:00:00',
+			partner
+		});
+		const on = (neighbors: NeighborEvidence[]): Candidate => ({
+			...candidate(1),
+			kind: 'similar',
+			evidence: { neighbors }
+		});
+		const mixed = on([photo('a.jpg', 'Alex'), photo('b.jpg'), photo('c.jpg', 'Alex')]);
+		expect(candidateRemarks(mixed)).toEqual(["partner's photos: Alex"]);
+		expect(candidateRemarks(on([photo('a.jpg', 'Alex'), photo('b.jpg', 'Sam')]))).toEqual([
+			"partner's photos: Alex, Sam"
+		]);
+		expect(candidateRemarks(on([photo('a.jpg')]))).toEqual([]);
+
+		const block = module('similar', 0);
+		expect(hasPartners(block)).toBe(false);
+		expect(hasPartners({ ...block, candidates: [mixed] })).toBe(true);
+		const point: TrackPoint = {
+			...photo('t.jpg', 'Alex'),
+			local_taken_at: '2019-07-14T13:00:00',
+			latitude: 1,
+			longitude: 2,
+			camera: '',
+			role: null
+		};
+		expect(hasPartners({ ...block, track: [point] })).toBe(true);
 	});
 
 	it('says once when the most similar photos lie far apart', () => {

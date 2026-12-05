@@ -101,12 +101,13 @@ _SEARCH = text(
         asset.thumbhash, asset.account_id
     FROM (
         SELECT asset_id, vector FROM embedding
-        -- The account's photos and those of the partners it takes suggestions from (D-269).
+        -- The account's photos and those of the partners it takes suggestions from (D-269),
+        -- unless they are left out for this photo.
         WHERE located AND module_id = :module_id AND asset_id <> :asset_id
-            AND (account_id = :account_id OR account_id IN (
+            AND (account_id = :account_id OR (:with_partners AND account_id IN (
                 SELECT partner_id FROM partner_access
                 WHERE partner_access.account_id = :account_id AND used
-            ))
+            )))
         ORDER BY binary_quantize(vector)::bit({EMBEDDING_DIM}) <~> binary_quantize({_QUERY})
         LIMIT :pool
     ) AS near
@@ -188,13 +189,19 @@ def spread_class(spread: float | None) -> str | None:
 
 
 async def neighbors(
-    db: AsyncSession, run: ModuleRun, account_id: UUID, include_estimated: bool
+    db: AsyncSession,
+    run: ModuleRun,
+    account_id: UUID,
+    include_estimated: bool,
+    with_partners: bool = True,
 ) -> list[Neighbor]:
     """The photos with a location most similar to the photo (or the part of it) of the run."""
     query = await db.scalar(select(Embedding.vector).where(Embedding.run_id == run.id))
     if query is None:
         return []
-    return await search(db, query, account_id, run.asset_id, include_estimated)
+    return await search(
+        db, query, account_id, run.asset_id, include_estimated, with_partners=with_partners
+    )
 
 
 async def search(
@@ -204,9 +211,10 @@ async def search(
     asset_id: UUID,
     include_estimated: bool,
     limit: int = NEIGHBORS,
+    with_partners: bool = True,
 ) -> list[Neighbor]:
-    """The photos with a location of the account most similar to the vector, but the photo
-    itself; most similar first."""
+    """The photos with a location of the account (and of its partners, `with_partners`) most
+    similar to the vector, but the photo itself; most similar first."""
     # Filtering by account inside the index scan needs the iterative scan (pgvector 0.8).
     await db.execute(text(f"SET LOCAL hnsw.ef_search = {POOL}"))
     await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
@@ -219,6 +227,7 @@ async def search(
             "asset_id": asset_id,
             "pool": POOL,
             "limit": limit,
+            "with_partners": with_partners,
         },
     )
     found = [Neighbor(*row) for row in rows]
@@ -354,9 +363,14 @@ def _evidence(
 
 
 async def suggest(
-    db: AsyncSession, run: ModuleRun, account_id: UUID, taken_at: datetime, settings: Settings
+    db: AsyncSession,
+    run: ModuleRun,
+    account_id: UUID,
+    taken_at: datetime,
+    settings: Settings,
+    with_partners: bool = True,
 ) -> list[Candidate]:
-    found = await neighbors(db, run, account_id, settings.similar_include_estimated)
+    found = await neighbors(db, run, account_id, settings.similar_include_estimated, with_partners)
     # The details were compared on the whole photos: they say nothing about a part.
     details = (
         await detail_inliers(db, run.asset_id, [n.asset_id for n in found])

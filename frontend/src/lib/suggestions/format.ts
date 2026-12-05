@@ -207,8 +207,24 @@ export function candidateRemarks(candidate: Candidate): string[] {
 	const neighbors = candidate.evidence.neighbors ?? [];
 	const remarks: string[] = [];
 	if (neighbors.some((n) => n.same_camera === false)) remarks.push(m.candidate_other_camera());
+	const partners = partnersOf(neighbors);
+	if (partners.length) remarks.push(m.candidate_partner({ names: partners.join(', ') }));
 	if (neighbors.some((n) => n.estimated)) remarks.push(m.candidate_estimated());
 	return remarks;
+}
+
+/** The partners whose photos are among these (D-269), each once, in their order. */
+function partnersOf(photos: NeighborEvidence[]): string[] {
+	return [...new Set(photos.map((p) => p.partner).filter((name): name is string => !!name))];
+}
+
+/** Whether the suggestions of the module rest on photos of partners (D-269): it offers to leave
+ * them out for this photo. */
+export function hasPartners(module: ModuleSuggestions): boolean {
+	return (
+		partnersOf(module.track).length > 0 ||
+		module.candidates.some((c) => partnersOf(c.evidence.neighbors ?? []).length > 0)
+	);
 }
 
 /** Similar photos seen in many places: the view alone tells the place less surely (D-200). The

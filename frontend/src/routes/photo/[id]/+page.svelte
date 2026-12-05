@@ -247,6 +247,9 @@
 		timeStyle: 'short'
 	});
 	const place = $derived([asset?.city, asset?.state, asset?.country].filter(Boolean).join(', '));
+	// A partner's photo (D-269): only to look at, whatever the mode; nothing of it is changed.
+	const partner = $derived(asset?.partner ?? null);
+	const looking = $derived(mode.viewing || partner !== null);
 
 	// Apart from the photo: the card works without it.
 	$effect(() => {
@@ -302,6 +305,7 @@
 	$effect(() => {
 		void cameraFilter.excluded;
 		void cameraFilter.sameOnly;
+		void cameraFilter.withoutPartners;
 		if (untrack(() => asset)) untrack(() => fetchSuggestions(id));
 	});
 
@@ -371,7 +375,15 @@
 		try {
 			setSuggestions(
 				assetId,
-				await runModule(assetId, module, cameraFilter.excluded, region, cameraFilter.sameOnly, turn)
+				await runModule(
+					assetId,
+					module,
+					cameraFilter.excluded,
+					region,
+					cameraFilter.sameOnly,
+					turn,
+					cameraFilter.withoutPartners === assetId
+				)
 			);
 		} catch (e) {
 			error = errorMessage(e);
@@ -427,17 +439,25 @@
 	}
 
 	function fetchSuggestions(assetId: string): Promise<ModuleSuggestions[]> {
+		// A partner's photo has none: nothing of it is the account's to find (D-269).
+		if (untrack(() => asset?.id === assetId && asset.partner)) return Promise.resolve([]);
 		suggestionsLoading = true;
 		const found = getSuggestions(
 			assetId,
 			cameraFilter.excluded,
 			cameraFilter.sameOnly,
-			pendingOthers(assetId)
+			pendingOthers(assetId),
+			cameraFilter.withoutPartners === assetId
 		).then((result) => {
 			setSuggestions(assetId, result);
 			return result;
 		});
-		found.catch((e) => (error = errorMessage(e))).finally(() => (suggestionsLoading = false));
+		found
+			.catch((e) => {
+				// Not the account's photo: the card itself tells (a partner's, or none at all).
+				if (!(e instanceof ApiError && e.code === 'asset_not_found')) error = errorMessage(e);
+			})
+			.finally(() => (suggestionsLoading = false));
 		return found;
 	}
 
@@ -466,9 +486,9 @@
 
 	// The card changed its layout (View / Work): the map is another size now. After the new
 	// layout is drawn, it is fitted to it and centered on the place of the photo (D-254).
-	let seenViewing = mode.viewing;
+	let seenViewing = untrack(() => looking);
 	$effect(() => {
-		const viewing = mode.viewing;
+		const viewing = looking;
 		if (viewing === seenViewing) return;
 		seenViewing = viewing;
 		void tick().then(() =>
@@ -491,6 +511,8 @@
 		coordinatesText = '';
 		coordinatesInvalid = false;
 		suggestions = [];
+		// Partners left out for another photo count again here.
+		if (cameraFilter.withoutPartners !== assetId) cameraFilter.withoutPartners = null;
 		const located = getAsset(assetId, currentFilter).then((result) => {
 			asset = result;
 			return result.latitude != null && result.longitude != null
@@ -657,12 +679,16 @@
 			']': () => rotate(90),
 			'?': () => (keysOpen = true)
 		};
-		// Looking at the library (D-254): the keys of the work on the place do nothing.
-		if (mode.viewing) {
+		// Looking at the library (D-254): the keys of the work on the place do nothing; on a
+		// partner's photo (D-269), no key changes anything.
+		if (looking) {
 			for (const work of ['enter', 'n', 's', 'u', 'r']) delete actions[work];
 		}
+		if (partner !== null) {
+			for (const change of ['a', '[', ']']) delete actions[change];
+		}
 		const key = shortcutKey(event);
-		const suggestion = mode.viewing ? undefined : numbered.find((item) => String(item.key) === key);
+		const suggestion = looking ? undefined : numbered.find((item) => String(item.key) === key);
 		if (suggestion) {
 			event.preventDefault();
 			// Shift + number: show the suggestion on the map (and its row in the list), without
@@ -724,15 +750,18 @@
 				<Icon name="chevron-right" />
 			</button>
 		</Tooltip>
-		<Tooltip text={m.photo_timeline_hint()} below>
-			<a
-				class="st-btn st-btn--sm"
-				href={resolve(`/${timelineAt(id, { archived: asset?.archived, locked: asset?.locked })}`)}
-			>
-				<Icon name="calendar" size={14} />
-				{m.photo_timeline()}
-			</a>
-		</Tooltip>
+		{#if partner === null}
+			<!-- A partner's photo is not in the account's timeline. -->
+			<Tooltip text={m.photo_timeline_hint()} below>
+				<a
+					class="st-btn st-btn--sm"
+					href={resolve(`/${timelineAt(id, { archived: asset?.archived, locked: asset?.locked })}`)}
+				>
+					<Icon name="calendar" size={14} />
+					{m.photo_timeline()}
+				</a>
+			</Tooltip>
+		{/if}
 		<Tooltip text={m.photo_keys()} keys="?" below>
 			<button
 				type="button"
@@ -818,28 +847,30 @@
 				{/if}
 				{#if !playable}
 					<div class="tools">
-						<div class="st-glass group">
-							<Tooltip text={m.photo_turn_left()} keys="[">
-								<button
-									type="button"
-									class="st-iconbtn st-iconbtn--sm"
-									aria-label={m.photo_turn_left()}
-									onclick={() => rotate(-90)}
-								>
-									<Icon name="rotate-ccw" />
-								</button>
-							</Tooltip>
-							<Tooltip text={m.photo_turn_right()} keys="]">
-								<button
-									type="button"
-									class="st-iconbtn st-iconbtn--sm"
-									aria-label={m.photo_turn_right()}
-									onclick={() => rotate(90)}
-								>
-									<Icon name="rotate-cw" />
-								</button>
-							</Tooltip>
-						</div>
+						{#if partner === null}
+							<div class="st-glass group">
+								<Tooltip text={m.photo_turn_left()} keys="[">
+									<button
+										type="button"
+										class="st-iconbtn st-iconbtn--sm"
+										aria-label={m.photo_turn_left()}
+										onclick={() => rotate(-90)}
+									>
+										<Icon name="rotate-ccw" />
+									</button>
+								</Tooltip>
+								<Tooltip text={m.photo_turn_right()} keys="]">
+									<button
+										type="button"
+										class="st-iconbtn st-iconbtn--sm"
+										aria-label={m.photo_turn_right()}
+										onclick={() => rotate(90)}
+									>
+										<Icon name="rotate-cw" />
+									</button>
+								</Tooltip>
+							</div>
+						{/if}
 						<div class="st-glass group">
 							<Tooltip text={m.photo_zoom()} keys="Z">
 								<button
@@ -857,8 +888,8 @@
 			</figure>
 		{/snippet}
 
-		<div class="card" class:show-info={tab === 'info'} class:view={mode.viewing}>
-			{#if mode.viewing}
+		<div class="card" class:show-info={tab === 'info'} class:view={looking}>
+			{#if looking}
 				<!-- Looking at the library (D-254): the photo first and large. -->
 				<div class="photo">{@render preview()}</div>
 			{/if}
@@ -874,9 +905,9 @@
 							auto={mapConfig.auto}
 							{current}
 							{picked}
-							suggestions={mode.viewing ? [] : shown}
+							suggestions={looking ? [] : shown}
 							onpick={(point) => {
-								if (!mode.viewing) pick(point);
+								if (!looking) pick(point);
 							}}
 							{highlight}
 							onhighlight={(h) => (highlight = h)}
@@ -887,7 +918,7 @@
 						/>
 					{/if}
 				</div>
-				{#if !mode.viewing}
+				{#if !looking}
 					<StreetStrip
 						assetId={asset?.id ?? null}
 						point={picked ?? current}
@@ -1081,7 +1112,17 @@
 			</section>
 
 			<aside class="info">
-				{#if !mode.viewing}{@render preview()}{/if}
+				{#if !looking}{@render preview()}{/if}
+				{#if partner !== null}
+					<!-- Said at once, so that nobody wonders why nothing here can be changed. -->
+					<div class="st-banner st-banner--warning partner-note" role="note">
+						<Icon name="users" />
+						<div class="st-banner__body">
+							<strong>{m.photo_partner_title({ name: partner })}</strong>
+							<p>{m.photo_partner_text()}</p>
+						</div>
+					</div>
+				{/if}
 				{#if turn}
 					<div class="st-banner st-banner--info rotation" role="status">
 						<Icon name="rotate-cw" />
@@ -1158,16 +1199,20 @@
 										{/if}
 									</span>
 								{/each}
-								<Tooltip text={m.album_add()} keys="A">
-									<button
-										type="button"
-										class="st-btn st-btn--ghost st-btn--sm"
-										onclick={() => (albumOpen = true)}
-									>
-										<Icon name="folder-plus" size={14} />
-										{m.album_add()}
-									</button>
-								</Tooltip>
+								{#if partner === null}
+									<Tooltip text={m.album_add()} keys="A">
+										<button
+											type="button"
+											class="st-btn st-btn--ghost st-btn--sm"
+											onclick={() => (albumOpen = true)}
+										>
+											<Icon name="folder-plus" size={14} />
+											{m.album_add()}
+										</button>
+									</Tooltip>
+								{:else}
+									<span class="muted">—</span>
+								{/if}
 							</dd>
 							{#if groups?.group}
 								<dt>{m.photo_group()}</dt>
@@ -1219,7 +1264,7 @@
 								{:else}
 									<span class="muted">{m.photo_no_location()}</span>
 								{/if}
-								{#if mode.viewing}
+								{#if mode.viewing && partner === null}
 									<!-- Looking at the library (D-254): the place is set in the window of the
 									     place of several photos, with the map and the suggestions. -->
 									<button
@@ -1471,6 +1516,9 @@
 	}
 	/* Looking at the library (D-254): the photo large on the left; the details and a small map of
 	   the place on the right; the place panel is of the work. */
+	.partner-note p {
+		margin: var(--space-1) 0 0;
+	}
 	.card.view {
 		grid-template-columns: minmax(0, 1fr) 22rem;
 		grid-template-rows: 18rem minmax(0, 1fr);

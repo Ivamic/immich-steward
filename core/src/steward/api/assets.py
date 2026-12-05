@@ -349,6 +349,9 @@ class AssetDetail(BaseModel):
     little_background: bool = False
     # Which way the camera looked, as the app keeps it (D-245); None: not known.
     direction: DirectionOut | None = None
+    # A partner's photo (D-269): the name of whose it is. Only to look at: nothing of it can be
+    # changed, and what is the partner's own (albums, history, the gallery around it) is left out.
+    partner: str | None = None
 
 
 class ReviewUpdate(BaseModel):
@@ -818,8 +821,48 @@ async def _detail(
 async def get_asset(
     asset_id: UUID, account: CurrentAccount, db: DbDep, filters: FilterDep, settings: SettingsDep
 ) -> AssetDetail:
-    asset = await _own_asset(db, account, asset_id)
+    asset = await _readable_asset(db, account, asset_id)
+    if asset.account_id != account.id:
+        return await _partner_detail(db, asset, settings)
     return await _detail(db, account, asset, filters, settings)
+
+
+async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetDetail:
+    """A partner's photo as its card shows it (D-269): what the photo is, not what its owner did
+    with it."""
+    names = await partners.names(db, {asset.account_id})
+    return AssetDetail(
+        id=asset.id,
+        type=asset.type,
+        file_name=asset.original_file_name,
+        local_taken_at=asset.local_taken_at,
+        taken_at=asset.taken_at,
+        time_zone=asset.time_zone,
+        camera_make=asset.camera_make,
+        camera_model=asset.camera_model,
+        lens_model=asset.lens_model,
+        width=asset.width,
+        height=asset.height,
+        latitude=asset.latitude,
+        longitude=asset.longitude,
+        city=asset.city,
+        state=asset.state,
+        country=asset.country,
+        # How far the partner got with it is theirs.
+        review_status="new",
+        albums=[],
+        location_history=[],
+        can_undo=False,
+        previous_id=None,
+        next_id=None,
+        immich_url=(
+            f"{settings.immich_browser_url}/photos/{asset.immich_id}"
+            if settings.immich_browser_url
+            else None
+        ),
+        version=asset.thumbhash,
+        partner=names.get(asset.account_id, ""),
+    )
 
 
 @router.put("/{asset_id}/review")
@@ -847,16 +890,25 @@ async def suggestions(
     exclude_camera: Annotated[list[str] | None, Query()] = None,
     same_camera_only: bool = False,
     pending: Annotated[list[str] | None, Query(max_length=MAX_PENDING)] = None,
+    without_partners: bool = False,
 ) -> list[ModuleSuggestions]:
     """Candidates of the core modules (computed now) and the latest results of worker modules.
 
     `pending` ("<asset id>,<lat>,<lon>"): locations saved in the browser a moment ago and not
-    sent yet; the time neighbors take them as they are.
+    sent yet; the time neighbors take them as they are. `without_partners`: the photos of
+    partners are left out for this photo (D-269).
     """
     asset = await _own_asset(db, account, asset_id)
     cameras = frozenset(exclude_camera or ())
     return await _suggestions(
-        db, account, asset, settings, cameras, same_camera_only, _pending(pending or [])
+        db,
+        account,
+        asset,
+        settings,
+        cameras,
+        same_camera_only,
+        _pending(pending or []),
+        with_partners=not without_partners,
     )
 
 
@@ -882,10 +934,12 @@ async def run_module(
     exclude_camera: Annotated[list[str] | None, Query()] = None,
     same_camera_only: bool = False,
     body: RunRequest | None = None,
+    without_partners: bool = False,
 ) -> list[ModuleSuggestions]:
     """Queues a worker module for the photo, or a part of it, ahead of the background runs
     (FR-34, FR-35)."""
     cameras = frozenset(exclude_camera or ())
+    partnered = not without_partners
     if module_id == details.MODULE_ID:
         # Compares the photo with its most similar photos; nothing to queue when there are
         # none, or all were compared already.
@@ -898,7 +952,9 @@ async def run_module(
             personal["details_candidates_manual"],
             worker_queue.PRIORITY_USER,
         )
-        return await _suggestions(db, account, asset, settings, cameras, same_camera_only)
+        return await _suggestions(
+            db, account, asset, settings, cameras, same_camera_only, with_partners=partnered
+        )
     if module_id not in REMOTE_MODULES or module_id == worker_queue.STREET_MODULE:
         # Street-level images are compared from their strip, which names them.
         raise ApiError(404, "module_not_found")
@@ -908,7 +964,9 @@ async def run_module(
     await worker_queue.enqueue_module(
         db, asset, module_id, worker_queue.PRIORITY_USER, region, turn
     )
-    return await _suggestions(db, account, asset, settings, cameras, same_camera_only)
+    return await _suggestions(
+        db, account, asset, settings, cameras, same_camera_only, with_partners=partnered
+    )
 
 
 async def _suggestions(
@@ -919,6 +977,8 @@ async def _suggestions(
     exclude_cameras: frozenset[str],
     same_camera_only: bool = False,
     pending: dict[UUID, tuple[float, float]] | None = None,
+    *,
+    with_partners: bool = True,
 ) -> list[ModuleSuggestions]:
     ctx = ModuleContext(
         db=db,
@@ -928,6 +988,7 @@ async def _suggestions(
         exclude_cameras=exclude_cameras,
         same_camera_only=same_camera_only,
         pending=pending or {},
+        with_partners=with_partners,
     )
     result = []
     for module in MODULES:
@@ -958,7 +1019,9 @@ async def _suggestions(
     loading = {w.state_module for w in workers if w.state in worker_queue.MODEL_STATES}
     paused = await worker_queue.paused_modules(db)
     for remote in SUGGESTING_MODULES.values():
-        whole = await _remote(db, asset, remote, runs.get(remote.id), available, settings)
+        whole = await _remote(
+            db, asset, remote, runs.get(remote.id), available, settings, with_partners
+        )
         whole.paused = worker_queue.is_paused(paused, remote.id)
         whole.worker_loading = remote.id in loading
         if remote.id == similar.MODULE_ID:
@@ -975,7 +1038,7 @@ async def _suggestions(
         result.append(whole)
         # The run on a part of the photo, if any, right after the one on the whole photo.
         if run := region_runs.get(remote.id):
-            result.append(await _remote(db, asset, remote, run, available, settings))
+            result.append(await _remote(db, asset, remote, run, available, settings, with_partners))
 
     # In the order of the account (the sort is stable: a part stays after its whole photo).
     displays = await module_display.get(db, account.id)
@@ -1008,6 +1071,7 @@ async def _remote(
     run: ModuleRun | None,
     available: set[str],
     settings: Settings,
+    with_partners: bool = True,
 ) -> ModuleSuggestions:
     region = RegionIn(**run.region) if run and run.region else None
     minimum, weak_below, confident_from = _thresholds(remote.id, settings)
@@ -1025,7 +1089,7 @@ async def _remote(
             found = [
                 vars(candidate)
                 for candidate in await similar.suggest(
-                    db, run, asset.account_id, asset.local_taken_at, settings
+                    db, run, asset.account_id, asset.local_taken_at, settings, with_partners
                 )
             ]
         else:
@@ -1209,13 +1273,14 @@ async def video(
     range_: Annotated[str | None, Header(alias="range")] = None,
 ) -> StreamingResponse:
     """The video as Immich plays it, streamed; the browser seeks with byte ranges."""
-    asset = await _own_asset(db, account, asset_id)
+    asset = await _readable_asset(db, account, asset_id)
     if asset.type != "VIDEO":
         raise ApiError(422, "not_a_video")
     streamer: VideoStreamer | None = request.app.state.videos
     if streamer is None:
         raise ApiError(502, "immich_unreachable")
-    session = await locked.image_session(db, box, asset)
+    # A partner's video plays with the account's own key, as its thumbnail (D-269).
+    session = await locked.image_session(db, box, asset) if asset.account_id == account.id else None
     try:
         stream = await streamer.open(
             box.decrypt(account.api_key_encrypted), asset.immich_id, range_, session_token=session

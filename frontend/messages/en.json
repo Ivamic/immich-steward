@@ -1065,5 +1065,10 @@
 	"workers_cache_found_hour": "found {hour} in the last hour, {total} since the start",
 	"workers_cache_found_total": "found {total} since the start",
 	"workers_cache_disk_limited": "disk smaller than the {asked} set: little free space",
-	"workers_cache_disk_full": "disk full: memory only until the worker restarts"
+	"workers_cache_disk_full": "disk full: memory only until the worker restarts",
+	"candidate_partner": "partner's photos: {names}",
+	"suggestions_partners_use": "Use partners' photos",
+	"suggestions_partners_hint": "For this photo only: untick to leave the photos of partners out of its suggestions when they only add noise. The next photo uses them again.",
+	"photo_partner_title": "{name}'s photo",
+	"photo_partner_text": "A partner shares it with you in Immich. Here it is only to look at: its place, turn and albums can be changed only by its owner, and it gets no suggestions."
 }

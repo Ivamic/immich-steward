@@ -34,6 +34,7 @@
 		candidateLabel,
 		candidateRemarks,
 		failureReason,
+		hasPartners,
 		formatDistance,
 		moduleName,
 		moduleNote,
@@ -362,6 +363,19 @@
 					{/each}
 				</fieldset>
 			{/if}
+			<!-- Photos of partners (D-269): left out for this photo when they only add noise; shown
+			     while left out too, so that it can be undone. -->
+			{#if assetId && (module.module === 'time_neighbors' || (module.module === 'similar' && !module.region)) && (hasPartners(module) || cameraFilter.withoutPartners === assetId)}
+				<label class="st-check st-check--sm partners-use" title={m.suggestions_partners_hint()}>
+					<input
+						type="checkbox"
+						checked={cameraFilter.withoutPartners !== assetId}
+						onchange={(e) =>
+							(cameraFilter.withoutPartners = e.currentTarget.checked ? null : assetId)}
+					/>
+					{m.suggestions_partners_use()}
+				</label>
+			{/if}
 			<!-- A note with candidates says why they are folded (no_sign_of_place). -->
 			{#if module.note}
 				<p class="st-sgroup__note"><Icon name="info" size={14} />{moduleNote(module.note)}</p>
@@ -441,13 +455,16 @@
 													<Icon name="lock" size={12} />
 												</span>
 											{:else if neighbor.partner}
-												<!-- A partner's photo has no card here: only its preview (D-269). -->
-												<span
+												<!-- A partner's photo opens only to look at (D-269); a dashed edge tells
+												     it apart. -->
+												<a
 													class="partner"
-													role="img"
+													href={resolve('/photo/[id]', { id: neighbor.asset_id })}
+													target="_blank"
+													rel="noopener"
 													aria-label="{neighbor.file_name} — {m.neighbor_partner({
 														name: neighbor.partner
-													})}"
+													})} — {m.photo_open_new_tab()}"
 													onmouseenter={(e) => showPeek(e, module, neighbor)}
 													onmouseleave={() => (peek = null)}
 												>
@@ -456,7 +473,7 @@
 														alt={neighbor.file_name}
 														loading="lazy"
 													/>
-												</span>
+												</a>
 											{:else}
 												<a
 													href={resolve('/photo/[id]', { id: neighbor.asset_id })}
@@ -686,6 +703,10 @@
 		margin: 0 0 var(--space-1);
 		padding: 0;
 		border: none;
+		font-size: var(--text-sm);
+	}
+	.partners-use {
+		margin: 0 0 var(--space-1);
 		font-size: var(--text-sm);
 	}
 	.devices legend {

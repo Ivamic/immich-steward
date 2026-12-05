@@ -288,10 +288,16 @@ other photos and videos. GeoCLIP looks at photos only.
 When someone shares their photos with you in Immich (partner sharing) and uses the app on the
 same server, their photos with a location are suggestions for yours too: as time neighbors, as
 similar photos, and in the matching of details. A couple taking photos on the same trip is the
-usual case. Such a photo is marked with the name of its owner and has a dashed edge; it has no
-card of its own here. Their photos are only read and never changed: saving a place for several
-photos leaves a partner's photo out and says so. Archived photos, the locked folder and the trash
-of a partner are never used.
+usual case. Such a photo is marked with the name of its owner and has a dashed edge, and a
+suggestion that rests on one says "partner's photos" with the names. A click opens its card only
+to look at: a note under the photo says whose it is, and nothing of it can be changed there (no
+place, turn, albums or suggestions). Their photos are only read and never changed: saving a place
+for several photos leaves a partner's photo out and says so. Archived photos, the locked folder
+and the trash of a partner are never used.
+
+When the photos of partners only add noise to one photo, untick **Use partners' photos** in its
+suggestions (in Time neighbors or Similar photos): its suggestions are counted again without
+them. The next photo uses them again.
 
 Who shares with you is asked of Immich at every sync and when you open **Settings → Partners**;
 there each partner can be left out. The API key needs the permission `partner.read`: a key the

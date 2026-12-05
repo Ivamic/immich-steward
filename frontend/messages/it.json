@@ -1065,5 +1065,10 @@
 	"workers_cache_found_hour": "trovato {hour} nell'ultima ora, {total} dall'avvio",
 	"workers_cache_found_total": "trovato {total} dall'avvio",
 	"workers_cache_disk_limited": "disco più piccolo dei {asked} impostati: poco spazio libero",
-	"workers_cache_disk_full": "disco pieno: solo memoria fino al riavvio del worker"
+	"workers_cache_disk_full": "disco pieno: solo memoria fino al riavvio del worker",
+	"candidate_partner": "foto di partner: {names}",
+	"suggestions_partners_use": "Usa le foto dei partner",
+	"suggestions_partners_hint": "Solo per questa foto: togli la spunta per escludere le foto dei partner dai suoi suggerimenti quando aggiungono solo rumore. La foto successiva le usa di nuovo.",
+	"photo_partner_title": "Foto di {name}",
+	"photo_partner_text": "Un partner la condivide con te in Immich. Qui è solo da guardare: luogo, rotazione e album può cambiarli solo il proprietario, e non riceve suggerimenti."
 }

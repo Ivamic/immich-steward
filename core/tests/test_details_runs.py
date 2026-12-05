@@ -3,7 +3,7 @@
 
 from datetime import UTC, timedelta
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from conftest import run_jobs, sync
@@ -16,7 +16,7 @@ from test_worker_api import db_call
 
 from steward import details, schedule, worker_queue
 from steward.api.worker import PROTOCOL_VERSION
-from steward.models import Asset, Embedding, Job, ModuleRun, SimilarHint
+from steward.models import Account, Asset, Embedding, Job, ModuleRun, SimilarHint
 
 Library = dict[str, str]
 
@@ -121,6 +121,29 @@ def test_a_hint_older_than_the_vector_is_not_taken(
 
     assert auto(signed_in) == 1
     assert len(queued_others(signed_in, query)) == 5
+
+
+def test_a_hint_leaves_out_the_photos_the_account_may_no_longer_take(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, paris, kotor = library["query.jpg"], library["paris.jpg"], library["kotor.jpg"]
+    hint_says(signed_in, query, [paris, kotor], timedelta(minutes=1))
+
+    async def theirs(db: Any) -> None:
+        # Paris is now someone else's: a partner left out since the hint, say (D-269).
+        other = Account(
+            immich_user_id=uuid4(), name="B", email="b@example.com", api_key_encrypted="x"
+        )
+        db.add(other)
+        await db.flush()
+        (await db.get(Asset, UUID(paris))).account_id = other.id
+        await db.commit()
+
+    db_call(signed_in, theirs)
+
+    assert auto(signed_in) == 1
+    assert queued_others(signed_in, query) == [kotor]
 
 
 def test_the_hints_keep_the_similar_photos_they_found(

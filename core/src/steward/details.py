@@ -15,7 +15,7 @@ from uuid import UUID
 from sqlalchemy import and_, bindparam, delete, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import account_settings, masks, worker_queue
+from steward import account_settings, masks, partners, worker_queue
 from steward.config import Settings
 from steward.models import (
     EMBEDDING_DIM,
@@ -405,11 +405,15 @@ async def similar_to(
     if hint is not None and hint.neighbor_ids is not None:
         vector_at = await db.scalar(select(Embedding.created_at).where(Embedding.run_id == run.id))
         if vector_at is not None and hint.computed_at >= max(vector_at, since or vector_at):
-            # What lost its location or went since is left out; the rest keeps its order.
+            # What lost its location or went since is left out, and so is a partner's photo the
+            # account may no longer take (left out in Settings, archived, ...: D-269); the rest
+            # keeps its order.
             still = set(
                 await db.scalars(
                     select(Asset.id).where(
-                        Asset.id.in_(hint.neighbor_ids), Asset.latitude.is_not(None)
+                        Asset.id.in_(hint.neighbor_ids),
+                        Asset.latitude.is_not(None),
+                        partners.readable(asset.account_id),
                     )
                 )
             )

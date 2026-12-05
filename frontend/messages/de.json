@@ -1045,5 +1045,15 @@
 	"beta_hint": "Eine neue Funktion in Erprobung: sie kann sich ändern und irrt sich öfter",
 	"street_by_source": "{source} — {count}",
 	"mapsrc_quota_next_esri": "Ab {date} ist der kostenlose Tarif ein Guthaben von 50 $ im Monat für alle Dienste des Esri-Kontos zusammen: etwa {quota} Kacheln, wenn sonst nichts genutzt wird.",
-	"mapsrc_quota_shared_esri": "Das kostenlose Guthaben von 50 $ im Monat teilen sich alle Dienste des Esri-Kontos: werden andere genutzt, bleiben weniger Kacheln."
+	"mapsrc_quota_shared_esri": "Das kostenlose Guthaben von 50 $ im Monat teilen sich alle Dienste des Esri-Kontos: werden andere genutzt, bleiben weniger Kacheln.",
+	"neighbor_partner": "Foto von {name}",
+	"save_skipped_partner": "{count} Fotos von Partnern blieben unverändert.",
+	"partners_heading": "Partner",
+	"partners_hint": "Personen, die ihre Fotos in Immich mit dir teilen (Partnerfreigabe) und Steward auf diesem Server nutzen. Ihre Fotos mit Standort dienen als Vorschläge für deine: zeitlich nahe, ähnliche Fotos und Details. Ihre Fotos werden nur gelesen, nie geändert; archivierte, gesperrte und gelöschte werden nie verwendet.",
+	"partners_no_permission": "Dem API-Schlüssel fehlt die Berechtigung {permission}: Füge sie dem Schlüssel in Immich hinzu, um zu sehen, wer mit dir teilt.",
+	"partners_none": "Niemand teilt in Immich seine Fotos mit dir.",
+	"partners_used": "Verwendet",
+	"partners_not_used": "Nicht verwendet",
+	"partners_use": "Als Vorschläge verwenden",
+	"partners_not_in_app": "Nicht bei Steward angemeldet"
 }

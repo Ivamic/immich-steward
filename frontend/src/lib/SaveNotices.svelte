@@ -51,8 +51,12 @@
 
 	/** For a batch: the photos left as they were. */
 	function note(save: Save): string | null {
-		if (save.phase === 'saved' && save.skipped)
-			return m.save_skipped_located({ count: save.skipped });
+		if (save.phase === 'saved' && (save.skipped || save.skippedPartner)) {
+			const notes = [];
+			if (save.skipped) notes.push(m.save_skipped_located({ count: save.skipped }));
+			if (save.skippedPartner) notes.push(m.save_skipped_partner({ count: save.skippedPartner }));
+			return notes.join(' · ');
+		}
 		if (save.phase === 'undone' && save.kept) return m.save_kept({ count: save.kept });
 		return null;
 	}

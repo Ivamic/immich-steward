@@ -16,6 +16,7 @@ from steward.immich.models import (
     BulkResult,
     ImmichAlbum,
     ImmichAsset,
+    ImmichPartner,
     ImmichUser,
     LoginResult,
     SearchPage,
@@ -142,6 +143,12 @@ class ImmichClient:
             body["language"] = language
         data = (await self._request("POST", "/search/smart", json=body))["assets"]
         return [UUID(item["id"]) for item in data["items"]]
+
+    async def partners_sharing_with_me(self) -> list[ImmichPartner]:
+        """The users who share their photos with the user (partner sharing); needs
+        partner.read."""
+        partners = await self._request("GET", "/partners", params={"direction": "shared-with"})
+        return [ImmichPartner.model_validate(partner) for partner in partners]
 
     async def albums(self) -> list[ImmichAlbum]:
         """Albums owned by the user and albums shared with them (Immich 3.x lists both)."""

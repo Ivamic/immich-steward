@@ -457,6 +457,8 @@ export interface NeighborEvidence {
 	version?: string | null;
 	/** A photo of the locked folder while it is closed: no name, a lock instead of its preview. */
 	locked?: boolean;
+	/** A partner's photo (D-269): whose; it is never changed and has no card of its own. */
+	partner?: string | null;
 	/** Similar photos only: 0..1, and when the photo was taken (local time). */
 	similarity?: number;
 	/** Similar photos only: the details the photo shares with this one (`details` module);
@@ -971,6 +973,8 @@ export interface SelectionWritten {
 	batch_ids: string[];
 	written: number;
 	skipped_located: number;
+	/** Photos of partners among the chosen ones: never changed (D-269). */
+	skipped_partner: number;
 }
 
 export interface SelectionUndone {
@@ -1000,7 +1004,12 @@ export async function setSelectionLocation(
 	keepalive = false
 ): Promise<SelectionWritten> {
 	const answers = await inBatches(ids, (part) =>
-		request<{ batch_id: string | null; written: number; skipped_located: number }>(
+		request<{
+			batch_id: string | null;
+			written: number;
+			skipped_located: number;
+			skipped_partner?: number;
+		}>(
 			'POST',
 			'/api/selection/location',
 			{ ids: part, latitude: point.lat, longitude: point.lon, overwrite },
@@ -1010,7 +1019,8 @@ export async function setSelectionLocation(
 	return {
 		batch_ids: answers.flatMap((a) => (a.batch_id ? [a.batch_id] : [])),
 		written: sum(answers, (a) => a.written),
-		skipped_located: sum(answers, (a) => a.skipped_located)
+		skipped_located: sum(answers, (a) => a.skipped_located),
+		skipped_partner: sum(answers, (a) => a.skipped_partner ?? 0)
 	};
 }
 /** Undoes the writes of all the batches of one save. */
@@ -1568,3 +1578,25 @@ export const compareStreet = (assetId: string, images: string[]) =>
 	request<StreetComparison>('POST', `/api/street/compare/${assetId}`, { images });
 export const getStreetComparison = (assetId: string) =>
 	request<StreetComparison>('GET', `/api/street/compare/${assetId}`);
+
+/** A user who shares their photos with this one through Immich (D-269). */
+export interface Partner {
+	immich_user_id: string;
+	name: string;
+	/** Their account in the app; null: they never signed in, nothing of theirs is known. */
+	account_id: string | null;
+	used: boolean;
+}
+
+export interface PartnerList {
+	/** false: the API key lacks `permission`; no partner is used. */
+	allowed: boolean;
+	permission: string;
+	partners: Partner[];
+}
+
+/** Asks Immich now who shares their photos with the user. */
+export const getPartners = () => request<PartnerList>('GET', '/api/partners');
+/** Takes a partner's photos with a location as suggestions, or leaves them out. */
+export const setPartnerUsed = (accountId: string, used: boolean) =>
+	request<void>('PUT', `/api/partners/${accountId}`, { used });

@@ -440,6 +440,23 @@
 												>
 													<Icon name="lock" size={12} />
 												</span>
+											{:else if neighbor.partner}
+												<!-- A partner's photo has no card here: only its preview (D-269). -->
+												<span
+													class="partner"
+													role="img"
+													aria-label="{neighbor.file_name} — {m.neighbor_partner({
+														name: neighbor.partner
+													})}"
+													onmouseenter={(e) => showPeek(e, module, neighbor)}
+													onmouseleave={() => (peek = null)}
+												>
+													<img
+														src={thumbnailUrl(neighbor.asset_id, 'thumbnail', 0, neighbor.version)}
+														alt={neighbor.file_name}
+														loading="lazy"
+													/>
+												</span>
 											{:else}
 												<a
 													href={resolve('/photo/[id]', { id: neighbor.asset_id })}
@@ -745,6 +762,12 @@
 		border-radius: var(--radius-sm);
 		background: var(--color-surface-sunken);
 		color: var(--color-text-muted);
+	}
+	/* A partner's photo: no card to open, a dashed edge tells it apart (D-269). */
+	.st-cand__thumbs .partner {
+		outline: 1px dashed var(--color-text-muted);
+		outline-offset: 1px;
+		cursor: default;
 	}
 	/* The matching of details is a part of the module above it, not a module of its own: a soft
 	   panel under its suggestions, as a note to them (D-250). */

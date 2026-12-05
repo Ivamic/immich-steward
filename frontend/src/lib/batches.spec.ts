@@ -104,7 +104,12 @@ describe('other actions in batches', () => {
 		const calls = fakeApi();
 		const written = await setSelectionLocation(ids(2478), { lat: 1, lon: 2 }, false);
 		expect(sizes(calls)).toEqual([MAX_IDS, 478]);
-		expect(written).toEqual({ batch_ids: ['b1', 'b2'], written: 2476, skipped_located: 2 });
+		expect(written).toEqual({
+			batch_ids: ['b1', 'b2'],
+			written: 2476,
+			skipped_located: 2,
+			skipped_partner: 0
+		});
 
 		const undone = await undoSelectionLocation(written.batch_ids);
 		expect(calls.slice(2).map((c) => c.body.batch_id)).toEqual(['b1', 'b2']);

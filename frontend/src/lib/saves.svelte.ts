@@ -50,6 +50,8 @@ export interface Save {
 	 * left as they were. */
 	batchIds: string[];
 	skipped: number;
+	/** Of them, photos of partners: never changed (D-269). */
+	skippedPartner: number;
 	/** A batch undone: the photos changed since, left as they are. */
 	kept: number;
 	phase: SavePhase;
@@ -112,6 +114,7 @@ export class Saves {
 			...fields,
 			batchIds: [],
 			skipped: 0,
+			skippedPartner: 0,
 			kept: 0,
 			phase: 'pending',
 			sendAt: Date.now() + GRACE_MS,
@@ -162,6 +165,7 @@ export class Saves {
 				const written = await this.api.saveBatch(save.batch, save.point, keepalive);
 				save.batchIds = written.batch_ids;
 				save.skipped = written.skipped_located;
+				save.skippedPartner = written.skipped_partner ?? 0;
 				save.canUndo = written.batch_ids.length > 0;
 			} else {
 				save.canUndo = (

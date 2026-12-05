@@ -29,7 +29,11 @@ ALBUM_PERMISSIONS = {
     "rename": "album.update",
     "delete": "album.delete",
 }
-OPTIONAL_PERMISSIONS = frozenset({"asset.download", *EDIT_PERMISSIONS, *ALBUM_PERMISSIONS.values()})
+# Who shares their photos with the user: their photos with a location become suggestions (D-269).
+PARTNER_PERMISSION = "partner.read"
+OPTIONAL_PERMISSIONS = frozenset(
+    {"asset.download", PARTNER_PERMISSION, *EDIT_PERMISSIONS, *ALBUM_PERMISSIONS.values()}
+)
 
 # Immich lets a key be created with every permission at once.
 ALL_PERMISSIONS = "all"

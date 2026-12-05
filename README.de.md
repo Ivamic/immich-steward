@@ -164,6 +164,10 @@ eigene lassen sich umbenennen oder löschen.
 
 ### Außerdem
 
+Fotos, die ein **Partner** in Immich mit dir teilt, dienen ebenfalls als Vorschläge für deine, wenn
+er die App auf demselben Server nutzt: als zeitliche Nachbarn, ähnliche Fotos und beim Abgleich der
+Details. Sie werden nur gelesen, nie geändert.
+
 Auch Fotos im **gesperrten Ordner** von Immich können mitmachen: einmal mit deinem Immich-Passwort
 verbunden, öffnet sich der Ordner in der App mit deiner PIN; seine Fotos werden nur angezeigt und
 verarbeitet, solange er offen ist. Jeder Punkt öffnet sich mit einem Klick in **Google Maps**

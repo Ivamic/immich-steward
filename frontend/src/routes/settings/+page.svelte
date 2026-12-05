@@ -9,6 +9,7 @@
 	import GroupsPanel from '#lib/GroupsPanel.svelte';
 	import LockedFolderPanel from '#lib/LockedFolderPanel.svelte';
 	import MapSourcesPanel from '#lib/MapSourcesPanel.svelte';
+	import PartnersPanel from '#lib/PartnersPanel.svelte';
 	import StreetSourcesPanel from '#lib/StreetSourcesPanel.svelte';
 	import ModuleDisplayPanel from '#lib/ModuleDisplayPanel.svelte';
 	import UpdatesPanel from '#lib/UpdatesPanel.svelte';
@@ -18,6 +19,7 @@
 		{ id: 'gallery', label: m.gallery_settings_heading },
 		{ id: 'groups', label: m.groups_settings_heading },
 		{ id: 'suggestions', label: m.display_heading },
+		{ id: 'partners', label: m.partners_heading },
 		{ id: 'maps', label: m.mapsrc_heading },
 		{ id: 'street', label: m.street_heading },
 		{ id: 'locked', label: m.locked_heading },
@@ -75,6 +77,7 @@
 		<div id="gallery"><GalleryPanel /></div>
 		<div id="groups"><GroupsPanel /></div>
 		<div id="suggestions"><ModuleDisplayPanel /><DetailsPanel /></div>
+		<div id="partners"><PartnersPanel /></div>
 		<div id="maps"><MapSourcesPanel /></div>
 		<div id="street"><StreetSourcesPanel /></div>
 		<div id="locked"><LockedFolderPanel /></div>

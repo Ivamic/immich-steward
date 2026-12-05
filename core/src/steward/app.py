@@ -30,6 +30,7 @@ from steward.api import (
     health,
     library,
     maps,
+    partners,
     selection,
     street,
     updates,
@@ -149,6 +150,7 @@ def create_app(
     app.include_router(groups.router, prefix="/api")
     app.include_router(assets.router, prefix="/api")
     app.include_router(albums.router, prefix="/api")
+    app.include_router(partners.router, prefix="/api")
     app.include_router(maps.router, prefix="/api")
     app.include_router(street.router, prefix="/api")
     app.include_router(selection.router, prefix="/api")

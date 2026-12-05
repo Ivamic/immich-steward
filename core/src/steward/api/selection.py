@@ -15,6 +15,7 @@ from steward import (
     locations,
     locked,
     module_display,
+    partners,
     rotation,
     selection,
     view_groups,
@@ -69,6 +70,8 @@ class LocationWritten(BaseModel):
     batch_id: UUID | None
     written: int
     skipped_located: int
+    # Photos of partners among the chosen ones: never changed (D-269).
+    skipped_partner: int = 0
 
 
 class BatchUndoIn(BaseModel):
@@ -182,8 +185,10 @@ async def set_location(
     factory: ImmichFactoryDep,
     box: SecretBoxDep,
 ) -> LocationWritten:
-    """Writes one location to the chosen photos (FR-23); undone together with `/location/undo`."""
+    """Writes one location to the chosen photos (FR-23); undone together with `/location/undo`.
+    Photos of partners among them are left as they are, and counted (D-269)."""
     assets = await _own_assets(db, account, body.ids)
+    skipped_partner = await partners.count_theirs(db, account.id, body.ids)
     async with _immich(settings, factory, box, account, db, assets) as client:
         written = await locations.write_batch(
             db,
@@ -201,6 +206,7 @@ async def set_location(
         batch_id=written.batch_id,
         written=written.written,
         skipped_located=written.skipped_located,
+        skipped_partner=skipped_partner,
     )
 
 

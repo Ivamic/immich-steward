@@ -53,6 +53,15 @@ history of the photo and can be undone. Groups, their names, folders, the mark "
 place" (yours and the app's) and the direction of a photo stay in the database of the app: Immich
 does not see them.
 
+## Photos of partners
+
+When someone shares their photos with you through the partner sharing of Immich and uses the app
+on the same server, their photos with a location are suggestions for yours. Nothing is copied or
+sent anywhere: the app reads what it already keeps for them, only while Immich says they share
+with you (asked with your API key, permission `partner.read`), and only what Immich shows you of
+theirs: not their archive, locked folder or trash. Their previews come from Immich with your own
+key. The app never writes to a partner's photo. You can leave any partner out in Settings.
+
 ## The locked folder
 
 Only when you connect it in Settings: the Immich password signs in once and is not stored; the app

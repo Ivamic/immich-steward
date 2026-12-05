@@ -51,6 +51,8 @@ class TrackPoint:
     role: Literal["before", "after"] | None = None
     # Changes with the thumbnails (`AssetItem.version`).
     version: str | None = None
+    # A partner's photo: whose (D-269); None for the account's own.
+    partner: str | None = None
 
 
 @dataclass(frozen=True)

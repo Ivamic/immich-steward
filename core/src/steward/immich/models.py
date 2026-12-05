@@ -34,6 +34,14 @@ class ImmichUser(ImmichModel):
     is_admin: bool = False
 
 
+class ImmichPartner(ImmichModel):
+    """A user who shares their photos with the user (partner sharing)."""
+
+    id: UUID
+    name: str | None = None
+    email: str
+
+
 class LoginResult(ImmichModel):
     """A short-lived Immich session; the app only uses it to manage API keys."""
 

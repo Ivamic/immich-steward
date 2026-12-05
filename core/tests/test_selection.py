@@ -83,7 +83,7 @@ def test_nothing_to_write_when_all_are_located(
     signed_in: TestClient, fake_immich: FakeImmich, photos: dict[str, tuple[str, str]]
 ) -> None:
     result = write(signed_in, ids(photos, "located")).json()
-    assert result == {"batch_id": None, "written": 0, "skipped_located": 1}
+    assert result == {"batch_id": None, "written": 0, "skipped_located": 1, "skipped_partner": 0}
     assert fake_immich.bulk_location_writes == 0
 
 

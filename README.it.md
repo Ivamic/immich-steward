@@ -159,6 +159,10 @@ rinominare o eliminare.
 
 ### Inoltre
 
+Anche le foto che un **partner** condivide con te in Immich servono da suggerimenti per le tue, se
+usa l'app sullo stesso server: come vicine nel tempo, foto simili e nel confronto dei dettagli.
+Vengono solo lette, mai modificate.
+
 Anche le foto nella **cartella bloccata** di Immich possono partecipare: collegata una volta con la
 tua password di Immich, la cartella si apre nell'app con il tuo PIN; le sue foto sono mostrate ed
 elaborate solo mentre è aperta. Ogni punto si apre con un clic in **Google Maps** (satellite o

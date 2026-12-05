@@ -13,6 +13,7 @@ from typing import Literal
 
 from sqlalchemy import and_, func, or_, select
 
+from steward import partners
 from steward.gallery import CAMERA_SEPARATOR, SCANNER
 from steward.models import Asset, LocationChange
 from steward.modules.base import (
@@ -55,7 +56,8 @@ class TimeNeighbors:
             await ctx.db.scalars(
                 select(Asset)
                 .where(
-                    Asset.account_id == ctx.account.id,
+                    # The account's photos and those its partners share with it (D-269).
+                    partners.readable(ctx.account.id),
                     Asset.is_trashed.is_(False),
                     or_(
                         and_(Asset.latitude.is_not(None), Asset.longitude.is_not(None)),
@@ -109,6 +111,9 @@ class TimeNeighbors:
         where = {n.id: ctx.pending.get(n.id, (n.latitude, n.longitude)) for n in neighbors}
         camera = (asset.camera_make, asset.camera_model)
         has_camera = any(camera)
+        partner_names = await partners.names(
+            ctx.db, {n.account_id for n in neighbors if n.account_id != ctx.account.id}
+        )
         track = sorted(
             (
                 TrackPoint(
@@ -124,6 +129,7 @@ class TimeNeighbors:
                     # changes on the screen when it is.
                     estimated=n.id in estimated or n.id in ctx.pending,
                     version=n.thumbhash,
+                    partner=partner_names.get(n.account_id),
                 )
                 for n in neighbors
             ),
@@ -194,6 +200,7 @@ def _evidence(*points: TrackPoint) -> dict[str, object]:
                 "same_camera": p.same_camera,
                 "estimated": p.estimated,
                 "version": p.version,
+                "partner": p.partner,
             }
             for p in points
         ]

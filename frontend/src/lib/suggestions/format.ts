@@ -127,6 +127,7 @@ export function neighborMeta(neighbor: NeighborEvidence, camera: string): string
 		parts.push(m.neighbor_details({ count: String(neighbor.details) }));
 	}
 	if (neighbor.estimated) parts.push(m.candidate_estimated());
+	if (neighbor.partner) parts.push(m.neighbor_partner({ name: neighbor.partner }));
 	return parts.filter(Boolean).join(' · ');
 }
 

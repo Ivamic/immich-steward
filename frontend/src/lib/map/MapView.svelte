@@ -1213,10 +1213,14 @@
 		local_taken_at?: string;
 		version?: string | null;
 		locked?: boolean;
+		/** A partner's photo: whose (D-269). */
+		partner?: string | null;
 	}
 
 	function showFeaturePreview(instance: MapLibreMap, feature: MapGeoJSONFeature, pinned: boolean) {
-		const props = feature.properties as PreviewPhoto;
+		const props = { ...(feature.properties as PreviewPhoto) };
+		// Map features may carry a missing value as the text "null".
+		if (!props.partner || props.partner === 'null') props.partner = null;
 		const [lon, lat] = (feature.geometry as { coordinates: [number, number] }).coordinates;
 		showPreview(instance, { lat, lon }, [props], pinned);
 	}
@@ -1276,7 +1280,8 @@
 			image.alt = photo.file_name;
 			name.textContent = photo.file_name;
 			item.append(image, name, meta);
-			if (pinned) {
+			// A partner's photo has no card here (D-269).
+			if (pinned && !photo.partner) {
 				const link = document.createElement('a');
 				link.href = resolve('/photo/[id]', { id: photo.asset_id });
 				link.target = '_blank';

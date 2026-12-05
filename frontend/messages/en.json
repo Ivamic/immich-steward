@@ -1045,5 +1045,15 @@
 	"beta_hint": "A new feature still being tried out: it may change, and is wrong more often",
 	"street_by_source": "{source} — {count}",
 	"mapsrc_quota_next_esri": "From {date} the free plan is a credit of $50 a month for all services of the Esri account together: about {quota} tiles, if nothing else is used.",
-	"mapsrc_quota_shared_esri": "The free credit of $50 a month is shared by all services of the Esri account: other services used, fewer tiles are left."
+	"mapsrc_quota_shared_esri": "The free credit of $50 a month is shared by all services of the Esri account: other services used, fewer tiles are left.",
+	"neighbor_partner": "{name}'s photo",
+	"save_skipped_partner": "{count} photos of partners were left unchanged.",
+	"partners_heading": "Partners",
+	"partners_hint": "People who share their photos with you in Immich (partner sharing) and use Steward on this server. Their photos with a location are used as suggestions for yours: nearby in time, similar photos and details. Their photos are only read, never changed; archived, locked and trashed ones are never used.",
+	"partners_no_permission": "The API key has no {permission} permission: add it to the key in Immich to see who shares with you.",
+	"partners_none": "Nobody shares their photos with you in Immich.",
+	"partners_used": "Used",
+	"partners_not_used": "Not used",
+	"partners_use": "Use as suggestions",
+	"partners_not_in_app": "Not signed in to Steward"
 }

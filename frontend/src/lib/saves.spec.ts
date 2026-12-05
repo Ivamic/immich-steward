@@ -9,7 +9,12 @@ function fakeApi(canUndo = true) {
 	return {
 		save: vi.fn(async () => ({ can_undo: canUndo }) as AssetDetail),
 		undo: vi.fn(async () => ({ can_undo: false }) as AssetDetail),
-		saveBatch: vi.fn(async () => ({ batch_ids: ['b1'], written: 2, skipped_located: 1 })),
+		saveBatch: vi.fn(async () => ({
+			batch_ids: ['b1'],
+			written: 2,
+			skipped_located: 1,
+			skipped_partner: 0
+		})),
 		undoBatch: vi.fn(async () => ({ undone: 1, changed: 1, failed: 0 }))
 	};
 }

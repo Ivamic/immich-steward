@@ -151,6 +151,10 @@ ones; an album opens in the gallery with all its filters, and your own can be re
 
 ### Also
 
+Photos that a **partner** shares with you in Immich are suggestions for yours too, when they use
+the app on the same server: as time neighbors, similar photos and in the matching of details.
+They are only read, never changed.
+
 Photos in the **locked folder** of Immich can take part too: connected once with your Immich
 password, the folder opens in the app with your PIN code; its photos are shown and processed only
 while it is open. Any point opens in **Google Maps** (satellite or Street View) with a click.

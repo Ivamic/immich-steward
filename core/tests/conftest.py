@@ -111,6 +111,8 @@ class FakeImmich:
     smart_requests: list[dict[str, Any]] = field(default_factory=list)
     # Requests that change an album or its photos.
     album_changes: int = 0
+    # Users who share their photos with the user (partner sharing), as GET /partners lists them.
+    partners: list[dict[str, Any]] = field(default_factory=list)
 
     def add_asset(self, **fields: Any) -> str:
         """Adds an asset in the Immich API shape; returns its id."""
@@ -387,6 +389,12 @@ class FakeImmich:
                     "isAdmin": self.user_is_admin,
                 }
             )
+        if path == "/api/partners":
+            if request.url.params.get("direction") != "shared-with":
+                return _json({"message": "direction is required"}, 400)
+            if not self._allowed("partner.read"):
+                return _json({"message": "Missing required permission: partner.read"}, 403)
+            return _json(self.partners)
         if path.startswith("/api/assets/") and path.endswith("/video/playback"):
             return self._video(request, path.split("/")[3])
         if path.startswith("/api/assets/") and path.endswith("/thumbnail"):

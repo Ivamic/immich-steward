@@ -24,6 +24,7 @@ from steward import (
     locked,
     masks,
     orientation,
+    partners,
     rotation,
     similar_hints,
     updates,
@@ -125,6 +126,11 @@ async def run_sync(ctx: JobContext) -> dict[str, Any]:
                     folder=folder,
                     locked_client=opened[1] if opened else None,
                 )
+                # Who shares their photos with the account now (D-269).
+                try:
+                    await partners.refresh(ctx.db, client, account)
+                except ImmichError as exc:
+                    log.warning("cannot ask Immich for the partners: %s", exc)
             finally:
                 if opened:
                     await opened[1].aclose()

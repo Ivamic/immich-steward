@@ -78,6 +78,24 @@ class Account(Base):
     full_synced_at: Mapped[datetime | None]
 
 
+class PartnerAccess(Base):
+    """A user of the app whose photos the account may read: they share them with it through the
+    partner sharing of Immich (D-269). Kept as Immich last said (`steward.partners.refresh`);
+    their photos with a location are suggestions for the account's own, never changed."""
+
+    __tablename__ = "partner_access"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    partner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The user may leave a partner's photos out of the suggestions.
+    used: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    checked_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class LockedFolder(Base):
     """The Immich locked folder of an account, connected through an Immich session (an API key
     never opens it, D-216): the session token, and whether the folder is open now."""

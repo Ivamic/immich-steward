@@ -18,7 +18,7 @@ from uuid import UUID
 from sqlalchemy import and_, bindparam, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import account_settings
+from steward import account_settings, partners
 from steward.config import Settings
 from steward.masks import Shared, is_confirmed
 from steward.models import EMBEDDING_DIM, DetailMatch, Embedding, ModuleRun
@@ -98,11 +98,15 @@ _SEARCH = text(
             SELECT 1 FROM location_change
             WHERE location_change.asset_id = asset.id AND location_change.status = 'applied'
         ) AS estimated,
-        asset.thumbhash
+        asset.thumbhash, asset.account_id
     FROM (
         SELECT asset_id, vector FROM embedding
-        WHERE located AND account_id = :account_id AND module_id = :module_id
-            AND asset_id <> :asset_id
+        -- The account's photos and those of the partners it takes suggestions from (D-269).
+        WHERE located AND module_id = :module_id AND asset_id <> :asset_id
+            AND (account_id = :account_id OR account_id IN (
+                SELECT partner_id FROM partner_access
+                WHERE partner_access.account_id = :account_id AND used
+            ))
         ORDER BY binary_quantize(vector)::bit({EMBEDDING_DIM}) <~> binary_quantize({_QUERY})
         LIMIT :pool
     ) AS near
@@ -116,6 +120,11 @@ _SEARCH = text(
         WHERE member.asset_id = near.asset_id AND view_group.trash AND member.role <> 'excluded'
     ) AND NOT EXISTS (
         SELECT 1 FROM view_photo_trash AS trashed WHERE trashed.asset_id = near.asset_id
+    )
+    -- Of a partner, only what Immich shows the account: the timeline, not the trash.
+    AND (
+        asset.account_id = :account_id
+        OR (asset.visibility = 'timeline' AND NOT asset.is_trashed)
     )
     ORDER BY near.vector <#> {_QUERY}
     LIMIT :limit
@@ -135,6 +144,8 @@ class Neighbor:
     estimated: bool
     # Changes with the thumbnails (`AssetItem.version`).
     version: str | None = None
+    # Whose photo: the account's own or a partner's (D-269).
+    account_id: UUID | None = None
 
 
 def curve_of(spread: float | None) -> Curve:
@@ -245,6 +256,7 @@ def candidates(
     settings: Settings,
     details: Mapping[UUID, Shared] | None = None,
     personal: Mapping[str, Any] | None = None,
+    partner_names: Mapping[UUID, str] | None = None,
 ) -> list[Candidate]:
     """Groups the neighbors by place, best first; drops the groups below the display minimum.
 
@@ -299,7 +311,9 @@ def candidates(
                 kind="similar",
                 evidence={
                     "neighbors": [
-                        _evidence(n, taken_at, details.get(n.asset_id), personal)
+                        _evidence(
+                            n, taken_at, details.get(n.asset_id), personal, partner_names or {}
+                        )
                         for n in group[:MAX_EVIDENCE]
                     ],
                     # The photo shares enough points with the first neighbor (`details`).
@@ -315,9 +329,15 @@ def candidates(
 
 
 def _evidence(
-    neighbor: Neighbor, taken_at: datetime, shared: Shared | None, personal: Mapping[str, Any]
+    neighbor: Neighbor,
+    taken_at: datetime,
+    shared: Shared | None,
+    personal: Mapping[str, Any],
+    partner_names: Mapping[UUID, str],
 ) -> dict[str, object]:
     return {
+        # A partner's photo: whose (D-269); None for the account's own.
+        "partner": partner_names.get(neighbor.account_id) if neighbor.account_id else None,
         # Points shared with the photo; None when the two were not compared. Whether people,
         # animals or vehicles were left out first, and whether that confirms the place.
         "details": shared.inliers if shared else None,
@@ -344,4 +364,6 @@ async def suggest(
         else None
     )
     personal = await account_settings.get_all(db, account_id)
-    return candidates(found, taken_at, settings, details, personal)
+    others = {n.account_id for n in found if n.account_id and n.account_id != account_id}
+    names = await partners.names(db, others)
+    return candidates(found, taken_at, settings, details, personal, names)

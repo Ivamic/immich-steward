@@ -283,6 +283,22 @@ other photos and videos. GeoCLIP looks at photos only.
 - **GeoCLIP** (orange squares): recognizes the place by its look, anywhere in the world. Its
   answer is an area, so the circle around it is wide.
 
+#### Photos of partners
+
+When someone shares their photos with you in Immich (partner sharing) and uses the app on the
+same server, their photos with a location are suggestions for yours too: as time neighbors, as
+similar photos, and in the matching of details. A couple taking photos on the same trip is the
+usual case. Such a photo is marked with the name of its owner and has a dashed edge; it has no
+card of its own here. Their photos are only read and never changed: saving a place for several
+photos leaves a partner's photo out and says so. Archived photos, the locked folder and the trash
+of a partner are never used.
+
+Who shares with you is asked of Immich at every sync and when you open **Settings → Partners**;
+there each partner can be left out. The API key needs the permission `partner.read`: a key the
+app made gets it when you sign in with your password again (**Sign out**, then sign in); to a key
+you made yourself, add it in Immich (Account Settings → API Keys). Without it the section says so
+and no partner is used.
+
 #### Confirmed by details
 
 Two streets of one town may look alike. **Matching details** looks closer: a worker compares
@@ -661,8 +677,8 @@ has its own address, e.g. `/settings#locked`.
 are and the marks of the app, the order of the modules in the photo card and which of them are shown,
 **matching details** (from how many shared details a suggestion is confirmed, 100; whether similar photos
 with a confirmed suggestion go before the other modules; how many photos a photo is compared with, 20 by
-itself and 5 from the button), and
-the **map sources**: satellite imagery, their keys, how many tiles the app loaded, and which
+itself and 5 from the button), the [partners](#photos-of-partners) whose photos are suggestions,
+and the **map sources**: satellite imagery, their keys, how many tiles the app loaded, and which
 sources Auto uses far out and close up. Each family member has their own. How to get the keys:
 [Configuration](configuration.md#satellite-imagery-in-settings).
 

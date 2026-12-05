@@ -26,6 +26,7 @@ from steward import (
     locked,
     masks,
     module_display,
+    partners,
     rotation,
     view_groups,
     worker_queue,
@@ -425,6 +426,8 @@ class TrackPointItem(BaseModel):
     estimated: bool
     role: Literal["before", "after"] | None
     version: str | None = None
+    # A partner's photo: whose (D-269).
+    partner: str | None = None
     # A photo of the locked folder, while it is closed: no name, a lock instead of the preview.
     locked: bool = False
 
@@ -735,6 +738,16 @@ async def _own_asset(db: DbDep, account: CurrentAccount, asset_id: UUID) -> Asse
         raise ApiError(404, "asset_not_found")
     await locked.check_shown(db, asset)
     return asset
+
+
+async def _readable_asset(db: DbDep, account: CurrentAccount, asset_id: UUID) -> Asset:
+    """The account's photo, or a partner's it takes suggestions from (to show it beside them)."""
+    asset = await db.get(Asset, asset_id)
+    if asset is not None and asset.account_id != account.id:
+        if not await partners.may_read(db, account.id, asset):
+            raise ApiError(404, "asset_not_found")
+        return asset
+    return await _own_asset(db, account, asset_id)
 
 
 async def _detail(
@@ -1234,8 +1247,10 @@ async def thumbnail(
     """The photo as Immich shows it, or turned clockwise as the user turned it in the app."""
     if turn not in TURNS:
         raise ApiError(422, "turn_invalid")
-    asset = await _own_asset(db, account, asset_id)
-    session = await locked.image_session(db, box, asset)
+    asset = await _readable_asset(db, account, asset_id)
+    # A partner's photo is asked for with the account's own key: Immich lets it see what the
+    # partner shares (D-269); never one of the locked folder.
+    session = await locked.image_session(db, box, asset) if asset.account_id == account.id else None
     etag = f'"{asset.immich_id}-{asset.immich_updated_at.timestamp():.0f}-{size}-{turn}"'
     headers = {"ETag": etag, "Cache-Control": IMAGE_CACHE_CONTROL}
     if session:
@@ -1254,8 +1269,10 @@ async def thumbnail(
             session_token=session,
         )
     except ImmichError as exc:
-        if exc.status == 400 and await locked.hide_if_gone(
-            db, box, factory, settings, account, asset
+        if (
+            exc.status == 400
+            and asset.account_id == account.id
+            and await locked.hide_if_gone(db, box, factory, settings, account, asset)
         ):
             raise ApiError(404, "asset_not_found") from exc
         raise _api_error(exc) from exc

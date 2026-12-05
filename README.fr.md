@@ -165,6 +165,10 @@ avec tous ses filtres, et les vôtres peuvent être renommés ou supprimés.
 
 ### Et aussi
 
+Les photos qu'un **partenaire** partage avec vous dans Immich servent aussi de suggestions pour les
+vôtres, s'il utilise l'application sur le même serveur : comme voisines dans le temps, photos
+similaires et dans la comparaison des détails. Elles sont seulement lues, jamais modifiées.
+
 Les photos du **dossier verrouillé** d'Immich peuvent aussi en profiter : connecté une fois avec
 votre mot de passe Immich, le dossier s'ouvre dans l'application avec votre code PIN ; ses photos ne
 sont affichées et traitées que tant qu'il est ouvert. Tout point s'ouvre d'un clic dans **Google

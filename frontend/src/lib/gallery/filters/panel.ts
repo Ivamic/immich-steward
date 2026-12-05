@@ -393,5 +393,22 @@ export function search(query: string, mode: FilterMode, context: PanelContext): 
 	);
 }
 
+/** The hints "at least one" sums up. */
+const HINTS: readonly Mark[] = [
+	'geoclip_confident',
+	'similar_confident',
+	'details_confirmed',
+	'nearby'
+];
+
+/** "At least one of the hints" and the hints under it say opposite things: no photo fits. */
+export function hintsContradict(filter: GalleryFilter): boolean {
+	const { marks } = filter;
+	return (
+		(marks.hinted === 'without' && HINTS.some((h) => marks[h] === 'only')) ||
+		(marks.hinted === 'only' && HINTS.every((h) => marks[h] === 'without'))
+	);
+}
+
 /** Every mark, in the order of the panel (for the tests). */
 export const MARK_ENTRIES = ENTRIES.filter((e) => e.kind === 'mark').map((e) => e.key);

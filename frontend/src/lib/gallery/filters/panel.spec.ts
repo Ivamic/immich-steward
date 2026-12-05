@@ -6,6 +6,7 @@ import {
 	chips,
 	ENTRIES,
 	entryHint,
+	hintsContradict,
 	MARK_ENTRIES,
 	offered,
 	resetSection,
@@ -26,6 +27,28 @@ const context = { nearbyMinutes: 15 };
 const entry = (key: string) => ENTRIES.find((e) => e.key === key)!;
 
 describe('the filter panel (D-289)', () => {
+	it('sees when "at least one of the hints" and a hint under it contradict', () => {
+		const marks = (m: Partial<GalleryFilter['marks']>) => ({
+			...defaultFilter,
+			marks: { ...defaultFilter.marks, ...m }
+		});
+		expect(hintsContradict(marks({ hinted: 'without', nearby: 'only' }))).toBe(true);
+		expect(
+			hintsContradict(
+				marks({
+					hinted: 'only',
+					geoclip_confident: 'without',
+					similar_confident: 'without',
+					details_confirmed: 'without',
+					nearby: 'without'
+				})
+			)
+		).toBe(true);
+		// A hint, but not this one: fine.
+		expect(hintsContradict(marks({ hinted: 'only', geoclip_confident: 'without' }))).toBe(false);
+		expect(hintsContradict(defaultFilter)).toBe(false);
+	});
+
 	it('offers on the map only what a located photo can be filtered by', () => {
 		expect(SECTIONS.map).toEqual(['content', 'which', 'service']);
 		const keys = ENTRIES.filter((e) => offered(e, 'map')).map((e) => e.key);

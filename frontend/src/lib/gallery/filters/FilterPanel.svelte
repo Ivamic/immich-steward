@@ -264,7 +264,12 @@
 	{:else if entry.kind === 'mark' || entry.kind === 'inclusion'}
 		{@const value =
 			entry.kind === 'mark' ? filter.marks[entry.key] : inclusionPresence(filter[entry.key])}
-		<div class="row">
+		<!-- "At least one of the hints below" heads the hints it sums up. -->
+		<div
+			class="row"
+			class:lead={entry.key === 'hinted'}
+			class:sub={entry.kind === 'mark' && entry.section === 'hints' && entry.key !== 'hinted'}
+		>
 			<Tooltip text={entryHint(entry, context)}>
 				<span class="name">
 					{#if entry.kind === 'mark' && entry.color}
@@ -808,6 +813,16 @@
 		align-items: center;
 		gap: var(--space-1) var(--space-2);
 		padding-block: 2px;
+	}
+	.lead {
+		padding-bottom: var(--space-2);
+		margin-bottom: var(--space-1);
+		border-bottom: var(--border-width) solid var(--color-border);
+		font-weight: var(--weight-medium);
+	}
+	.sub {
+		padding-inline-start: var(--space-3);
+		border-inline-start: 2px solid var(--color-border);
 	}
 	.row :global(.st-seg) {
 		margin-inline-start: auto;

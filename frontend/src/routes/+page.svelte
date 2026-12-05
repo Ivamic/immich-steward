@@ -19,7 +19,12 @@
 	import TypeSwitch from '#lib/gallery/filters/TypeSwitch.svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import type { ComponentProps } from 'svelte';
-	import { chips } from '#lib/gallery/filters/panel.js';
+	import {
+		chips,
+		hintsContradict,
+		resetSection,
+		sectionTitle
+	} from '#lib/gallery/filters/panel.js';
 	import { nearestMonth, nearestPhoto } from '#lib/gallery/anchor.js';
 	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -383,6 +388,19 @@
 				/>
 			{:else}
 				<EmptyState icon="filter" title={m.gallery_empty()} text={m.gallery_empty_text()}>
+					{#if hintsContradict(filter)}
+						<p class="contradict">
+							<strong>{m.filter_hints_contradict()}</strong>
+							{m.filter_hints_contradict_text()}
+						</p>
+						<button
+							type="button"
+							class="st-btn st-btn--sm st-btn--primary"
+							onclick={() => changeFilter(resetSection('hints', filter, mode.current))}
+						>
+							{m.filter_reset_section({ section: sectionTitle('hints') })}
+						</button>
+					{/if}
 					<button
 						type="button"
 						class="st-btn st-btn--sm"
@@ -519,6 +537,12 @@
 	}
 	.error {
 		color: var(--color-danger-text);
+	}
+	.contradict {
+		max-width: 28rem;
+		margin: 0;
+		color: var(--color-warning-text, var(--color-text));
+		text-align: center;
 	}
 	/* A phone: the filters, the type and the order in one row, the edges narrower (D-276). */
 	@media (max-width: 40rem) {

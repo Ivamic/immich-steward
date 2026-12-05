@@ -40,8 +40,8 @@ OFF = "off"
 # Workers from this version mask; older ones get no comparisons while masks are on (D-256).
 MASKING_WORKER = (0, 15, 0)
 DETAILS = "details"
-# Photos whose pairs are queued again in one pass, at most.
-REQUEUE_BATCH = 50
+# Pairs looked at in one pass for each photo to queue: a photo was compared with up to twenty.
+PAIRS_PER_PHOTO = 20
 # Pairs given the key in one statement: the table is big (the lines of every pair).
 SETTLE_BATCH = 50_000
 # Pairs with fewer shared points take the key without being compared again (`recompute_from`).
@@ -181,19 +181,23 @@ def recompute_from(personal: Mapping[str, Any]) -> int:
     return min(RECOMPUTE_FROM, int(personal["details_masked_from"]))
 
 
-async def requeue(db: AsyncSession) -> int:
+async def requeue(db: AsyncSession, room: int = 0) -> int:
     """Brings the comparisons to the masks of their accounts (see the module): pairs where it
-    changes nothing take the key, the others are compared again, the ones with the most points
-    first. Leaves alone what still waits for the module `objects` and photos already queued.
-    Returns how many photos were queued."""
+    changes nothing take the key; of the others, the photos of up to `room` are queued to be
+    compared again, the pairs with the most points first. The background pass of the module
+    gives the room, out of what the workers take (`details.auto_enqueue`, D-273); with none,
+    only the keys. Leaves alone what still waits for the module `objects` and photos already
+    queued. Returns how many photos were queued."""
     queued = 0
     for account_id in list(await db.scalars(select(Account.id))):
         personal = await account_settings.get_all(db, account_id)
-        queued += await _requeue_account(db, account_id, personal)
+        queued += await _requeue_account(db, account_id, personal, room - queued)
     return queued
 
 
-async def _requeue_account(db: AsyncSession, account_id: UUID, personal: dict[str, Any]) -> int:
+async def _requeue_account(
+    db: AsyncSession, account_id: UUID, personal: dict[str, Any], room: int
+) -> int:
     key = key_of(personal)
     groups = groups_of(personal)
     floor = recompute_from(personal)
@@ -244,44 +248,38 @@ async def _requeue_account(db: AsyncSession, account_id: UUID, personal: dict[st
             ),
         )
     await db.commit()
+    if settled:
+        log.info("masks: %d pairs took the key %s", settled, key)
+    if room <= 0:
+        return 0
 
+    # Photos queued or being compared already wait for nothing: not even in the pairs looked at.
+    busy = exists().where(
+        ModuleRun.asset_id == DetailMatch.asset_id,
+        ModuleRun.module_id == DETAILS,
+        ModuleRun.status.in_(worker_queue.ACTIVE),
+    )
     rows = (
         await db.execute(
             select(DetailMatch.asset_id, DetailMatch.other_id)
-            .where(in_account, stale(key), DetailMatch.inliers >= floor, needs)
+            .where(in_account, stale(key), DetailMatch.inliers >= floor, needs, ~busy)
             .order_by(DetailMatch.inliers.desc())
-            .limit(REQUEUE_BATCH * 20)
+            .limit(room * PAIRS_PER_PHOTO)
         )
     ).all()
     again: dict[UUID, list[UUID]] = defaultdict(list)
     for asset_id, other_id in rows:
         again[asset_id].append(other_id)
-    busy = set(
-        await db.scalars(
-            select(ModuleRun.asset_id).where(
-                ModuleRun.asset_id.in_(list(again)),
-                ModuleRun.module_id == DETAILS,
-                ModuleRun.status.in_(worker_queue.ACTIVE),
-            )
-        )
-    )
     queued = 0
     for asset_id, others in again.items():
-        if asset_id in busy or queued >= REQUEUE_BATCH:
-            continue
+        if queued >= room:
+            break
         asset = await db.get(Asset, asset_id)
         if asset is None:
             continue
         await worker_queue.enqueue_pairs(db, asset, DETAILS, others)
         queued += 1
     await db.commit()
-    if queued or settled:
-        log.info(
-            "masks: %d pairs took the key %s, %d photos queued to compare again",
-            settled,
-            key,
-            queued,
-        )
     return queued
 
 

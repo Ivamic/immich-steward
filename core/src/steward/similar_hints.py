@@ -111,6 +111,7 @@ async def refresh(
                 "similarity": best.similarity if best else 0.0,
                 "score": score,
                 "neighbor_id": best.asset_id if best else None,
+                "neighbor_ids": [n.asset_id for n in found],
                 "computed_at": datetime.now(UTC),
             }
             await db.execute(

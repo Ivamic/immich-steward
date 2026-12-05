@@ -25,6 +25,7 @@ from steward.models import (
     Embedding,
     Job,
     ModuleRun,
+    SimilarHint,
 )
 from steward.modules import similar
 
@@ -167,9 +168,11 @@ def pass_size(queued: int, left: int | None) -> int:
 
 
 async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
-    """Tops up the background queue with photos without a location that have their similar
-    photos found: first those never compared, newest first; then those compared more than
-    `RECHECK_EVERY` ago and not confirmed, the longest ago first.
+    """Tops up the background queue (`pass_size`) with, in this order: photos without a location
+    that have their similar photos found and were never compared, newest first; comparisons made
+    with other masks than their accounts' now (`masks.requeue`, D-273); photos compared more
+    than `RECHECK_EVERY` ago and not confirmed, the longest ago first. Returns how many photos
+    were queued.
 
     The second look is for what changed since: photos that got a location and are now similar to
     the photo, and the rest of the most similar ones after a comparison started by hand, which
@@ -209,6 +212,32 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
         Asset.is_trashed.is_(False),
         has_run(similar.MODULE_ID, ModuleRun.status == "done"),
     )
+    personal: dict[UUID, dict[str, Any]] = {}
+
+    async def look_at(assets: list[Asset]) -> int:
+        count = 0
+        for asset in assets:
+            if time.monotonic() - started > AUTO_PASS_S:
+                break  # the rest in the next pass: the database is shared with Immich
+            if asset.account_id not in personal:
+                personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
+            if await look(db, asset, settings, personal[asset.account_id]) is not None:
+                count += 1
+                continue
+            # Nothing to do for it now: noted, so that it waits a day for the next look.
+            now = datetime.now(UTC)
+            latest = (await worker_queue.latest_runs(db, asset.id)).get(MODULE_ID)
+            if latest is None:
+                db.add(
+                    ModuleRun(
+                        asset_id=asset.id, module_id=MODULE_ID, status="done", finished_at=now
+                    )
+                )
+            else:
+                latest.finished_at = now
+            await db.commit()
+        return count
+
     never = list(
         await db.scalars(
             select(Asset)
@@ -217,8 +246,12 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
             .limit(room)
         )
     )
-    again: list[Asset] = []
-    if len(never) < room:
+    new = await look_at(never)
+    remasked = 0
+    if new < room and time.monotonic() - started <= AUTO_PASS_S:
+        remasked = await masks.requeue(db, room - new)
+    again = 0
+    if new + remasked < room and time.monotonic() - started <= AUTO_PASS_S:
         cutoff = datetime.now(UTC) - RECHECK_EVERY
         # Looked at last: the latest run of the module, finished or (for one that never
         # finished) made.
@@ -232,47 +265,34 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
             .correlate(Asset)
             .scalar_subquery()
         )
-        again = list(
-            await db.scalars(
-                select(Asset)
-                .where(
-                    *waiting,
-                    ~has_run(MODULE_ID, ModuleRun.status.in_(worker_queue.ACTIVE)),
-                    looked_at < cutoff,
+        again = await look_at(
+            list(
+                await db.scalars(
+                    select(Asset)
+                    .where(
+                        *waiting,
+                        ~has_run(MODULE_ID, ModuleRun.status.in_(worker_queue.ACTIVE)),
+                        looked_at < cutoff,
+                    )
+                    .order_by(looked_at)
+                    .limit(room - new - remasked)
                 )
-                .order_by(looked_at)
-                .limit(room - len(never))
             )
         )
-
-    personal: dict[UUID, dict[str, Any]] = {}
-    count = 0
-    for asset in [*never, *again]:
-        if time.monotonic() - started > AUTO_PASS_S:
-            break  # the rest in the next pass: the database is shared with Immich
-        if asset.account_id not in personal:
-            personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
-        mine = personal[asset.account_id]
-        confirmed = await is_confirmed(db, asset, settings, mine)
-        queued_run = (
-            None
-            if confirmed
-            else await enqueue(db, asset, settings, mine["details_candidates_auto"])
+    count = new + remasked + again
+    _pace["left"] = queued + count
+    if count:
+        log.info(
+            "details: queued %d photos in %.1f s (%d new, %d for the masks, %d looked at again; "
+            "%d were in the queue, room for %d)",
+            count,
+            time.monotonic() - started,
+            new,
+            remasked,
+            again,
+            queued,
+            room,
         )
-        if queued_run is not None:
-            count += 1
-            _pace["left"] = (_pace["left"] or 0) + 1
-            continue
-        # Nothing to do for it now: noted, so that it waits a day for the next look.
-        now = datetime.now(UTC)
-        latest = (await worker_queue.latest_runs(db, asset.id)).get(MODULE_ID)
-        if latest is None:
-            db.add(
-                ModuleRun(asset_id=asset.id, module_id=MODULE_ID, status="done", finished_at=now)
-            )
-        else:
-            latest.finished_at = now
-        await db.commit()
     return count
 
 
@@ -343,10 +363,7 @@ async def look_again_near(db: AsyncSession, settings: Settings, located: list[As
                 continue
             if asset.account_id not in personal:
                 personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
-            mine = personal[asset.account_id]
-            if await is_confirmed(db, asset, settings, mine):
-                continue
-            if await enqueue(db, asset, settings, mine["details_candidates_auto"]) is not None:
+            if await look(db, asset, settings, personal[asset.account_id], search=True):
                 count += 1
     await db.commit()
     return count
@@ -373,14 +390,69 @@ def _waits(asset: Asset) -> bool:
     )
 
 
-async def is_confirmed(
-    db: AsyncSession, asset: Asset, settings: Settings, personal: dict[str, Any]
-) -> bool:
-    """One of the photos similar to the photo shares enough details with it already: comparing
-    it with more of them would change nothing."""
-    run = (await worker_queue.latest_runs(db, asset.id)).get(similar.MODULE_ID)
-    if run is None or run.status != "done":
-        return False
+async def similar_to(
+    db: AsyncSession,
+    asset: Asset,
+    run: ModuleRun,
+    settings: Settings,
+    since: datetime | None,
+) -> list[UUID]:
+    """The photos with a location most similar to the photo, most similar first: those its hint
+    found (`similar_hints`), when the hint is newer than the photo's vector and than `since`;
+    otherwise searched now. The hint costs a fraction of a millisecond, the search some 15 ms
+    and the vector to and fro (measured on a library of 100 000 photos, 2026-12-05, D-268)."""
+    hint = await db.get(SimilarHint, asset.id)
+    if hint is not None and hint.neighbor_ids is not None:
+        vector_at = await db.scalar(select(Embedding.created_at).where(Embedding.run_id == run.id))
+        if vector_at is not None and hint.computed_at >= max(vector_at, since or vector_at):
+            # What lost its location or went since is left out; the rest keeps its order.
+            still = set(
+                await db.scalars(
+                    select(Asset.id).where(
+                        Asset.id.in_(hint.neighbor_ids), Asset.latitude.is_not(None)
+                    )
+                )
+            )
+            return [other for other in hint.neighbor_ids if other in still]
     found = await similar.neighbors(db, run, asset.account_id, settings.similar_include_estimated)
-    shared = await similar.detail_inliers(db, asset.id, [n.asset_id for n in found])
-    return any(masks.is_confirmed(pair, personal) for pair in shared.values())
+    return [n.asset_id for n in found]
+
+
+async def look(
+    db: AsyncSession,
+    asset: Asset,
+    settings: Settings,
+    personal: dict[str, Any],
+    search: bool = False,
+) -> ModuleRun | None:
+    """Queues the background comparison of the photo with those of its most similar photos it
+    was not compared with yet; None when one of them shares enough details with it already
+    (comparing it with more would change nothing) or there is nothing to compare it with.
+    One look at the similar photos for both, from the hint where it will do (`similar_to`,
+    D-268): a pass looks at hundreds a minute. `search`: search them now (a location was just
+    saved: the hint does not know it yet)."""
+    latest = await worker_queue.latest_runs(db, asset.id)
+    run = latest.get(similar.MODULE_ID)
+    if run is None or run.status != "done":
+        return None
+    # A second look is for the photos that got a location since the first: a hint older than
+    # the first knows none of them.
+    before = latest.get(MODULE_ID)
+    since = (
+        datetime.now(UTC)
+        if search
+        else (before.finished_at or before.created_at)
+        if before is not None
+        else None
+    )
+    found = await similar_to(db, asset, run, settings, since)
+    shared = await similar.detail_inliers(db, asset.id, found)
+    if any(masks.is_confirmed(pair, personal) for pair in shared.values()):
+        return None
+    limit = personal["details_candidates_auto"]
+    others = [other for other in found[:limit] if other not in shared]
+    if not others:
+        return None
+    return await worker_queue.enqueue_pairs(
+        db, asset, MODULE_ID, others, worker_queue.PRIORITY_BACKGROUND
+    )

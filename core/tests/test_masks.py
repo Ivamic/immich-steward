@@ -11,7 +11,7 @@ from test_details_runs import worker_on
 from test_similar_search import library, similar  # noqa: F401
 from test_worker_api import db_call
 
-from steward import masks, worker_queue
+from steward import details, masks, worker_queue
 from steward.models import Asset, AssetObjects, DetailMatch, Job, ModuleRun
 
 Library = dict[str, str]
@@ -82,9 +82,9 @@ def alpha(image: Any, at: tuple[int, int]) -> int:
     return int(value[3])
 
 
-def requeue(client: TestClient) -> int:
+def requeue(client: TestClient, room: int = 50) -> int:
     async def work(db: Any) -> int:
-        return await masks.requeue(db)
+        return await masks.requeue(db, room)
 
     result: int = db_call(client, work)
     return result
@@ -220,6 +220,67 @@ def test_pairs_compared_before_masks_are_brought_to_them(
     assert signed_in.get("/api/settings/masks").json() == {"pending": 2}
     # Queued once.
     assert requeue(signed_in) == 0
+
+
+def test_without_room_the_pairs_only_take_the_key(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, kotor, budva = library["query.jpg"], library["kotor.jpg"], library["budva.jpg"]
+    compared(signed_in, query, kotor, 150)
+    compared(signed_in, query, budva, 120)
+    found(signed_in, query, {})
+    found(signed_in, kotor, {"person": {"count": 1, "cover": 0.2}})
+    found(signed_in, budva, {})
+
+    # The minute pass of the masks, with no worker to give the room (D-273).
+    assert requeue(signed_in, 0) == 0
+    assert pair(signed_in, query, budva).mask_key == PERSON_KEY
+    assert queued_others(signed_in, query) == []
+
+
+def test_the_room_bounds_the_photos_queued_and_busy_ones_take_none_of_it(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, kotor, near = library["query.jpg"], library["kotor.jpg"], library["kotor-near.jpg"]
+    compared(signed_in, query, kotor, 150)
+    compared(signed_in, near, kotor, 120)
+    found(signed_in, query, {})
+    found(signed_in, near, {})
+    found(signed_in, kotor, {"person": {"count": 1, "cover": 0.2}})
+
+    # The most points first.
+    assert requeue(signed_in, 1) == 1
+    assert queued_others(signed_in, query) == [kotor]
+    assert queued_others(signed_in, near) == []
+    # The queued photo is not looked at again: the next one gets the room.
+    assert requeue(signed_in, 1) == 1
+    assert queued_others(signed_in, near) == [kotor]
+    assert requeue(signed_in, 5) == 0
+
+
+def test_the_background_pass_gives_its_room_to_the_masks(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, kotor = library["query.jpg"], library["kotor.jpg"]
+    compared(signed_in, query, kotor, 150)
+    found(signed_in, query, {})
+    found(signed_in, kotor, {"person": {"count": 1, "cover": 0.2}})
+
+    async def looked_at_now(db: Any) -> None:
+        # Compared a moment ago with the masks of then: neither new nor due for a second look.
+        db.add(ModuleRun(asset_id=UUID(query), module_id="details", status="done"))
+        await db.commit()
+
+    db_call(signed_in, looked_at_now)
+
+    async def work(db: Any) -> int:
+        return await details.auto_enqueue(db, signed_in.app.state.settings)  # type: ignore[attr-defined]
+
+    assert db_call(signed_in, work) == 1
+    assert kotor in queued_others(signed_in, query)
 
 
 def test_masks_turned_off_compare_again_only_the_masked_pairs(

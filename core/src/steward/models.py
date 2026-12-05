@@ -580,6 +580,10 @@ class SimilarHint(Base):
     score: Mapped[float] = mapped_column(Float)
     # The most similar photo; no foreign key: it may go before the next refresh.
     neighbor_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    # All the similar photos with a location found, most similar first: the background
+    # comparison of details takes them from here instead of searching again (D-268). None in
+    # hints from before 0.16.
+    neighbor_ids: Mapped[list[uuid.UUID] | None] = mapped_column(ARRAY(Uuid), nullable=True)
     computed_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """When the comparisons of details run: by themselves on a GPU, by hand anywhere (D-226)."""
 
-from datetime import UTC
+from datetime import UTC, timedelta
 from typing import Any
 from uuid import UUID
 
 import pytest
-from conftest import sync
+from conftest import run_jobs, sync
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 from test_details_confirm import compared
@@ -16,7 +16,7 @@ from test_worker_api import db_call
 
 from steward import details, schedule, worker_queue
 from steward.api.worker import PROTOCOL_VERSION
-from steward.models import Asset, Job, ModuleRun
+from steward.models import Asset, Embedding, Job, ModuleRun, SimilarHint
 
 Library = dict[str, str]
 
@@ -64,6 +64,81 @@ def detail_runs(client: TestClient) -> list[tuple[str, str, int]]:
 
     result: list[tuple[str, str, int]] = db_call(client, work)
     return result
+
+
+def queued_others(client: TestClient, photo: str) -> list[str]:
+    async def work(db: Any) -> list[str]:
+        run = (await worker_queue.latest_runs(db, UUID(photo)))["details"]
+        job = await db.get(Job, run.job_id)
+        return worker_queue.others_of(job)
+
+    result: list[str] = db_call(client, work)
+    return result
+
+
+def hint_says(client: TestClient, photo: str, others: list[str], age: timedelta) -> None:
+    """The hint of the photo found these photos, `age` after its vector."""
+
+    async def work(db: Any) -> None:
+        vector_at = await db.scalar(
+            select(Embedding.created_at).where(
+                Embedding.asset_id == UUID(photo), Embedding.module_id == "similar"
+            )
+        )
+        await db.merge(
+            SimilarHint(
+                asset_id=UUID(photo),
+                account_id=(await db.get(Asset, UUID(photo))).account_id,
+                similarity=0.5,
+                score=0.5,
+                neighbor_ids=[UUID(other) for other in others],
+                computed_at=vector_at + age,
+            )
+        )
+        await db.commit()
+
+    db_call(client, work)
+
+
+def test_the_pass_takes_the_similar_photos_the_hint_found(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, paris, kotor = library["query.jpg"], library["paris.jpg"], library["kotor.jpg"]
+    # Not what a search finds now: so it is seen where they come from (D-268).
+    hint_says(signed_in, query, [paris, kotor], timedelta(minutes=1))
+
+    assert auto(signed_in) == 1
+    assert queued_others(signed_in, query) == [paris, kotor]
+
+
+def test_a_hint_older_than_the_vector_is_not_taken(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query, paris = library["query.jpg"], library["paris.jpg"]
+    hint_says(signed_in, query, [paris], -timedelta(minutes=1))
+
+    assert auto(signed_in) == 1
+    assert len(queued_others(signed_in, query)) == 5
+
+
+def test_the_hints_keep_the_similar_photos_they_found(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    assert signed_in.post("/api/library/similar-hints").status_code == 202
+    run_jobs(signed_in)
+    query = library["query.jpg"]
+
+    async def work(db: Any) -> list[str]:
+        hint = await db.get(SimilarHint, UUID(query))
+        return [str(other) for other in hint.neighbor_ids]
+
+    found = db_call(signed_in, work)
+    # The same as the search: the pass queues the same comparison from them.
+    assert auto(signed_in) == 1
+    assert queued_others(signed_in, query) == found[:5]
 
 
 def test_photos_without_a_location_are_queued_once(

@@ -95,6 +95,11 @@ def test_filter_options_and_camera_album_filters(signed_in: TestClient) -> None:
 
     assert months(signed_in, camera=cameras["K800i"]["value"]) == {"2009-08": 1}
     assert months(signed_in, album=options["albums"][0]["id"]) == {"2024-06": 2}
+    # Several cameras at once, the unknown one among them; photos in no album (D-289).
+    both = [cameras["K800i"]["value"], cameras["EOS 300D"]["value"]]
+    assert sum(months(signed_in, camera=both).values()) == 5
+    assert months(signed_in, album="none") == {"2024-05": 2, "2009-08": 1}
+    assert signed_in.get("/api/assets/months", params={"album": "some"}).status_code == 422
 
 
 def test_fullsize_falls_back_to_preview_without_download_permission(

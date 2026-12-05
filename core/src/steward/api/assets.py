@@ -42,6 +42,7 @@ from steward.deps import (
 )
 from steward.errors import ApiError
 from steward.gallery import (
+    ANY_MODULE,
     Bounds,
     GalleryFilter,
     NearbyLevel,
@@ -60,6 +61,7 @@ from steward.gallery import (
     month_buckets,
     nearby_levels,
     neighbors,
+    presence,
     similar_confident_ids,
 )
 from steward.images import TURNS, UnreadableImage, turned
@@ -108,6 +110,11 @@ LOCKED_CACHE_CONTROL = "no-store"
 # The archive and the locked folder in the address: "false" / "true" (with the timeline), "with",
 # or "only" (`gallery.inclusion`).
 InclusionParam = Annotated[str, Query(pattern="^(false|true|off|with|only)$")]
+# A mark in the address (`gallery.presence`): "false", "true" (older links: "only"), "only" or
+# "without".
+PresenceParam = Annotated[str, Query(pattern="^(false|true|only|without)$")]
+# The album in the address: an album of the account, or "none" (in no album).
+AlbumParam = Annotated[UUID | Literal["none"] | None, Query()]
 
 
 async def gallery_filter(
@@ -116,46 +123,56 @@ async def gallery_filter(
     db: DbDep,
     show: Annotated[list[ShowCategory] | None, Query()] = None,
     type: TypeFilter = "all",
-    camera: str | None = None,
-    album: UUID | None = None,
+    camera: Annotated[list[str] | None, Query()] = None,
+    album: AlbumParam = None,
     date_from: date | None = None,
     date_to: date | None = None,
     archived: InclusionParam = "false",
     locked_folder: InclusionParam = "false",
-    geoclip_confident: bool = False,
-    similar_confident: bool = False,
-    details_confirmed: bool = False,
-    nearby: bool = False,
-    little_background: bool = False,
-    people: bool = False,
-    animals: bool = False,
+    geoclip_confident: PresenceParam = "false",
+    similar_confident: PresenceParam = "false",
+    details_confirmed: PresenceParam = "false",
+    nearby: PresenceParam = "false",
+    little_background: PresenceParam = "false",
+    people: PresenceParam = "false",
+    animals: PresenceParam = "false",
+    vehicles: PresenceParam = "false",
+    failed: PresenceParam = "false",
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
     order: Literal["newest", "oldest"] = "newest",
 ) -> GalleryFilter:
+    given = {
+        "geoclip_confident": geoclip_confident,
+        "similar_confident": similar_confident,
+        "details_confirmed": details_confirmed,
+        "nearby": nearby,
+        "little_background": little_background,
+        "people": people,
+        "animals": animals,
+        "vehicles": vehicles,
+        # A module named alone: its failed runs only, as older links say.
+        "failed": "only" if failed_module and failed == "false" else failed,
+    }
+    marks = {name: mode for name, value in given.items() if (mode := presence(value))}
     # From how many shared details a suggestion is confirmed is a personal setting, as the
     # groups that leave next to no background.
     personal = await account_settings.get_all(db, account.id)
-    shared = personal if details_confirmed else None
-    little = masks.shown_groups(personal) if little_background else None
     return GalleryFilter(
         show=frozenset(show or ()),
         type=type,
-        camera=camera,
+        cameras=frozenset(camera or ()),
         album_id=album,
         date_from=date_from,
         date_to=date_to,
         archive=inclusion(archived),
         locked_folder=inclusion(locked_folder),
-        geoclip_confidence=settings.geoclip_confident_from if geoclip_confident else None,
-        similar_confidence=settings.similar_confident_from if similar_confident else None,
-        details_shared=shared,
-        little_background=little,
-        with_groups=frozenset(
-            group for group, on in (("person", people), ("animal", animals)) if on
-        ),
-        nearby_minutes=settings.time_neighbors_nearby_minutes if nearby else None,
-        failed_module=failed_module,
+        marks=marks,
+        geoclip_from=settings.geoclip_confident_from,
+        similar_from=settings.similar_confident_from,
+        personal=personal,
+        nearby_minutes=settings.time_neighbors_nearby_minutes,
+        failed_module=failed_module or ANY_MODULE,
         failure=failure if failed_module else None,
         oldest_first=order == "oldest",
     )
@@ -166,8 +183,8 @@ FilterDep = Annotated[GalleryFilter, Depends(gallery_filter)]
 
 def map_filter(
     type: TypeFilter = "all",
-    camera: str | None = None,
-    album: UUID | None = None,
+    camera: Annotated[list[str] | None, Query()] = None,
+    album: AlbumParam = None,
     date_from: date | None = None,
     date_to: date | None = None,
     archived: InclusionParam = "false",
@@ -177,7 +194,7 @@ def map_filter(
     to show and the badges are about photos without one."""
     return GalleryFilter(
         type=type,
-        camera=camera,
+        cameras=frozenset(camera or ()),
         album_id=album,
         date_from=date_from,
         date_to=date_to,

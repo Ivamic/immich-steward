@@ -351,6 +351,13 @@ def test_failures_by_reason_filter_and_rerun(
     assert {item["id"] for item in found} == {broken, other}
     no_failures = {**any_module, "failed_module": "similar"}
     assert signed_in.get("/api/assets", params=no_failures).json() == []
+    # "Without": the photos whose latest runs did not fail (D-289).
+    everything = {"month": "2024-05", "show": show}
+    without = signed_in.get("/api/assets", params={**everything, "failed": "without"}).json()
+    every = {item["id"] for item in signed_in.get("/api/assets", params=everything).json()}
+    assert {item["id"] for item in without} == every - {broken, other}
+    only = signed_in.get("/api/assets", params={**everything, "failed": "only"}).json()
+    assert {item["id"] for item in only} == {broken, other}
     # The card steps through the failed photos only.
     detail = signed_in.get(f"/api/assets/{broken}", params=params).json()
     assert (detail["previous_id"], detail["next_id"]) == (None, None)

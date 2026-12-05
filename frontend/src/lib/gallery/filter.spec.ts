@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { SHOW_CATEGORIES } from '#lib/api.js';
+import { MARKS, NO_ALBUM, SHOW_CATEGORIES } from '#lib/api.js';
 import {
 	activeFilters,
 	defaultFilter,
@@ -42,6 +42,52 @@ describe('gallery filter in the URL', () => {
 	it('ignores a reason without a module', () => {
 		expect(parse('failure=image_unavailable')).toEqual(defaultFilter);
 	});
+
+	it('keeps each mark in three states (D-289)', () => {
+		for (const mark of MARKS) {
+			for (const value of ['without', 'only'] as const) {
+				const filter = { ...defaultFilter, marks: { ...defaultFilter.marks, [mark]: value } };
+				expect(parse(filterToUrl(filter))).toEqual(filter);
+				expect(activeFilters(filter)).toBe(1);
+			}
+		}
+		expect(filterToUrl(defaultFilter)).toBe('?show=todo');
+	});
+
+	it('reads the "true" of older links as "only"', () => {
+		const old = parse('geoclip_confident=true&people=true&nearby=false&animals=maybe');
+		expect(old.marks).toEqual({
+			...defaultFilter.marks,
+			geoclip_confident: 'only',
+			people: 'only'
+		});
+		expect(filterToUrl(old)).toContain('geoclip_confident=only&people=only');
+	});
+
+	it('reads a failed module of older links as "only"', () => {
+		const old = parse('failed_module=geoclip&failure=image_invalid');
+		expect(old).toMatchObject({ failed_module: 'geoclip', failure: 'image_invalid' });
+		expect(old.marks.failed).toBe('only');
+		const without = parse('failed=without');
+		expect(without).toMatchObject({ failed_module: 'any', failure: null });
+		expect(without.marks.failed).toBe('without');
+		expect(filterToUrl(without)).toBe('?show=todo&failed=without');
+	});
+
+	it('keeps several cameras, sorted, as one filter', () => {
+		const filter = parse('camera=b&camera=a&camera=b');
+		expect(filter.cameras).toEqual(['a', 'b']);
+		expect(filterToUrl(filter)).toBe('?show=todo&camera=a&camera=b');
+		expect(activeFilters(filter)).toBe(1);
+		// The unknown camera is the empty value.
+		expect(parse('camera=').cameras).toEqual(['']);
+	});
+
+	it('keeps the photos in no album', () => {
+		const filter = parse(`album=${NO_ALBUM}`);
+		expect(filter.album).toBe(NO_ALBUM);
+		expect(parse(filterToUrl(filter))).toEqual(filter);
+	});
 });
 
 describe('activeFilters', () => {
@@ -69,13 +115,22 @@ describe('the modes of the app (D-254)', () => {
 		const work = filterToUrl({
 			...defaultFilter,
 			show: ['skipped'],
-			similar_confident: true,
+			marks: {
+				...defaultFilter.marks,
+				similar_confident: 'only',
+				failed: 'only',
+				people: 'without'
+			},
 			failed_module: 'geoclip',
-			camera: 'Canon|EOS'
+			cameras: ['Canon|EOS']
 		});
 		const viewed = filterFromUrl(new URLSearchParams(work), 'view');
-		expect(viewed).toEqual({ ...viewFilter, camera: 'Canon|EOS' });
-		expect(activeFilters(viewed, 'view')).toBe(1);
+		expect(viewed).toEqual({
+			...viewFilter,
+			marks: { ...viewFilter.marks, people: 'without' },
+			cameras: ['Canon|EOS']
+		});
+		expect(activeFilters(viewed, 'view')).toBe(2);
 		expect(activeFilters(viewFilter, 'view')).toBe(0);
 	});
 
@@ -94,13 +149,16 @@ describe('the modes of the app (D-254)', () => {
 
 describe('little background (D-248)', () => {
 	it('is a filter of the work, kept in the URL', () => {
-		const filter = { ...defaultFilter, little_background: true };
-		expect(filterToUrl(filter)).toContain('little_background=true');
+		const filter = {
+			...defaultFilter,
+			marks: { ...defaultFilter.marks, little_background: 'only' as const }
+		};
+		expect(filterToUrl(filter)).toContain('little_background=only');
 		expect(filterFromUrl(new URLSearchParams(filterToUrl(filter)))).toEqual(filter);
 		expect(activeFilters(filter)).toBe(1);
 		// Looking at the library: not offered, so not applied either.
-		expect(filterFromUrl(new URLSearchParams(filterToUrl(filter)), 'view').little_background).toBe(
-			false
-		);
+		expect(
+			filterFromUrl(new URLSearchParams(filterToUrl(filter)), 'view').marks.little_background
+		).toBe('with');
 	});
 });

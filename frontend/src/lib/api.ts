@@ -127,11 +127,34 @@ export const inclusionParam = (value: Inclusion): string | null =>
 export const inclusionOf = (value: string | null): Inclusion =>
 	value === 'true' || value === 'with' ? 'with' : value === 'only' ? 'only' : 'off';
 
+/** A mark of the photos (a hint, what is in them, a failed run): left out, not filtered by, or
+ * kept alone ("without / with / only" in the panel, D-289). */
+export type Presence = 'without' | 'with' | 'only';
+
+/** The marks, in the order of the panel; each is a parameter of the address of the same name. */
+export const MARKS = [
+	'geoclip_confident',
+	'similar_confident',
+	'details_confirmed',
+	'nearby',
+	'people',
+	'animals',
+	'vehicles',
+	'little_background',
+	'failed'
+] as const;
+export type Mark = (typeof MARKS)[number];
+
+/** `album` of the gallery filter: photos in no album. */
+export const NO_ALBUM = 'none';
+
 export interface GalleryFilter {
 	/** Groups to show; empty means all of them. */
 	show: ShowCategory[];
 	type: 'all' | 'image' | 'video';
-	camera: string | null;
+	/** Cameras (`FilterOptions.cameras[].value`); empty: any camera. */
+	cameras: string[];
+	/** An album, or NO_ALBUM. */
 	album: string | null;
 	date_from: string | null;
 	date_to: string | null;
@@ -139,21 +162,13 @@ export interface GalleryFilter {
 	archived: Inclusion;
 	/** The Immich locked folder (while it is open), the same way. */
 	locked_folder: Inclusion;
-	/** Only photos without a location that GeoCLIP places confidently. */
-	geoclip_confident: boolean;
-	/** Only photos without a location with a confidently similar located one. */
-	similar_confident: boolean;
-	/** Only photos without a location that share enough details with a located one. */
-	details_confirmed: boolean;
-	/** Only photos without a location with a located one taken close in time. */
-	nearby: boolean;
-	/** Only photos with next to no background: people or animals cover most of them (D-248). */
-	little_background: boolean;
-	/** Only photos with people / with animals in them (the module `objects`, D-248). */
-	people: boolean;
-	animals: boolean;
-	/** Only photos whose latest run of this module failed... */
-	failed_module: string | null;
+	/** The marks filtered by: GeoCLIP places the photo confidently, a confidently similar
+	 * located photo, enough shared details with one, a located one close in time (all four of
+	 * photos without a location); people, animals, vehicles in the photo (the module `objects`,
+	 * D-248), next to no background; the latest run of `failed_module` failed. */
+	marks: Record<Mark, Presence>;
+	/** The module whose failed runs "failed" is about (ANY_MODULE: any)... */
+	failed_module: string;
 	/** ...for this reason (a failure code); null: any reason. */
 	failure: string | null;
 	/** How the gallery lists the photos: the newest or the oldest first (D-233). */
@@ -208,12 +223,12 @@ export interface FilterOptions {
 /** `failed_module` of the gallery filter: the latest run of any module failed. */
 export const ANY_MODULE = 'any';
 
-/** Query string for the gallery filter; default values are left out. */
-export function filterQuery(filter: GalleryFilter, extra: Record<string, string> = {}): string {
-	const params = new URLSearchParams(extra);
+/** The gallery filter in the address and the API; default values are left out. */
+export function filterParams(filter: GalleryFilter): URLSearchParams {
+	const params = new URLSearchParams();
 	for (const category of filter.show) params.append('show', category);
 	if (filter.type !== 'all') params.set('type', filter.type);
-	if (filter.camera !== null) params.set('camera', filter.camera);
+	for (const camera of filter.cameras) params.append('camera', camera);
 	if (filter.album) params.set('album', filter.album);
 	if (filter.date_from) params.set('date_from', filter.date_from);
 	if (filter.date_to) params.set('date_to', filter.date_to);
@@ -221,18 +236,25 @@ export function filterQuery(filter: GalleryFilter, extra: Record<string, string>
 		const value = inclusionParam(filter[key]);
 		if (value) params.set(key, value);
 	}
-	if (filter.geoclip_confident) params.set('geoclip_confident', 'true');
-	if (filter.similar_confident) params.set('similar_confident', 'true');
-	if (filter.details_confirmed) params.set('details_confirmed', 'true');
-	if (filter.nearby) params.set('nearby', 'true');
-	if (filter.little_background) params.set('little_background', 'true');
-	if (filter.people) params.set('people', 'true');
-	if (filter.animals) params.set('animals', 'true');
-	if (filter.failed_module) {
-		params.set('failed_module', filter.failed_module);
-		if (filter.failure) params.set('failure', filter.failure);
+	for (const mark of MARKS) {
+		const value = filter.marks[mark];
+		if (value === 'with') continue;
+		if (mark !== 'failed') params.set(mark, value);
+		// "Only" names the module, as older links do; "without" says so.
+		else if (value === 'without') params.set('failed', 'without');
+		if (mark === 'failed' && (value === 'only' || filter.failed_module !== ANY_MODULE)) {
+			params.set('failed_module', filter.failed_module);
+			if (filter.failure) params.set('failure', filter.failure);
+		}
 	}
 	if (filter.order === 'oldest') params.set('order', 'oldest');
+	return params;
+}
+
+/** Query string for the gallery filter; default values are left out. */
+export function filterQuery(filter: GalleryFilter, extra: Record<string, string> = {}): string {
+	const params = new URLSearchParams(extra);
+	for (const [key, value] of filterParams(filter)) params.append(key, value);
 	const query = params.toString();
 	return query ? `?${query}` : '';
 }

@@ -7,6 +7,7 @@
 		getFilterOptions,
 		SHOW_CATEGORIES,
 		type FilterOptions,
+		type Mark,
 		type GalleryFilter,
 		type Inclusion,
 		type ShowCategory
@@ -68,6 +69,9 @@
 	});
 
 	const set = (patch: Partial<GalleryFilter>) => onchange({ ...filter, ...patch });
+	// Until the panel (D-289): a chip keeps the marked photos alone or does not filter.
+	const toggleMark = (mark: Mark) =>
+		set({ marks: { ...filter.marks, [mark]: filter.marks[mark] === 'only' ? 'with' : 'only' } });
 	const showLabels: Record<ShowCategory, () => string> = {
 		todo: m.filter_view_todo,
 		with: m.filter_view_with,
@@ -87,6 +91,13 @@
 		const chosen = checked ? [...filter.show, category] : filter.show.filter((c) => c !== category);
 		set({ show: SHOW_CATEGORIES.filter((c) => chosen.includes(c)) });
 	}
+	function setFailed(module: string | null) {
+		set({
+			marks: { ...filter.marks, failed: module ? 'only' : 'with' },
+			failed_module: module ?? ANY_MODULE,
+			failure: null
+		});
+	}
 	const cameraLabel = (make: string, model: string) =>
 		cameraName(make, model) || m.filter_camera_unknown();
 
@@ -103,7 +114,7 @@
 		return m.filter_period();
 	});
 	const failedLabel = $derived.by(() => {
-		if (!filter.failed_module) return m.filter_failed();
+		if (filter.marks.failed !== 'only') return m.filter_failed();
 		const module =
 			filter.failed_module === ANY_MODULE
 				? m.filter_failed_module_any()
@@ -164,8 +175,8 @@
 			<button
 				type="button"
 				class="st-chip"
-				aria-pressed={filter.geoclip_confident}
-				onclick={() => set({ geoclip_confident: !filter.geoclip_confident })}
+				aria-pressed={filter.marks.geoclip_confident === 'only'}
+				onclick={() => toggleMark('geoclip_confident')}
 			>
 				<span class="st-chip__dot" style:background="var(--module-2)"></span>
 				{m.filter_geoclip_confident()}
@@ -176,8 +187,8 @@
 			<button
 				type="button"
 				class="st-chip"
-				aria-pressed={filter.similar_confident}
-				onclick={() => set({ similar_confident: !filter.similar_confident })}
+				aria-pressed={filter.marks.similar_confident === 'only'}
+				onclick={() => toggleMark('similar_confident')}
 			>
 				<span class="st-chip__dot" style:background="var(--module-3)"></span>
 				{m.filter_similar_confident()}
@@ -188,8 +199,8 @@
 			<button
 				type="button"
 				class="st-chip"
-				aria-pressed={filter.details_confirmed}
-				onclick={() => set({ details_confirmed: !filter.details_confirmed })}
+				aria-pressed={filter.marks.details_confirmed === 'only'}
+				onclick={() => toggleMark('details_confirmed')}
 			>
 				<span class="st-chip__dot" style:background="var(--module-5)"></span>
 				{m.filter_details_confirmed()}
@@ -200,8 +211,8 @@
 			<button
 				type="button"
 				class="st-chip"
-				aria-pressed={filter.nearby}
-				onclick={() => set({ nearby: !filter.nearby })}
+				aria-pressed={filter.marks.nearby === 'only'}
+				onclick={() => toggleMark('nearby')}
 			>
 				<span class="st-chip__dot" style:background="var(--module-1)"></span>
 				{m.filter_nearby()}
@@ -212,8 +223,8 @@
 			<button
 				type="button"
 				class="st-chip"
-				aria-pressed={filter.little_background}
-				onclick={() => set({ little_background: !filter.little_background })}
+				aria-pressed={filter.marks.little_background === 'only'}
+				onclick={() => toggleMark('little_background')}
 			>
 				{m.filter_little_background()}
 			</button>
@@ -237,8 +248,8 @@
 		<button
 			type="button"
 			class="st-chip"
-			aria-pressed={filter.people}
-			onclick={() => set({ people: !filter.people })}
+			aria-pressed={filter.marks.people === 'only'}
+			onclick={() => toggleMark('people')}
 		>
 			<Icon name="users" size={14} />
 			{m.filter_people()}
@@ -248,8 +259,8 @@
 		<button
 			type="button"
 			class="st-chip"
-			aria-pressed={filter.animals}
-			onclick={() => set({ animals: !filter.animals })}
+			aria-pressed={filter.marks.animals === 'only'}
+			onclick={() => toggleMark('animals')}
 		>
 			{m.filter_animals()}
 		</button>
@@ -259,13 +270,13 @@
 		icon="camera"
 		label={m.filter_camera()}
 		anyLabel={m.filter_camera_any()}
-		value={filter.camera}
+		value={filter.cameras[0] ?? null}
 		options={options.cameras.map((camera) => ({
 			value: camera.value,
 			label: cameraLabel(camera.make, camera.model),
 			hint: String(camera.count)
 		}))}
-		onchange={(camera) => set({ camera })}
+		onchange={(camera) => set({ cameras: camera === null ? [] : [camera] })}
 	/>
 
 	{#if options.albums.length || filter.album}
@@ -312,15 +323,15 @@
 		<ChipPopover
 			label={failedLabel}
 			icon="triangle-alert"
-			active={Boolean(filter.failed_module)}
+			active={filter.marks.failed === 'only'}
 			clearLabel={m.filter_clear()}
-			onclear={() => set({ failed_module: null, failure: null })}
+			onclear={() => setFailed(null)}
 		>
 			<label class="st-field">
 				<span class="st-field__label">{m.filter_failed()}</span>
 				<select
-					value={filter.failed_module ?? ''}
-					onchange={(e) => set({ failed_module: e.currentTarget.value || null, failure: null })}
+					value={filter.marks.failed === 'only' ? filter.failed_module : ''}
+					onchange={(e) => setFailed(e.currentTarget.value || null)}
 				>
 					<option value="">{m.filter_failed_none()}</option>
 					<option value={ANY_MODULE}>{m.filter_failed_module_any()}</option>

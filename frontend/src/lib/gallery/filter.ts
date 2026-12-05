@@ -2,30 +2,31 @@
 // The gallery filter lives in the page URL, so that a filtered view can be bookmarked and
 // survives going to a photo and back.
 import {
+	ANY_MODULE,
+	filterParams,
 	inclusionOf,
-	inclusionParam,
+	MARKS,
 	SHOW_CATEGORIES,
 	type GalleryFilter,
+	type Mark,
+	type Presence,
 	type UiMode
 } from '#lib/api.js';
+
+const noMarks = (): Record<Mark, Presence> =>
+	Object.fromEntries(MARKS.map((mark) => [mark, 'with'])) as Record<Mark, Presence>;
 
 export const defaultFilter: GalleryFilter = {
 	show: ['todo'],
 	type: 'all',
-	camera: null,
+	cameras: [],
 	album: null,
 	date_from: null,
 	date_to: null,
 	archived: 'off',
 	locked_folder: 'off',
-	geoclip_confident: false,
-	similar_confident: false,
-	details_confirmed: false,
-	nearby: false,
-	little_background: false,
-	people: false,
-	animals: false,
-	failed_module: null,
+	marks: noMarks(),
+	failed_module: ANY_MODULE,
 	failure: null,
 	order: 'newest'
 };
@@ -36,25 +37,37 @@ export const viewFilter: GalleryFilter = { ...defaultFilter, show: [...SHOW_CATE
 export const defaultFilterOf = (mode: UiMode): GalleryFilter =>
 	mode === 'view' ? viewFilter : defaultFilter;
 
+/** The marks only the work filters by (D-254): the hints and the failed runs. */
+export const WORK_MARKS: readonly Mark[] = [
+	'geoclip_confident',
+	'similar_confident',
+	'details_confirmed',
+	'nearby',
+	'little_background',
+	'failed'
+];
+
 /** The filter as the mode shows it: in "view", what only the work filters by (what to show, the
  * hints, the failed runs) is off, also when the URL came from the mode "work". */
 export function forMode(filter: GalleryFilter, mode: UiMode): GalleryFilter {
 	if (mode === 'work') return filter;
+	const marks = { ...filter.marks };
+	for (const mark of WORK_MARKS) marks[mark] = 'with';
 	return {
 		...filter,
 		show: [...SHOW_CATEGORIES],
-		geoclip_confident: false,
-		similar_confident: false,
-		details_confirmed: false,
-		nearby: false,
-		little_background: false,
-		failed_module: null,
+		marks,
+		failed_module: ANY_MODULE,
 		failure: null
 	};
 }
 
 const oneOf = <T extends string>(value: string | null, allowed: readonly T[], fallback: T): T =>
 	allowed.includes(value as T) ? (value as T) : fallback;
+
+/** A mark of the address: "true" of older links is "only" (D-289). */
+const presenceOf = (value: string | null): Presence =>
+	value === 'true' || value === 'only' ? 'only' : value === 'without' ? 'without' : 'with';
 
 export function filterFromUrl(
 	params: Pick<URLSearchParams, 'get' | 'getAll'>,
@@ -69,24 +82,24 @@ function fromUrl(
 	params: Pick<URLSearchParams, 'get' | 'getAll'>,
 	show: GalleryFilter['show']
 ): GalleryFilter {
+	const marks = noMarks();
+	for (const mark of MARKS) marks[mark] = presenceOf(params.get(mark));
+	// A module named alone: its failed runs only, as older links say.
+	const module = params.get('failed_module');
+	if (module && !params.get('failed')) marks.failed = 'only';
 	return {
 		show,
 		type: oneOf(params.get('type'), ['all', 'image', 'video'] as const, defaultFilter.type),
-		camera: params.get('camera'),
+		// Sorted and without repeats, so that equal filters give equal URLs.
+		cameras: [...new Set(params.getAll('camera'))].sort(),
 		album: params.get('album'),
 		date_from: params.get('date_from'),
 		date_to: params.get('date_to'),
 		archived: inclusionOf(params.get('archived')),
 		locked_folder: inclusionOf(params.get('locked_folder')),
-		geoclip_confident: params.get('geoclip_confident') === 'true',
-		similar_confident: params.get('similar_confident') === 'true',
-		details_confirmed: params.get('details_confirmed') === 'true',
-		nearby: params.get('nearby') === 'true',
-		little_background: params.get('little_background') === 'true',
-		people: params.get('people') === 'true',
-		animals: params.get('animals') === 'true',
-		failed_module: params.get('failed_module'),
-		failure: params.get('failed_module') ? params.get('failure') : null,
+		marks,
+		failed_module: (marks.failed !== 'with' && module) || ANY_MODULE,
+		failure: marks.failed !== 'with' && module ? params.get('failure') : null,
 		order: oneOf(params.get('order'), ['newest', 'oldest'] as const, defaultFilter.order)
 	};
 }
@@ -96,6 +109,7 @@ export const failedFilter = (module: string, failure: string | null = null): Gal
 	...defaultFilter,
 	show: [...SHOW_CATEGORIES],
 	archived: 'with',
+	marks: { ...defaultFilter.marks, failed: 'only' },
 	failed_module: module,
 	failure
 });
@@ -106,33 +120,8 @@ export type FilterQuery = `?${string}`;
 export const atPhoto = (query: FilterQuery, id: string): FilterQuery =>
 	`${query}${query.length > 1 ? '&' : ''}at=${encodeURIComponent(id)}`;
 
-/** URL query for the page: like the API query, but `show` is always explicit. */
-export function filterToUrl(filter: GalleryFilter): FilterQuery {
-	const params = new URLSearchParams();
-	for (const category of filter.show) params.append('show', category);
-	if (filter.type !== 'all') params.set('type', filter.type);
-	if (filter.camera !== null) params.set('camera', filter.camera);
-	if (filter.album) params.set('album', filter.album);
-	if (filter.date_from) params.set('date_from', filter.date_from);
-	if (filter.date_to) params.set('date_to', filter.date_to);
-	for (const key of ['archived', 'locked_folder'] as const) {
-		const value = inclusionParam(filter[key]);
-		if (value) params.set(key, value);
-	}
-	if (filter.geoclip_confident) params.set('geoclip_confident', 'true');
-	if (filter.similar_confident) params.set('similar_confident', 'true');
-	if (filter.details_confirmed) params.set('details_confirmed', 'true');
-	if (filter.nearby) params.set('nearby', 'true');
-	if (filter.little_background) params.set('little_background', 'true');
-	if (filter.people) params.set('people', 'true');
-	if (filter.animals) params.set('animals', 'true');
-	if (filter.failed_module) {
-		params.set('failed_module', filter.failed_module);
-		if (filter.failure) params.set('failure', filter.failure);
-	}
-	if (filter.order === 'oldest') params.set('order', 'oldest');
-	return `?${params}`;
-}
+/** URL query for the page: the same as the API query (`show` is always explicit). */
+export const filterToUrl = (filter: GalleryFilter): FilterQuery => `?${filterParams(filter)}`;
 
 /** The gallery at a photo with the whole library shown ("Show in the timeline", like Immich): the
  * archive and the locked folder taken in when the photo is there. */
@@ -151,23 +140,11 @@ export function timelineAt(
 /** How many filters differ from the default ones: the count on the filter button of a phone. */
 export function activeFilters(filter: GalleryFilter, mode: UiMode = 'work'): number {
 	const defaults = defaultFilterOf(mode);
-	const fields: (keyof GalleryFilter)[] = [
-		'type',
-		'camera',
-		'album',
-		'archived',
-		'locked_folder',
-		'geoclip_confident',
-		'similar_confident',
-		'details_confirmed',
-		'nearby',
-		'little_background',
-		'people',
-		'animals',
-		'failed_module'
-	];
+	const fields = ['type', 'album', 'archived', 'locked_folder'] as const;
 	const changed = fields.filter((field) => filter[field] !== defaults[field]).length;
+	const marks = MARKS.filter((mark) => filter.marks[mark] !== defaults.marks[mark]).length;
 	const shown = filter.show.join() !== defaults.show.join() ? 1 : 0;
+	const cameras = filter.cameras.length ? 1 : 0;
 	const period = filter.date_from || filter.date_to ? 1 : 0;
-	return changed + shown + period;
+	return changed + marks + shown + cameras + period;
 }

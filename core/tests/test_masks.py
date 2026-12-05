@@ -377,7 +377,11 @@ def test_little_background_and_the_mask_picture(
     db_call(signed_in, lambda db: store(db, library["query.jpg"], close_up))
     db_call(
         signed_in,
-        lambda db: store(db, library["kotor.jpg"], {"person": {"count": 1, "cover": 0.3}}),
+        lambda db: store(
+            db,
+            library["kotor.jpg"],
+            {"person": {"count": 1, "cover": 0.3}, "vehicle": {"count": 1, "cover": 0.1}},
+        ),
     )
 
     detail = signed_in.get(f"/api/assets/{library['query.jpg']}").json()
@@ -390,13 +394,25 @@ def test_little_background_and_the_mask_picture(
     ).json()
     assert [item["file_name"] for item in items] == ["query.jpg"]
 
-    def found_with(**params: bool) -> list[str]:
+    def found_with(**params: bool | str) -> list[str]:
         query = {"month": "2024-05", "show": ["todo", "with"]} | params
         return sorted(i["file_name"] for i in signed_in.get("/api/assets", params=query).json())
 
     assert found_with(people=True) == ["kotor.jpg", "query.jpg"]
     assert found_with(animals=True) == ["query.jpg"]
     assert found_with(people=True, animals=True) == ["query.jpg"]
+    # "true" of older links is "only"; "without" leaves the marked photos out (D-289).
+    assert found_with(people="only") == found_with(people=True)
+    everything = set(found_with())
+    assert set(found_with(people="without")) == everything - {"kotor.jpg", "query.jpg"}
+    assert found_with(people="only", animals="without") == ["kotor.jpg"]
+    assert found_with(vehicles="only") == ["kotor.jpg"]
+    assert "kotor.jpg" not in found_with(vehicles="without")
+    assert set(found_with(little_background="without")) == everything - {"query.jpg"}
+    assert (
+        signed_in.get("/api/assets", params={"month": "2024-05", "people": "some"}).status_code
+        == 422
+    )
     # Without the animals 0.6 is not enough.
     assert signed_in.put("/api/settings", json={"masks_groups": ["person"]}).is_success
     assert signed_in.get(f"/api/assets/{library['query.jpg']}").json()["little_background"] is False

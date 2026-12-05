@@ -65,14 +65,44 @@ NearbyLevel = Literal["same_camera", "other_camera"]
 ANY_MODULE = "any"
 
 
+# A mark of the photos the filter can leave out ("without") or keep alone ("only"); not named in
+# `GalleryFilter.marks`, it does not filter ("with" in the panel, D-289).
+Presence = Literal["without", "only"]
+MARKS = (
+    "geoclip_confident",
+    "similar_confident",
+    "details_confirmed",
+    "nearby",
+    "little_background",
+    "people",
+    "animals",
+    "vehicles",
+    "failed",
+)
+# The marks of what the module `objects` found in the photo (D-248) and their groups.
+GROUP_MARKS = {"people": "person", "animals": "animal", "vehicles": "vehicle"}
+# `album_id` value: photos in no album of the account.
+NO_ALBUM = "none"
+
+
+def presence(value: str | None) -> Presence | None:
+    """A mark of the address: "true" (older links) and "only" keep the marked photos alone,
+    "without" leaves them out, anything else does not filter."""
+    if value in ("true", "only"):
+        return "only"
+    return "without" if value == "without" else None
+
+
 @dataclass(frozen=True)
 class GalleryFilter:
     # Empty means every group.
     show: frozenset[ShowCategory] = field(default_factory=frozenset)
     type: TypeFilter = "all"
-    # make + CAMERA_SEPARATOR + model, as returned by camera_options(); "" means unknown camera.
-    camera: str | None = None
-    album_id: UUID | None = None
+    # Each make + CAMERA_SEPARATOR + model, as returned by camera_options(); "" means unknown
+    # camera. Empty: any camera.
+    cameras: frozenset[str] = frozenset()
+    # An album of the account, or NO_ALBUM.
+    album_id: UUID | Literal["none"] | None = None
     date_from: date | None = None
     date_to: date | None = None
     # The archive and the locked folder (while it is open, D-216): left out ("off"), shown with
@@ -80,29 +110,42 @@ class GalleryFilter:
     # timeline; each that is not off adds its photos.
     archive: Inclusion = "off"
     locked_folder: Inclusion = "off"
-    # Only photos without a location that GeoCLIP places with at least this confidence.
-    geoclip_confidence: float | None = None
-    # Only photos without a location with a located photo this confidently similar (the badge
-    # of `similar_hints`).
-    similar_confidence: float | None = None
-    # Only photos without a location that share at least this many details with a located
-    # photo (`details_confirmed`).
-    # The personal settings that say from how many shared points a place is confirmed
-    # (`masks.enough`); None: no such filter.
-    details_shared: dict[str, Any] | None = None
-    # Only photos with next to no background (`masks.LITTLE_BACKGROUND`) under these groups.
-    little_background: list[str] | None = None
-    # Only photos with these groups in them (the module `objects`, D-248): "person", "animal".
-    with_groups: frozenset[str] = frozenset()
-    # Only photos without a location with a located one this many minutes before or after.
-    nearby_minutes: float | None = None
-    # Only photos whose latest run of this module (`ANY_MODULE`: of any module) failed (with
-    # this failure code, if set).
-    failed_module: str | None = None
+    # The marks (MARKS) filtered by, see `mark`.
+    marks: dict[str, Presence] = field(default_factory=dict)
+    # What the marks are measured by: the confidence from which GeoCLIP places a photo and a
+    # located photo is similar enough; the personal settings that say from how many shared
+    # details a place is confirmed (`masks.enough`) and which groups leave next to no
+    # background; how close in time a located photo makes another one "nearby".
+    geoclip_from: float = 1.0
+    similar_from: float = 1.0
+    personal: dict[str, Any] = field(default_factory=dict)
+    nearby_minutes: float = 0.0
+    # "failed": the latest run of this module (`ANY_MODULE`: of any module) failed (with this
+    # failure code, if set).
+    failed_module: str = "any"
     failure: str | None = None
     # The order of the gallery: oldest first instead of newest first (D-233). Not a condition:
     # only how the photos are listed and paged through.
     oldest_first: bool = False
+
+    def mark(self, name: str) -> ColumnElement[bool]:
+        """SQL: the photo has the mark. The hints are of photos without a location only."""
+        if name == "geoclip_confident":
+            return and_(Asset.latitude.is_(None), geoclip_confident(self.geoclip_from))
+        if name == "similar_confident":
+            return and_(~located(), similar_confident(self.similar_from))
+        if name == "details_confirmed":
+            return and_(~located(), details_confirmed(self.personal))
+        if name == "nearby":
+            return located_nearby(self.nearby_minutes)
+        if name == "little_background":
+            return masks.little_background_sql(masks.shown_groups(self.personal))
+        if name in GROUP_MARKS:
+            return masks.has_group_sql(GROUP_MARKS[name])
+        if name == "failed":
+            module = None if self.failed_module == ANY_MODULE else self.failed_module
+            return latest_run_failed(module, self.failure)
+        raise ValueError(name)
 
     def conditions(self, account: Account) -> list[ColumnElement[bool]]:
         result: list[ColumnElement[bool]] = [
@@ -126,11 +169,17 @@ class GalleryFilter:
             result.append(or_(*(_show_condition(category) for category in sorted(self.show))))
         if self.type != "all":
             result.append(Asset.type == self.type.upper())
-        if self.camera is not None:
-            make, _, model = self.camera.partition(CAMERA_SEPARATOR)
-            result.append(func.coalesce(Asset.camera_make, "") == make)
-            result.append(func.coalesce(Asset.camera_model, "") == model)
-        if self.album_id is not None:
+        if self.cameras:
+            make = func.coalesce(Asset.camera_make, "")
+            model = func.coalesce(Asset.camera_model, "")
+            result.append(
+                tuple_(make, model).in_(
+                    [tuple(c.partition(CAMERA_SEPARATOR)[::2]) for c in sorted(self.cameras)]
+                )
+            )
+        if self.album_id == NO_ALBUM:
+            result.append(~exists().where(AssetAlbum.asset_id == Asset.id))
+        elif self.album_id is not None:
             result.append(
                 Asset.id.in_(
                     select(AssetAlbum.asset_id).where(AssetAlbum.album_id == self.album_id)
@@ -140,27 +189,13 @@ class GalleryFilter:
             result.append(
                 Asset.local_taken_at >= datetime.combine(self.date_from, datetime.min.time())
             )
-        if self.geoclip_confidence is not None:
-            result.append(Asset.latitude.is_(None))
-            result.append(geoclip_confident(self.geoclip_confidence))
-        if self.similar_confidence is not None:
-            result.append(~located())
-            result.append(similar_confident(self.similar_confidence))
-        for group in sorted(self.with_groups):
-            result.append(masks.has_group_sql(group))
-        if self.little_background is not None:
-            result.append(masks.little_background_sql(self.little_background))
-        if self.details_shared is not None:
-            result.append(~located())
-            result.append(details_confirmed(self.details_shared))
-        if self.nearby_minutes is not None:
-            result.append(located_nearby(self.nearby_minutes))
         if self.date_to is not None:
             end = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time())
             result.append(Asset.local_taken_at < end)
-        if self.failed_module is not None:
-            module = None if self.failed_module == ANY_MODULE else self.failed_module
-            result.append(latest_run_failed(module, self.failure))
+        for name in MARKS:
+            if name in self.marks:
+                marked = self.mark(name)
+                result.append(marked if self.marks[name] == "only" else ~marked)
         return result
 
 

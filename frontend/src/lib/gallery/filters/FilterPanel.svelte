@@ -873,10 +873,6 @@
 		width: auto;
 		font-size: var(--text-xs);
 	}
-	.orientation[aria-pressed='true'] {
-		border-color: var(--color-accent);
-		color: var(--color-accent-text, var(--color-accent));
-	}
 	.frame {
 		box-sizing: border-box;
 		border: 1.5px solid currentColor;

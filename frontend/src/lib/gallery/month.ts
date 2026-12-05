@@ -22,12 +22,14 @@ export function takenTitle(localTakenAt: string): string {
 	}).format(new Date(localTakenAt.replace(/Z|[+-]\d\d:\d\d$/, '')));
 }
 
-/** "Sun, 12 May": the heading of a day inside its month. */
+/** "Sun, 12 May 2024": the heading of a day inside its month, with the year always (the month's
+ * heading has scrolled away when a day of another year is on screen). */
 export function dayTitle(day: string): string {
 	const text = new Intl.DateTimeFormat(getLocale(), {
 		weekday: 'short',
 		day: 'numeric',
-		month: 'long'
+		month: 'long',
+		year: 'numeric'
 	}).format(new Date(`${day}T00:00:00`));
 	return text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1);
 }

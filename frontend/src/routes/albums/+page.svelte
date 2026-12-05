@@ -17,6 +17,7 @@
 	import { albumGalleryQuery } from '#lib/albums/albums.js';
 	import GroupName from '#lib/groups/GroupName.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { matches } from '#lib/search.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -91,7 +92,8 @@
 	function period(album: Album): string | null {
 		if (!album.start_date) return null;
 		const format = (date: string) =>
-			new Date(date).toLocaleDateString(undefined, {
+			// In the language of the app, not of the browser.
+			new Date(date).toLocaleDateString(getLocale(), {
 				year: 'numeric',
 				month: 'short',
 				timeZone: 'UTC'

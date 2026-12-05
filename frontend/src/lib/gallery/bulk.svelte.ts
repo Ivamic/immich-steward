@@ -15,6 +15,8 @@ const FIRST_POLL_MS = 500;
 const POLL_MS = 1500;
 // How long a notice about a finished action stays on screen.
 const NOTICE_MS = 10_000;
+// How long a turned photo stays marked at most, waiting for its new thumbnail.
+const SETTLE_MS = 15_000;
 // One that can be undone stays longer, to leave time for the undo.
 const UNDO_NOTICE_MS = 20_000;
 // What turning needs from the Immich API key, for the message when it is missing.
@@ -47,6 +49,9 @@ export class BulkNotices {
 	items = $state<BulkNotice[]>([]);
 	/** Photos being turned now: marked in the gallery. */
 	busy = new SvelteSet<string>();
+	/** Turned, until the gallery has drawn their new thumbnail (or for a while at most): the
+	 * mark stays, rather than the old picture shown as if nothing was done. */
+	settling = new SvelteSet<string>();
 	#nextKey = 1;
 
 	/** Follows the rotation jobs (one per batch of photos) until they are all over, as one
@@ -56,7 +61,13 @@ export class BulkNotices {
 		notice.progress = { done: 0, total };
 		for (const id of ids) this.busy.add(id);
 		const finish = (phase: BulkNotice['phase'], text: string, details: string[]) => {
-			for (const id of ids) this.busy.delete(id);
+			for (const id of ids) {
+				this.busy.delete(id);
+				this.settling.add(id);
+			}
+			setTimeout(() => {
+				for (const id of ids) this.settling.delete(id);
+			}, SETTLE_MS);
 			this.#finish(notice.key, phase, text, details);
 		};
 		const poll = async () => {
@@ -102,6 +113,11 @@ export class BulkNotices {
 			setTimeout(poll, POLL_MS);
 		};
 		setTimeout(poll, FIRST_POLL_MS);
+	}
+
+	/** The gallery drew a thumbnail of the photo anew: a turned photo is no longer marked. */
+	drawn(id: string) {
+		this.settling.delete(id);
 	}
 
 	/** A finished action with nothing to follow. */
@@ -164,7 +180,7 @@ export const bulkNotices = new BulkNotices();
 /** What is being done with a photo of the gallery now: its location waits to be saved with
  * others (and can still be cancelled), or it is being saved or turned. */
 export function photoWork(id: string): 'waiting' | 'working' | null {
-	if (bulkNotices.busy.has(id)) return 'working';
+	if (bulkNotices.busy.has(id) || bulkNotices.settling.has(id)) return 'working';
 	const save = saves.items.find(
 		(s) => s.batch?.ids.includes(id) && (s.phase === 'pending' || s.phase === 'saving')
 	);

@@ -46,6 +46,7 @@
 	import { galleryChanged, galleryChanges, Selection } from '#lib/gallery/selection.svelte.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { m } from '#lib/paraglide/messages.js';
+	import { getLocale } from '#lib/paraglide/runtime.js';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Skeleton from '#lib/ui/Skeleton.svelte';
 	import { afterNavigate, goto } from '$app/navigation';
@@ -339,7 +340,7 @@
 				<span class="grow"></span>
 				{#if total !== null && !phone.current}
 					<span class="total"
-						>{m.gallery_total({ count: new Intl.NumberFormat().format(total) })}</span
+						>{m.gallery_total({ count: new Intl.NumberFormat(getLocale()).format(total) })}</span
 					>
 				{/if}
 				<Tooltip text={oldest ? m.gallery_order_to_newest() : m.gallery_order_to_oldest()} below>

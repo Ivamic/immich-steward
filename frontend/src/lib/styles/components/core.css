@@ -72,6 +72,13 @@
 .st-btn--danger:hover {
 	background: var(--color-danger-subtle);
 }
+/* A button that stays on (a filter, a view chosen): the same look as a chip or an icon button
+   that is on, everywhere in the app. */
+.st-btn[aria-pressed='true'] {
+	background: var(--color-accent-subtle);
+	border-color: var(--color-accent-subtle-border);
+	color: var(--color-accent-text);
+}
 /* A switch that changes what the page shows in a way to keep in mind (e.g. photos shown turned):
    orange, and filled while it is on. */
 .st-btn--warning {

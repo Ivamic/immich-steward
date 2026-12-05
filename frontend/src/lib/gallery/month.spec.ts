@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { byDay, columnsFor, DAY_GAP, DAY_HEAD, GAP, monthHeight, TILE, tileFor } from './month';
+import {
+	byDay,
+	columnsFor,
+	dayTitle,
+	DAY_GAP,
+	DAY_HEAD,
+	GAP,
+	monthHeight,
+	TILE,
+	tileFor
+} from './month';
 
 describe('byDay', () => {
 	it('groups the photos by the day of the camera clock, in order', () => {
@@ -42,5 +52,11 @@ describe('tiles on a phone', () => {
 
 	it('keep their size on a wide screen', () => {
 		expect(tileFor(1200)).toBe(TILE);
+	});
+});
+
+describe('the heading of a day', () => {
+	it('has the year, also of a past year (rc.2 review)', () => {
+		expect(dayTitle('2019-05-12')).toMatch(/2019/);
 	});
 });

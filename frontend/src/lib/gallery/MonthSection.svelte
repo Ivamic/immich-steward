@@ -23,7 +23,7 @@
 	import { untrack } from 'svelte';
 	import { atPhoto, type FilterQuery } from './filter.js';
 	import { byDay, dayTitle, monthHeight, monthTitle, tileFor } from './month.js';
-	import { photoWork } from './bulk.svelte.js';
+	import { bulkNotices, photoWork } from './bulk.svelte.js';
 	import { galleryChanges, type Selection } from './selection.svelte.js';
 	import { hoverTip } from './hoverTip.js';
 	import { longpress } from './longpress.js';
@@ -176,6 +176,7 @@
 										loading="lazy"
 										decoding="async"
 										use:fadeIn
+										onload={() => bulkNotices.drawn(item.id)}
 									/>
 									{#if item.type === 'VIDEO'}
 										<span class="video" role="img" aria-label={m.asset_video()}>

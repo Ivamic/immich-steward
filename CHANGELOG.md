@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-05
+
 Photos of partners as suggestions, and faster matching of details.
 
 ### Added

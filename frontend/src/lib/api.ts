@@ -889,6 +889,8 @@ export interface AccountSettings {
 	street_shown: boolean;
 	/** How the app is used (D-254): finding places, or looking at the library. */
 	ui_mode: UiMode;
+	/** Whether the account chose its mode: the first visit asks (D-271). Saving `ui_mode` sets it. */
+	ui_mode_chosen: boolean;
 	/** The filter panel of the gallery folded into a strip, in each mode, and its open sections. */
 	filter_folded_work: boolean;
 	filter_folded_view: boolean;

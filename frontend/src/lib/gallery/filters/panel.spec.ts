@@ -12,6 +12,7 @@ import {
 	search,
 	sectionCount,
 	SECTIONS,
+	setPlace,
 	setPresence,
 	toggleShow
 } from './panel.js';
@@ -25,6 +26,19 @@ const context = { nearbyMinutes: 15 };
 const entry = (key: string) => ENTRIES.find((e) => e.key === key)!;
 
 describe('the filter panel (D-289)', () => {
+	it('chooses the place in the view only, as one filter of its own section', () => {
+		expect(SECTIONS.view).toContain('place');
+		expect(SECTIONS.work).not.toContain('place');
+		const located = setPlace(viewFilter, 'with');
+		expect(located.show).toEqual(['with']);
+		expect(sectionCount('place', located, 'view')).toBe(1);
+		expect(sectionCount('place', viewFilter, 'view')).toBe(0);
+		expect(chips(setPlace(viewFilter, 'without'), 'view', names).map((c) => c.id)).toEqual([
+			'place'
+		]);
+		expect(resetSection('place', located, 'view')).toEqual(viewFilter);
+	});
+
 	it('has every mark, each with what it is', () => {
 		expect(new Set(MARK_ENTRIES)).toEqual(new Set(MARKS));
 		for (const e of ENTRIES) {

@@ -4,11 +4,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { AccountSettings } from '#lib/api.js';
 
-let stored: Partial<AccountSettings> = { ui_mode: 'work', street_shown: false };
+// Not chosen yet: the account never saved its mode.
+let stored: Partial<AccountSettings> = {
+	ui_mode: 'work',
+	ui_mode_chosen: false,
+	street_shown: false
+};
 vi.mock('#lib/api.js', () => ({
 	getAccountSettings: async () => ({ ...stored }),
+	// As the core: saving the mode is choosing it.
 	setAccountSettings: async (change: Partial<AccountSettings>) => {
-		stored = { ...stored, ...change };
+		stored = { ...stored, ...change, ...('ui_mode' in change ? { ui_mode_chosen: true } : {}) };
 		return { ...stored };
 	}
 }));
@@ -17,6 +23,13 @@ const { accountSettings } = await import('#lib/accountSettings.svelte.js');
 const { mode } = await import('#lib/mode.svelte.js');
 
 describe('mode', () => {
+	it('asks for the mode until the account chooses one (D-271)', async () => {
+		await mode.load();
+		expect(mode.asking).toBe(true);
+		await mode.set('work');
+		expect(mode.asking).toBe(false);
+	});
+
 	it('follows the mode alone, not every personal setting saved', async () => {
 		await mode.load();
 		const seen: string[] = [];

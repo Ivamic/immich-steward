@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from steward.api.library import next_syncs
+from steward.immich.models import ImmichAsset
 from steward.models import Account, Asset
+from steward.sync import duration_seconds
 
 
 def local_assets(client: TestClient) -> list[Asset]:
@@ -143,3 +145,16 @@ def test_next_automatic_syncs() -> None:
         None,
     )
     assert next_syncs(account, make_settings(run_jobs=False)) == (None, None)
+
+
+def test_the_duration_of_a_video_in_either_form(fake_immich: FakeImmich) -> None:
+    """Older Immich says "H:MM:SS.ffffff", newer milliseconds as a number."""
+    assert duration_seconds("0:01:02.500000") == 62.5
+    assert duration_seconds(19725) == 19.725
+    assert duration_seconds(1824042.0) == 1824.042
+    assert duration_seconds("0:00:00.00000") is None
+    assert duration_seconds(0) is None
+    assert duration_seconds(None) is None
+    video = fake_immich.add_asset(type="VIDEO", duration=19725)
+    asset = ImmichAsset.model_validate(fake_immich.assets[video])
+    assert duration_seconds(asset.duration) == 19.725

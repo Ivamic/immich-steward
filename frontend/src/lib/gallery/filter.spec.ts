@@ -7,6 +7,7 @@ import {
 	failedFilter,
 	filterFromUrl,
 	filterToUrl,
+	placeOf,
 	timelineAt,
 	viewFilter
 } from './filter.js';
@@ -139,6 +140,22 @@ describe('the modes of the app (D-254)', () => {
 		});
 		expect(activeFilters(viewed, 'view')).toBe(2);
 		expect(activeFilters(viewFilter, 'view')).toBe(0);
+	});
+
+	it('keeps the place of the view: with a location, without one, or every photo (D-289)', () => {
+		const shown = (query: string) => filterFromUrl(new URLSearchParams(query), 'view').show;
+		expect(shown('?show=with')).toEqual(['with']);
+		expect(shown('?show=todo&show=skipped&show=not_applicable')).toEqual([
+			'todo',
+			'skipped',
+			'not_applicable'
+		]);
+		// Any other choice is of the work: the whole library.
+		expect(shown('?show=todo')).toEqual([...SHOW_CATEGORIES]);
+		expect(shown('?show=todo&show=with')).toEqual([...SHOW_CATEGORIES]);
+		expect(placeOf(['with'])).toBe('with');
+		expect(placeOf([...SHOW_CATEGORIES])).toBe('all');
+		expect(filterFromUrl(new URLSearchParams('?show=todo'), 'work').show).toEqual(['todo']);
 	});
 
 	it('opens the timeline at a photo with the whole library', () => {

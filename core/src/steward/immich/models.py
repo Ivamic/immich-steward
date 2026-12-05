@@ -98,8 +98,9 @@ class ImmichAsset(ImmichModel):
     # The photo has edits in Immich (rotation, crop): its images must be asked for edited.
     is_edited: bool = False
     exif_info: ExifInfo | None = None
-    # How long it plays, "H:MM:SS.ffffff"; "0:00:00.00000" for a photo.
-    duration: str | None = None
+    # How long it plays: "H:MM:SS.ffffff" ("0:00:00.00000" for a photo), or in newer Immich
+    # milliseconds as a number.
+    duration: str | float | None = None
     # The video part of a Live Photo.
     live_photo_video_id: UUID | None = None
 

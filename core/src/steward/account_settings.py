@@ -82,7 +82,8 @@ GROUP_RULE = (
 async def get_all(db: AsyncSession, account_id: UUID) -> dict[str, Any]:
     rows = await db.scalars(select(AccountSetting).where(AccountSetting.account_id == account_id))
     stored = {row.key: row.value.get("value") for row in rows if row.key in DEFAULTS}
-    return DEFAULTS | stored
+    # The account chose its mode once it saved one (D-271): until then the app asks.
+    return DEFAULTS | stored | {"ui_mode_chosen": "ui_mode" in stored}
 
 
 async def set_many(db: AsyncSession, account_id: UUID, values: dict[str, Any]) -> dict[str, Any]:

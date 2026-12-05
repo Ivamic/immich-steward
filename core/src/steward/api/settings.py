@@ -40,6 +40,8 @@ class AccountSettings(BaseModel):
     details_candidates_manual: int
     street_shown: bool
     ui_mode: Literal["work", "view"]
+    # Whether the account chose its mode (the first visit asks, D-271): set by saving `ui_mode`.
+    ui_mode_chosen: bool
     filter_folded_work: bool
     filter_folded_view: bool
     filter_sections: list[FilterSection]

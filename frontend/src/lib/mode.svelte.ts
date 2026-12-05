@@ -43,6 +43,11 @@ class ModeState {
 		return this.current === 'view';
 	}
 
+	/** The account has not chosen its mode yet: the first visit asks (D-271). */
+	get asking(): boolean {
+		return this.#loaded && !accountSettings.values.ui_mode_chosen;
+	}
+
 	load(): Promise<void> {
 		return accountSettings.load().then(() => {
 			this.#loaded = true;
@@ -53,7 +58,7 @@ class ModeState {
 	/** Switches at once; the account keeps it (back to the old one if that fails). */
 	async set(value: UiMode): Promise<void> {
 		const before = accountSettings.values;
-		accountSettings.values = { ...before, ui_mode: value };
+		accountSettings.values = { ...before, ui_mode: value, ui_mode_chosen: true };
 		this.#loaded = true;
 		remember(value);
 		try {

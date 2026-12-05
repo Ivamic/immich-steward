@@ -11,6 +11,7 @@ import {
 	type GalleryFilter,
 	type Mark,
 	type Presence,
+	type ShowCategory,
 	type UiMode
 } from '#lib/api.js';
 
@@ -50,15 +51,32 @@ export const WORK_MARKS: readonly Mark[] = [
 	'failed'
 ];
 
-/** The filter as the mode shows it: in "view", what only the work filters by (what to show, the
- * hints, the failed runs) is off, also when the URL came from the mode "work". */
+/** The place in "view" (D-289): every photo, those with a location, those without one. It is
+ * the groups of "what to do" of the work, taken whole: with a location, or the other three. */
+export type Place = 'all' | 'with' | 'without';
+export const PLACES: readonly Place[] = ['all', 'with', 'without'];
+export const PLACE_SHOW: Record<Place, readonly ShowCategory[]> = {
+	all: SHOW_CATEGORIES,
+	with: ['with'],
+	without: ['todo', 'skipped', 'not_applicable']
+};
+
+/** The place the groups shown make; any other choice of groups (of the work) is every photo. */
+export function placeOf(show: readonly ShowCategory[]): Place {
+	const same = (place: Place) => show.join() === PLACE_SHOW[place].join();
+	return same('with') ? 'with' : same('without') ? 'without' : 'all';
+}
+
+/** The filter as the mode shows it: in "view", what only the work filters by (the groups of
+ * "what to do" beyond the place, the hints, the failed runs) is off, also when the URL came from
+ * the mode "work". */
 export function forMode(filter: GalleryFilter, mode: UiMode): GalleryFilter {
 	if (mode === 'work') return filter;
 	const marks = { ...filter.marks };
 	for (const mark of WORK_MARKS) marks[mark] = 'with';
 	return {
 		...filter,
-		show: [...SHOW_CATEGORIES],
+		show: [...PLACE_SHOW[placeOf(filter.show)]],
 		marks,
 		failed_module: ANY_MODULE,
 		failure: null

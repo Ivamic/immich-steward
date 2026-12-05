@@ -20,6 +20,8 @@ const DEFAULTS: AccountSettings = {
 	masks_groups: ['person', 'animal'],
 	street_shown: false,
 	ui_mode: 'work',
+	// Until the settings arrive the app does not ask for the mode.
+	ui_mode_chosen: true,
 	filter_folded_work: false,
 	filter_folded_view: true,
 	filter_sections: ['todo', 'hints', 'content'],

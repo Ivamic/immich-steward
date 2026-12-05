@@ -9,6 +9,7 @@
 	import LanguageSwitcher from '#lib/LanguageSwitcher.svelte';
 	import LockedButton from '#lib/LockedButton.svelte';
 	import LockedPinDialog from '#lib/LockedPinDialog.svelte';
+	import ModeChooser from '#lib/ModeChooser.svelte';
 	import ModeSwitcher from '#lib/ModeSwitcher.svelte';
 	import { mode } from '#lib/mode.svelte.js';
 	import { locked } from '#lib/locked.svelte.js';
@@ -190,6 +191,10 @@
 
 {#if locked.asking}
 	<LockedPinDialog onclose={() => (locked.asking = false)} />
+{/if}
+
+{#if session.user && mode.asking}
+	<ModeChooser />
 {/if}
 
 <style>

@@ -19,6 +19,7 @@ DEFAULTS = {
     "details_candidates_manual": 5,
     "street_shown": False,
     "ui_mode": "work",
+    "ui_mode_chosen": False,
     "filter_folded_work": False,
     "filter_folded_view": True,
     "filter_sections": ["todo", "hints", "content"],
@@ -40,6 +41,10 @@ def test_defaults_then_changed(signed_in: TestClient) -> None:
 
 
 def test_the_mode_of_the_app(signed_in: TestClient) -> None:
+    """Not chosen until the account saves one, even the default one (D-271)."""
+    assert signed_in.get("/api/settings").json()["ui_mode_chosen"] is False
+    chosen = signed_in.put("/api/settings", json={"ui_mode": "work"}).json()
+    assert (chosen["ui_mode"], chosen["ui_mode_chosen"]) == ("work", True)
     assert signed_in.put("/api/settings", json={"ui_mode": "view"}).json()["ui_mode"] == "view"
     assert signed_in.get("/api/settings").json()["ui_mode"] == "view"
     assert signed_in.put("/api/settings", json={"ui_mode": "edit"}).status_code == 422

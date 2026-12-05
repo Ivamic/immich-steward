@@ -150,10 +150,13 @@ async def sync_account(
     return stats
 
 
-def duration_seconds(value: str | None) -> float | None:
-    """Seconds of an Immich duration ("H:MM:SS.ffffff"); None when there is none to read."""
+def duration_seconds(value: str | float | None) -> float | None:
+    """Seconds of an Immich duration ("H:MM:SS.ffffff", or milliseconds as a number in newer
+    Immich); None when there is none to read."""
     if not value:
         return None
+    if isinstance(value, int | float):
+        return value / 1000 if value > 0 else None
     try:
         hours, minutes, seconds = value.split(":")
         total = int(hours) * 3600 + int(minutes) * 60 + float(seconds)

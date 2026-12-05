@@ -17,14 +17,15 @@ import { m } from '#lib/paraglide/messages.js';
 import { matches } from '#lib/search.js';
 import { moduleName, failureReason } from '#lib/suggestions/format.js';
 import type { IconName } from '#lib/ui/icons.js';
-import { defaultFilterOf, WORK_MARKS } from '../filter.js';
+import { defaultFilterOf, PLACE_SHOW, placeOf, WORK_MARKS, type Place } from '../filter.js';
 
-export type SectionId = 'sets' | 'todo' | 'hints' | 'content' | 'which' | 'service';
+export type SectionId = 'sets' | 'todo' | 'hints' | 'content' | 'which' | 'place' | 'service';
 
-/** The sections of each mode, in order: what to do and the hints are of the work (D-254). */
+/** The sections of each mode, in order: what to do and the hints are of the work (D-254); the
+ * place of "view" is a mere choice, not work, so it comes after what the photos are (D-289). */
 export const SECTIONS: Record<UiMode, readonly SectionId[]> = {
 	work: ['sets', 'todo', 'hints', 'content', 'which', 'service'],
-	view: ['sets', 'content', 'which', 'service']
+	view: ['sets', 'content', 'which', 'place', 'service']
 };
 
 export const SECTION_ICON: Record<SectionId, IconName> = {
@@ -33,6 +34,7 @@ export const SECTION_ICON: Record<SectionId, IconName> = {
 	hints: 'sparkles',
 	content: 'scan-search',
 	which: 'images',
+	place: 'map-pin',
 	service: 'wrench'
 };
 
@@ -43,6 +45,7 @@ export const sectionTitle = (section: SectionId): string =>
 		hints: m.filter_section_hints,
 		content: m.filter_section_content,
 		which: m.filter_section_which,
+		place: m.filter_section_place,
 		service: m.filter_section_service
 	})[section]();
 
@@ -57,7 +60,8 @@ export type Entry =
 	| { kind: 'mark'; key: Mark; section: SectionId; color?: string }
 	| { kind: 'inclusion'; key: 'archived' | 'locked_folder'; section: SectionId }
 	| { kind: 'show'; key: ShowCategory; section: SectionId }
-	| { kind: 'which'; key: 'orientation' | 'camera' | 'album' | 'period'; section: SectionId };
+	| { kind: 'which'; key: 'orientation' | 'camera' | 'album' | 'period'; section: SectionId }
+	| { kind: 'place'; key: 'place'; section: SectionId };
 
 export const ENTRIES: readonly Entry[] = [
 	...SHOW_CATEGORIES.map((key): Entry => ({ kind: 'show', key, section: 'todo' })),
@@ -74,6 +78,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ kind: 'which', key: 'camera', section: 'which' },
 	{ kind: 'which', key: 'album', section: 'which' },
 	{ kind: 'which', key: 'period', section: 'which' },
+	{ kind: 'place', key: 'place', section: 'place' },
 	{ kind: 'inclusion', key: 'archived', section: 'service' },
 	{ kind: 'inclusion', key: 'locked_folder', section: 'service' },
 	{ kind: 'mark', key: 'failed', section: 'service' }
@@ -109,8 +114,17 @@ const MARK_LABEL: Record<Mark, () => string> = {
 	failed: m.filter_failed
 };
 
+const PLACE_LABEL: Record<Place, () => string> = {
+	all: m.filter_place_all,
+	with: m.filter_place_with,
+	without: m.filter_place_without
+};
+export const placeLabel = (place: Place): string => PLACE_LABEL[place]();
+
 export function entryLabel(entry: Entry): string {
 	switch (entry.kind) {
+		case 'place':
+			return m.filter_section_place();
 		case 'show':
 			return SHOW_LABEL[entry.key]();
 		case 'mark':
@@ -130,6 +144,8 @@ export function entryLabel(entry: Entry): string {
 /** "What it is" of the filter, shown on hover and searched in. */
 export function entryHint(entry: Entry, context: PanelContext): string {
 	switch (entry.kind) {
+		case 'place':
+			return m.filter_place_hint();
 		case 'show':
 			return SHOW_HINT[entry.key]();
 		case 'inclusion':
@@ -171,6 +187,7 @@ export function isOn(entry: Entry, filter: GalleryFilter, mode: UiMode): boolean
 	const defaults = defaultFilterOf(mode);
 	switch (entry.kind) {
 		case 'show':
+		case 'place':
 			return filter.show.join() !== defaults.show.join();
 		case 'mark':
 			return filter.marks[entry.key] !== defaults.marks[entry.key];
@@ -207,7 +224,8 @@ export function resetSection(
 	let next = filter;
 	for (const entry of ENTRIES) {
 		if (entry.section !== section || !offered(entry, mode)) continue;
-		if (entry.kind === 'show') next = { ...next, show: [...defaults.show] };
+		if (entry.kind === 'show' || entry.kind === 'place')
+			next = { ...next, show: [...defaults.show] };
 		else if (entry.kind === 'mark') next = setPresence(next, entry, defaults.marks[entry.key]);
 		else if (entry.kind === 'inclusion') next = { ...next, [entry.key]: defaults[entry.key] };
 		else if (entry.key === 'orientation') next = { ...next, orientations: [] };
@@ -217,6 +235,12 @@ export function resetSection(
 	}
 	return next;
 }
+
+/** The filter of "view" showing the photos of the place. */
+export const setPlace = (filter: GalleryFilter, place: Place): GalleryFilter => ({
+	...filter,
+	show: [...PLACE_SHOW[place]]
+});
 
 /** The groups of "what to do" with one turned over; the last one chosen stays. */
 export function toggleShow(filter: GalleryFilter, category: ShowCategory): GalleryFilter {
@@ -288,6 +312,12 @@ export function chips(filter: GalleryFilter, mode: UiMode, names: ChipNames): Ch
 				id: entry.key,
 				label: m.filter_chip({ name, value }),
 				clear: (f) => setPresence(f, entry, defaults.marks[entry.key])
+			});
+		} else if (entry.kind === 'place') {
+			result.push({
+				id: 'place',
+				label: placeLabel(placeOf(filter.show)),
+				clear: (f) => ({ ...f, show: [...defaults.show] })
 			});
 		} else if (entry.kind === 'inclusion') {
 			result.push({

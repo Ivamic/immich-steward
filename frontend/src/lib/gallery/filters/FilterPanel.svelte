@@ -30,7 +30,7 @@
 	import PresenceSwitch from '#lib/ui/PresenceSwitch.svelte';
 	import SearchSelect from '#lib/ui/SearchSelect.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
-	import { defaultFilterOf } from '../filter.js';
+	import { defaultFilterOf, placeOf, PLACES } from '../filter.js';
 	import {
 		isShown,
 		PERIOD_PRESETS,
@@ -51,12 +51,14 @@
 		inclusionPresence,
 		offered,
 		orientationLabel,
+		placeLabel,
 		resetSection,
 		search,
 		SECTION_ICON,
 		sectionCount,
 		sectionTitle,
 		SECTIONS,
+		setPlace,
 		setPresence,
 		toggleShow,
 		type Entry,
@@ -302,6 +304,25 @@
 				</select>
 			</div>
 		{/if}
+	{:else if entry.kind === 'place'}
+		{@const place = placeOf(filter.show)}
+		<div
+			class="st-seg st-seg--xs place"
+			role="radiogroup"
+			aria-label={entryLabel(entry)}
+			title={entryHint(entry, context)}
+		>
+			{#each PLACES as each (each)}
+				<button
+					type="button"
+					role="radio"
+					aria-checked={place === each}
+					onclick={() => place !== each && onchange(setPlace(filter, each))}
+				>
+					{placeLabel(each)}
+				</button>
+			{/each}
+		</div>
 	{:else if entry.key === 'orientation'}
 		<div class="row">
 			<Tooltip text={entryHint(entry, context)}>
@@ -765,6 +786,14 @@
 	}
 	.orientation {
 		width: 2.5rem;
+		justify-content: center;
+	}
+	.place {
+		display: flex;
+		width: 100%;
+	}
+	.place > button {
+		flex: 1;
 		justify-content: center;
 	}
 	.orientation.any {

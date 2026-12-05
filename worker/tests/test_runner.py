@@ -44,6 +44,8 @@ class FakeCore:
     instances: list[str] = field(default_factory=list)
     # (state, module) the worker reported, in order; None: the core is too old to take them.
     states: list[tuple[str, str | None]] | None = field(default_factory=list)
+    # The summaries of the cache sent with the states (None: none with that state).
+    caches: list[dict[str, Any] | None] = field(default_factory=list)
     core_version: str | None = None
     worker_recommended: str | None = None
     # Photos to compare with that the core cannot hand out.
@@ -84,6 +86,7 @@ class FakeCore:
                 return httpx2.Response(404, json={"detail": "Not Found"})
             body = json.loads(request.content)
             self.states.append((body["state"], body["module"]))
+            self.caches.append(body.get("cache"))
             return httpx2.Response(204)
         if path == "/lease":
             modules = json.loads(request.content)["modules"]

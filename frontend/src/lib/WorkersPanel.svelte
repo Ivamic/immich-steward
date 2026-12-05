@@ -2,6 +2,7 @@
 <!-- Workers known to the core, and a block per worker module: its pause, the workers running
      it, the progress of its runs on this library and its failures. -->
 <script lang="ts">
+	import { cacheLine } from '#lib/workerCache.js';
 	import { resolve } from '$app/paths';
 	import {
 		forgetWorker,
@@ -315,6 +316,16 @@
 									<StatusBadge tone={worker.in_hours ? 'neutral' : 'warning'}>
 										{hoursText(worker)}
 									</StatusBadge>
+								{/if}
+							</p>
+						{/if}
+						{#if worker.active && worker.cache}
+							{@const line = cacheLine(worker.cache)}
+							<p class="hours cache">
+								<span class="muted">{m.workers_cache_label()}</span>
+								<span>{line.parts.join(' · ')}</span>
+								{#if line.warning}
+									<StatusBadge tone="warning">{line.warning}</StatusBadge>
 								{/if}
 							</p>
 						{/if}
@@ -735,6 +746,9 @@
 	}
 	p {
 		margin: 0;
+	}
+	.cache {
+		font-size: var(--text-sm);
 	}
 	.hours {
 		display: flex;

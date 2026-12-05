@@ -633,6 +633,26 @@ export interface WorkerInfo {
 	/** The schedule lets it take background jobs now; and when that changes next. */
 	in_hours?: boolean;
 	hours_change_at?: string | null;
+	/** The last summary of its cache (D-264); null or absent from older workers and cores. */
+	cache?: WorkerCache | null;
+}
+
+/** The state of a worker's cache, as it last said (sizes in MB). */
+export interface WorkerCache {
+	memory_mb: number;
+	memory_limit_mb: number;
+	disk_mb: number;
+	disk_limit_mb: number;
+	/** As set for the worker: the disk gets less while free space is short. */
+	disk_asked_mb: number;
+	/** The disk turned out full: memory only until the worker starts again. */
+	disk_full: boolean;
+	/** Looked up and found: in the last hour, and since the start (of these, from the disk). */
+	asked_hour: number;
+	found_hour: number;
+	asked: number;
+	found: number;
+	from_disk: number;
 }
 
 /** The clock schedules go by: the time zone of the server (`TZ`). */

@@ -194,9 +194,15 @@ class CoreClient:
             body["candidates"] = [asdict(c) for c in output]
         await self._call("POST", f"/jobs/{job_id}/result", json=body)
 
-    async def state(self, state: str, module: str | None) -> None:
-        """Tells the core what this worker is doing (older cores answer 404)."""
-        await self._call("POST", "/state", json={"state": state, "module": module})
+    async def state(
+        self, state: str, module: str | None, cache: dict[str, Any] | None = None
+    ) -> None:
+        """Tells the core what this worker is doing (older cores answer 404), and with `cache`
+        the state of its cache (cores before 0.16 leave it out)."""
+        body: dict[str, Any] = {"state": state, "module": module}
+        if cache is not None:
+            body["cache"] = cache
+        await self._call("POST", "/state", json=body)
 
     async def bye(self) -> None:
         """Tells the core this worker stops, so that it is not shown as available."""

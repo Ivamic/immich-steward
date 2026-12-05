@@ -455,6 +455,41 @@ def test_worker_state_is_shown(library: dict[str, str], signed_in: TestClient) -
     assert shown()["state"] is None
 
 
+CACHE = {
+    "memory_mb": 120,
+    "memory_limit_mb": 512,
+    "disk_mb": 3000,
+    "disk_limit_mb": 8192,
+    "disk_asked_mb": 8192,
+    "disk_full": False,
+    "asked_hour": 400,
+    "found_hour": 300,
+    "asked": 1000,
+    "found": 700,
+    "from_disk": 500,
+}
+
+
+def test_the_state_of_a_workers_cache_is_shown(signed_in: TestClient) -> None:
+    worker = start_worker(signed_in)
+
+    def shown() -> Any:
+        return signed_in.get("/api/library/workers").json()["workers"][0]["cache"]
+
+    assert shown() is None  # a worker before 0.16 never says
+    body = {"state": "idle", "module": None, "cache": CACHE}
+    assert signed_in.post("/api/worker/state", json=body, headers=worker).status_code == 204
+    kept = shown()
+    assert {k: kept[k] for k in CACHE} == CACHE
+    assert "at" in kept
+    # A state without it (the cache did not change) keeps the last one.
+    body = {"state": "working", "module": "geoclip"}
+    assert signed_in.post("/api/worker/state", json=body, headers=worker).status_code == 204
+    assert shown()["found"] == 700
+    wrong = {"state": "idle", "module": None, "cache": CACHE | {"asked": -1}}
+    assert signed_in.post("/api/worker/state", json=wrong, headers=worker).status_code == 422
+
+
 def test_pause_for_a_while_ends_by_itself(library: dict[str, str], signed_in: TestClient) -> None:
     worker = start_worker(signed_in)
     schedule(signed_in)

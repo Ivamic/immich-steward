@@ -10,7 +10,7 @@ import asyncio
 import base64
 import binascii
 import secrets
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID
 
@@ -241,14 +241,39 @@ async def bye(worker: WorkerDep, db: DbDep) -> None:
     await worker_queue.say_goodbye(db, worker)
 
 
+class CacheSummary(BaseModel):
+    """The state of the worker's cache (D-264), shown on the Processing page. Sizes in MB."""
+
+    memory_mb: int = Field(ge=0)
+    memory_limit_mb: int = Field(ge=0)
+    disk_mb: int = Field(ge=0)
+    disk_limit_mb: int = Field(ge=0)
+    # As set for the worker: the disk gets less while free space is short.
+    disk_asked_mb: int = Field(ge=0)
+    # The disk turned out full: memory only until the worker starts again.
+    disk_full: bool = False
+    # Looked up in the cache, and found there: in the last hour, since the start (and of these,
+    # read from the disk).
+    asked_hour: int = Field(ge=0)
+    found_hour: int = Field(ge=0)
+    asked: int = Field(ge=0)
+    found: int = Field(ge=0)
+    from_disk: int = Field(ge=0)
+
+
 class StateRequest(BaseModel):
     state: Literal["idle", "busy", "downloading", "loading", "working"]
     module: str | None = Field(default=None, max_length=32)
+    # Workers from 0.16 send it once a minute at most, when it changed.
+    cache: CacheSummary | None = None
 
 
 @router.post("/state", status_code=204)
 async def state(body: StateRequest, worker: WorkerDep, db: DbDep) -> None:
-    """What the worker is doing now, for the people waiting for it (older workers never say)."""
+    """What the worker is doing now, for the people waiting for it (older workers never say),
+    and the state of its cache."""
+    if body.cache is not None:
+        worker.cache = body.cache.model_dump() | {"at": datetime.now(UTC).isoformat()}
     await worker_queue.set_state(db, worker, body.state, body.module)
 
 

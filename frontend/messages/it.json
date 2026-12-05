@@ -1055,5 +1055,15 @@
 	"partners_used": "Usato",
 	"partners_not_used": "Non usato",
 	"partners_use": "Usa come suggerimenti",
-	"partners_not_in_app": "Non ha effettuato l'accesso a Steward"
+	"partners_not_in_app": "Non ha effettuato l'accesso a Steward",
+	"size_mb": "{n} MB",
+	"size_gb": "{n} GB",
+	"workers_cache_label": "Cache",
+	"workers_cache_memory": "memoria {used} di {limit}",
+	"workers_cache_disk": "disco {used} di {limit}",
+	"workers_cache_disk_off": "disco spento",
+	"workers_cache_found_hour": "trovato {hour} nell'ultima ora, {total} dall'avvio",
+	"workers_cache_found_total": "trovato {total} dall'avvio",
+	"workers_cache_disk_limited": "disco più piccolo dei {asked} impostati: poco spazio libero",
+	"workers_cache_disk_full": "disco pieno: solo memoria fino al riavvio del worker"
 }

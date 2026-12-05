@@ -64,6 +64,8 @@ WORKING = "working"
 
 # Images to compare with, fetched at the same time.
 OTHERS_AT_ONCE = 6
+# The state of the cache goes to the core at most this often, and only when it changed (D-264).
+CACHE_EVERY_S = 60.0
 
 
 class GpuLost(Exception):
@@ -126,6 +128,9 @@ class Worker:
         self._reported: tuple[str, str | None] | None = None
         self._report_states = True
         self._goodbye: asyncio.Task[None] | None = None
+        # The summary of the cache the core has, and when it was sent (monotonic).
+        self._cache_sent: dict[str, Any] | None = None
+        self._cache_sent_at: float | None = None
 
     def stop(self) -> None:
         """Stops after the current job, but says goodbye at once: the core gives the job to
@@ -261,12 +266,16 @@ class Worker:
         )
 
     async def _report(self, state: str, module: str | None = None) -> None:
-        """Tells the core what the worker is doing, when that changes. Never fails the work."""
+        """Tells the core what the worker is doing, when that changes, and the state of its
+        cache once a minute when that changed. Never fails the work."""
         # After goodbye: any request would show the worker as connected again.
-        if not self._report_states or self._stop.is_set() or self._reported == (state, module):
+        if not self._report_states or self._stop.is_set():
+            return
+        cache = self._cache_due()
+        if self._reported == (state, module) and cache is None:
             return
         try:
-            await self._client.state(state, module)
+            await self._client.state(state, module, cache)
         except CoreRefused as exc:
             if exc.status == 404:
                 self._report_states = False  # an older core
@@ -277,6 +286,21 @@ class Worker:
             log.warning("cannot tell the core the state: %s", exc)
             return
         self._reported = (state, module)
+        if cache is not None:
+            self._cache_sent, self._cache_sent_at = cache, time.monotonic()
+
+    def _cache_due(self) -> dict[str, Any] | None:
+        """The summary of the cache, when a minute has passed since the last and it changed."""
+        if self._cache is None:
+            return None
+        now = time.monotonic()
+        if self._cache_sent_at is not None and now - self._cache_sent_at < CACHE_EVERY_S:
+            return None
+        summary = self._cache.summary()
+        if summary == self._cache_sent:
+            self._cache_sent_at = now
+            return None
+        return summary
 
     async def _process(self, job: LeasedJob) -> None:
         module = self._modules[job.module]

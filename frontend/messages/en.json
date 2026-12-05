@@ -1055,5 +1055,15 @@
 	"partners_used": "Used",
 	"partners_not_used": "Not used",
 	"partners_use": "Use as suggestions",
-	"partners_not_in_app": "Not signed in to Steward"
+	"partners_not_in_app": "Not signed in to Steward",
+	"size_mb": "{n} MB",
+	"size_gb": "{n} GB",
+	"workers_cache_label": "Cache",
+	"workers_cache_memory": "memory {used} of {limit}",
+	"workers_cache_disk": "disk {used} of {limit}",
+	"workers_cache_disk_off": "disk off",
+	"workers_cache_found_hour": "found {hour} in the last hour, {total} since the start",
+	"workers_cache_found_total": "found {total} since the start",
+	"workers_cache_disk_limited": "disk smaller than the {asked} set: little free space",
+	"workers_cache_disk_full": "disk full: memory only until the worker restarts"
 }

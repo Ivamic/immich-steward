@@ -278,6 +278,11 @@ class Worker(Base):
     # When it gets background jobs (`steward.schedule`): 7 days of 24 hour bits, Monday first,
     # by the clock of the server; None: always.
     schedule: Mapped[list[int] | None] = mapped_column(JSON().with_variant(JSONB(), "postgresql"))
+    # The last summary of its cache (`api.worker.CacheSummary` and when it came, D-264); None
+    # from workers before 0.16.
+    cache: Mapped[dict[str, Any] | None] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), nullable=True
+    )
 
     @property
     def enabled_modules(self) -> list[str]:

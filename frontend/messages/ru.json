@@ -1055,5 +1055,15 @@
 	"partners_used": "Используются",
 	"partners_not_used": "Не используются",
 	"partners_use": "Использовать как подсказки",
-	"partners_not_in_app": "Нет в Steward"
+	"partners_not_in_app": "Нет в Steward",
+	"size_mb": "{n} МБ",
+	"size_gb": "{n} ГБ",
+	"workers_cache_label": "Кеш",
+	"workers_cache_memory": "память {used} из {limit}",
+	"workers_cache_disk": "диск {used} из {limit}",
+	"workers_cache_disk_off": "диск выключен",
+	"workers_cache_found_hour": "найдено {hour} за час, {total} с запуска",
+	"workers_cache_found_total": "найдено {total} с запуска",
+	"workers_cache_disk_limited": "на диске меньше заданных {asked}: мало свободного места",
+	"workers_cache_disk_full": "диск заполнен: только память до перезапуска воркера"
 }

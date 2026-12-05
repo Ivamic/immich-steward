@@ -94,6 +94,8 @@ class WorkerOut(BaseModel):
     # The schedule lets it take background jobs now; and when that changes next.
     in_hours: bool = True
     hours_change_at: datetime | None = None
+    # The last summary of its cache (D-264): sizes in MB, lookups found; None from older workers.
+    cache: dict[str, Any] | None = None
 
 
 class ServerClock(BaseModel):
@@ -277,6 +279,7 @@ async def get_workers(
                 schedule=w.schedule,
                 in_hours=schedule.is_open(w.schedule, local_now),
                 hours_change_at=schedule.next_change(w.schedule, local_now),
+                cache=w.cache,
             )
             for w in workers
         ],

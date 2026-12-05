@@ -97,6 +97,42 @@ class Tally:
         return ", ".join(parts)
 
 
+class Hits:
+    """How often the cache had what was asked: since the start, and in the last hour (by the
+    minute), for the summary on the Processing page (D-264)."""
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._clock = clock
+        self._lock = threading.Lock()
+        self.asked = self.found = self.from_disk = 0
+        # Minute -> [asked, found]; the oldest first.
+        self._minutes: OrderedDict[int, list[int]] = OrderedDict()
+
+    def count(self, hit: bool, disk: bool = False) -> None:
+        minute = int(self._clock() // 60)
+        with self._lock:
+            self.asked += 1
+            self.found += int(hit)
+            self.from_disk += int(hit and disk)
+            entry = self._minutes.setdefault(minute, [0, 0])
+            entry[0] += 1
+            entry[1] += int(hit)
+            self._drop_old(minute)
+
+    def _drop_old(self, minute: int) -> None:
+        while self._minutes and next(iter(self._minutes)) <= minute - 60:
+            self._minutes.popitem(last=False)
+
+    def last_hour(self) -> tuple[int, int]:
+        """Asked and found in the last 60 minutes."""
+        with self._lock:
+            self._drop_old(int(self._clock() // 60))
+            return (
+                sum(asked for asked, _ in self._minutes.values()),
+                sum(found for _, found in self._minutes.values()),
+            )
+
+
 class FeatureCache:
     """Arrays by the image they were counted from: in memory and on the disk, each up to its
     limit in MB (0 turns it off). Safe to use from several threads."""
@@ -125,6 +161,7 @@ class FeatureCache:
         # Images of the locked folder in the current job (their digests).
         self._private: frozenset[str] = frozenset()
         self.tally = Tally()
+        self.hits = Hits()
         self._writes: queue.Queue[tuple[str, dict[str, Any]]] = queue.Queue(WRITES_WAITING)
         self._writer: threading.Thread | None = None
         if self._folder is not None:
@@ -133,6 +170,25 @@ class FeatureCache:
     @property
     def disk(self) -> Path | None:
         return self._folder
+
+    def summary(self) -> dict[str, Any]:
+        """The state of the cache for the Processing page (D-264): sizes in MB, whether the disk
+        got less than asked (little free space) or none (full), and the share found."""
+        asked_hour, found_hour = self.hits.last_hour()
+        with self._lock:
+            return {
+                "memory_mb": round(self._memory_size / MB),
+                "memory_limit_mb": self._memory_limit // MB,
+                "disk_mb": round(self._disk_size / MB) if self._folder is not None else 0,
+                "disk_limit_mb": self._disk_limit // MB if self._folder is not None else 0,
+                "disk_asked_mb": self._asked // MB,
+                "disk_full": self._disk_full,
+                "asked_hour": asked_hour,
+                "found_hour": found_hour,
+                "asked": self.hits.asked,
+                "found": self.hits.found,
+                "from_disk": self.hits.from_disk,
+            }
 
     def _open_folder(self, folder: Path) -> None:
         try:
@@ -221,10 +277,12 @@ class FeatureCache:
             if kept is not None:
                 self._memory.move_to_end(name)
                 self.tally.count(kind, True)
+                self.hits.count(True)
                 return kept[0]
             on_disk = self._folder is not None and name in self._files
         if not on_disk:
             self.tally.count(kind, False)
+            self.hits.count(False)
             return None
         arrays = self._read(name)
         with self._lock:
@@ -236,6 +294,7 @@ class FeatureCache:
             if arrays is not None:
                 self._remember(name, arrays)
         self.tally.count(kind, arrays is not None, disk=True)
+        self.hits.count(arrays is not None, disk=True)
         return arrays
 
     def put(self, kind: str, source: str, variant: str, arrays: dict[str, Any]) -> None:

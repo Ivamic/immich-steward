@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 import pytest
 from test_details import PairStub
-from test_runner import FakeCore, make_worker
+from test_runner import FakeCore, StubModule, make_worker
 
 import steward_worker.cache as cache_module
 from steward_worker.cache import FORMAT, MB, FeatureCache, digest
@@ -367,3 +367,34 @@ def test_street_takes_the_points_of_panorama_views_from_the_cache(tmp_path: Path
     assert module.compare(photo, [pano]) == first
     assert module._details._extractor.calls == calls
     assert first[0] is not None and first[0].view is not None and first[0].view < PANO_VIEWS
+
+
+def test_the_hits_of_the_last_hour_forget_older_minutes() -> None:
+    now = [0.0]
+    hits = cache_module.Hits(clock=lambda: now[0])
+    hits.count(True)
+    hits.count(False)
+    now[0] = 30 * 60
+    hits.count(True, disk=True)
+    assert hits.last_hour() == (3, 2)
+    now[0] = 61 * 60
+    assert hits.last_hour() == (1, 1)
+    assert (hits.asked, hits.found, hits.from_disk) == (3, 2, 1)
+
+
+def test_the_core_gets_the_state_of_the_cache_once_a_minute(tmp_path: Path) -> None:
+    core = FakeCore()
+    cache = FeatureCache(64, 0, None)
+    worker, _ = make_worker(core, StubModule(), cache=cache)
+
+    async def scenario() -> None:
+        await worker.run_once()  # idle: the summary goes with the first state
+        cache.put("points", "a", "v", {"x": np.zeros(4)})
+        cache.get("points", "a", "v")
+        await worker.run_once()  # within the minute: not again
+
+    asyncio.run(scenario())
+    assert core.states == [("idle", None)]
+    sent = core.caches[0]
+    assert sent is not None
+    assert (sent["memory_limit_mb"], sent["disk_limit_mb"], sent["asked"]) == (64, 0, 0)

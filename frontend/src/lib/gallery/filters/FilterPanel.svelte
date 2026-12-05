@@ -76,7 +76,10 @@
 		onsets,
 		onchange,
 		onfold,
-		onopen
+		onopen,
+		sheet = false,
+		total = null,
+		onclose
 	}: {
 		filter: GalleryFilter;
 		mode: FilterMode;
@@ -93,6 +96,11 @@
 		onchange: (filter: GalleryFilter) => void;
 		onfold: (folded: boolean) => void;
 		onopen: (sections: string[]) => void;
+		/** In the bottom sheet of a phone: never folded, closed instead, larger to touch. */
+		sheet?: boolean;
+		/** The photos the filter shows, on the button that closes the sheet. */
+		total?: number | null;
+		onclose?: () => void;
 	} = $props();
 
 	let query = $state('');
@@ -443,7 +451,7 @@
 	{/if}
 {/snippet}
 
-{#if folded}
+{#if folded && !sheet}
 	<aside class="panel strip" aria-label={m.filter_button()}>
 		<Tooltip text={m.filter_unfold()}>
 			<button
@@ -473,7 +481,7 @@
 		{/each}
 	</aside>
 {:else}
-	<aside class="panel" aria-label={m.filter_button()} bind:this={panel}>
+	<aside class="panel" class:sheet aria-label={m.filter_button()} bind:this={panel}>
 		<div class="head">
 			<h2>{m.filter_button()}</h2>
 			{#if changed}
@@ -485,16 +493,27 @@
 					{m.filter_reset()}
 				</button>
 			{/if}
-			<Tooltip text={m.filter_fold()}>
+			{#if sheet}
 				<button
 					type="button"
-					class="st-btn st-btn--ghost st-btn--sm"
-					aria-label={m.filter_fold()}
-					onclick={() => onfold(true)}
+					class="st-iconbtn"
+					aria-label={m.save_dismiss()}
+					onclick={() => onclose?.()}
 				>
-					<Icon name="panel-left-close" size={18} />
+					<Icon name="x" />
 				</button>
-			</Tooltip>
+			{:else}
+				<Tooltip text={m.filter_fold()}>
+					<button
+						type="button"
+						class="st-btn st-btn--ghost st-btn--sm"
+						aria-label={m.filter_fold()}
+						onclick={() => onfold(true)}
+					>
+						<Icon name="panel-left-close" size={18} />
+					</button>
+				</Tooltip>
+			{/if}
 		</div>
 		<label class="st-input st-input--sm find">
 			<Icon name="search" size={14} />
@@ -511,7 +530,7 @@
 					}
 				}}
 			/>
-			<kbd class="key">/</kbd>
+			{#if !sheet}<kbd class="key">/</kbd>{/if}
 		</label>
 
 		{#if query.trim()}
@@ -614,6 +633,15 @@
 				</section>
 			{/each}
 		{/if}
+		{#if sheet}
+			<div class="apply">
+				<button type="button" class="st-btn st-btn--primary st-btn--lg" onclick={() => onclose?.()}>
+					{total === null
+						? m.filter_sheet_show_any()
+						: m.filter_sheet_show({ count: number.format(total) })}
+				</button>
+			</div>
+		{/if}
 	</aside>
 {/if}
 
@@ -666,6 +694,43 @@
 		font-size: 0.625rem;
 		line-height: 1rem;
 		text-align: center;
+	}
+	/* The bottom sheet of a phone: the whole width, things large enough for a finger (44 px). */
+	.panel.sheet {
+		position: static;
+		width: 100%;
+		height: auto;
+		min-height: 0;
+		flex: 1 1 auto;
+		padding-bottom: 0;
+		border: 0;
+	}
+	.sheet .title,
+	.sheet .row,
+	.sheet .show {
+		min-height: 44px;
+	}
+	.sheet :global(.st-seg--xs > button),
+	.sheet :global(.st-seg > button),
+	.sheet .orientation,
+	.sheet :global(.st-chip),
+	.sheet :global(.st-input--sm) {
+		min-height: 44px;
+	}
+	.sheet .orientation {
+		width: 3rem;
+	}
+	.apply {
+		position: sticky;
+		bottom: 0;
+		margin-inline: calc(var(--space-3) * -1);
+		margin-top: auto;
+		padding: var(--space-3);
+		border-top: var(--border-width) solid var(--color-border);
+		background: var(--color-surface);
+	}
+	.apply button {
+		width: 100%;
 	}
 	.head {
 		display: flex;

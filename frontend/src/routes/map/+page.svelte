@@ -23,6 +23,10 @@
 	import { defaultFilter, filterFromUrl, filterToUrl } from '#lib/gallery/filter.js';
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
 	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
+	import FilterSheet from '#lib/gallery/filters/FilterSheet.svelte';
+	import TypeSwitch from '#lib/gallery/filters/TypeSwitch.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import type { ComponentProps } from 'svelte';
 	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
 	import { chips } from '#lib/gallery/filters/panel.js';
 	import { nearScreen } from '#lib/gallery/nearScreen.js';
@@ -35,7 +39,6 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { mode } from '#lib/mode.svelte.js';
 	import Icon from '#lib/ui/Icon.svelte';
-	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -59,11 +62,6 @@
 	let options = $state<FilterOptions>(NO_OPTIONS);
 	const period = $derived(periodLabel(filter));
 	const on = $derived(chips(filter, 'map', chipNames(options, period)));
-	const types = [
-		['all', m.filter_type_all],
-		['image', m.filter_type_image],
-		['video', m.filter_type_video]
-	] as const;
 	accountSettings.load();
 
 	// The panel folds and opens its sections as in the gallery of the mode (D-289).
@@ -313,44 +311,36 @@
 			closePlace();
 		}
 	}
+
+	// The filter panel: beside the photos, or on a phone in a sheet from the bottom (D-276).
+	const phone = new MediaQuery('max-width: 40rem');
+	const panelProps = $derived<ComponentProps<typeof FilterPanel>>({
+		filter,
+		mode: 'map',
+		options,
+		counts: null,
+		folded,
+		open: accountSettings.values.filter_sections,
+		periodLabel: period,
+		sets: [],
+		onsets: () => {},
+		onchange: changeFilter,
+		onfold: fold,
+		onopen: (sections) => accountSettings.change({ filter_sections: sections as never })
+	});
 </script>
 
 <svelte:window {onkeydown} />
 
 <div class="page">
-	<FilterPanel
-		{filter}
-		mode="map"
-		{options}
-		counts={null}
-		{folded}
-		open={accountSettings.values.filter_sections}
-		periodLabel={period}
-		sets={[]}
-		onsets={() => {}}
-		onchange={changeFilter}
-		onfold={fold}
-		onopen={(sections) => accountSettings.change({ filter_sections: sections as never })}
-	/>
+	{#if !phone.current}<FilterPanel {...panelProps} />{/if}
 	<div class="main">
 		<div class="bars" bind:offsetHeight={filterHeight}>
 			<div class="view">
-				<Tooltip text={m.filter_type_hint()} below>
-					<div class="st-seg" role="radiogroup" aria-label={m.filter_type()}>
-						{#each types as [value, label] (value)}
-							<button
-								type="button"
-								role="radio"
-								aria-checked={filter.type === value}
-								onclick={() => changeFilter({ ...filter, type: value })}
-							>
-								{label()}
-							</button>
-						{/each}
-					</div>
-				</Tooltip>
+				{#if phone.current}<FilterSheet {...panelProps} total={photosInView} />{/if}
+				<TypeSwitch {filter} compact={phone.current} onchange={changeFilter} />
 				<span class="grow"></span>
-				{#if photosInView !== null}
+				{#if photosInView !== null && !phone.current}
 					<span class="total">{m.gallery_total({ count: count(photosInView) })}</span>
 				{/if}
 			</div>
@@ -524,6 +514,16 @@
 	}
 	.grow {
 		flex-grow: 1;
+	}
+	/* A phone: the filters and the type in one row, the edges narrower (D-276). */
+	@media (max-width: 40rem) {
+		.main {
+			padding-inline: var(--space-3);
+		}
+		.bars {
+			margin-inline: calc(var(--space-3) * -1);
+			padding-inline: var(--space-3);
+		}
 	}
 	.bad {
 		color: var(--color-danger-text);

@@ -15,6 +15,10 @@
 	import { errorMessage } from '#lib/errors.js';
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
 	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
+	import FilterSheet from '#lib/gallery/filters/FilterSheet.svelte';
+	import TypeSwitch from '#lib/gallery/filters/TypeSwitch.svelte';
+	import { MediaQuery } from 'svelte/reactivity';
+	import type { ComponentProps } from 'svelte';
 	import { chips } from '#lib/gallery/filters/panel.js';
 	import { nearestMonth, nearestPhoto } from '#lib/gallery/anchor.js';
 	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
@@ -100,11 +104,6 @@
 	const period = $derived(periodLabel(filter));
 	const on = $derived(chips(filter, mode.current, chipNames(options, period)));
 	const oldest = $derived(filter.order === 'oldest');
-	const types = [
-		['all', m.filter_type_all],
-		['image', m.filter_type_image],
-		['video', m.filter_type_video]
-	] as const;
 	const query = $derived(filterToUrl(filter));
 	const total = $derived(months?.reduce((sum, b) => sum + b.count, 0) ?? null);
 	// Nothing left to do, rather than nothing matching a narrowed filter.
@@ -304,44 +303,36 @@
 		const query = filterToUrl(next);
 		goto(resolve(`/${at ? atPhoto(query, at) : query}`), { replace: true, reset: false });
 	}
+
+	// The filter panel: beside the photos, or on a phone in a sheet from the bottom (D-276).
+	const phone = new MediaQuery('max-width: 40rem');
+	const panelProps = $derived<ComponentProps<typeof FilterPanel>>({
+		filter,
+		mode: mode.current,
+		options,
+		counts,
+		folded,
+		open: accountSettings.values.filter_sections,
+		periodLabel: period,
+		sets: accountSettings.values.filter_sets,
+		onsets: (sets) => accountSettings.change({ filter_sets: sets }),
+		onchange: changeFilter,
+		onfold: fold,
+		onopen: (sections) => accountSettings.change({ filter_sections: sections as never })
+	});
 </script>
 
 <svelte:window {onkeydown} />
 
 <div class="gallery">
-	<FilterPanel
-		{filter}
-		mode={mode.current}
-		{options}
-		{counts}
-		{folded}
-		open={accountSettings.values.filter_sections}
-		periodLabel={period}
-		sets={accountSettings.values.filter_sets}
-		onsets={(sets) => accountSettings.change({ filter_sets: sets })}
-		onchange={changeFilter}
-		onfold={fold}
-		onopen={(sections) => accountSettings.change({ filter_sections: sections as never })}
-	/>
+	{#if !phone.current}<FilterPanel {...panelProps} />{/if}
 	<div class="main">
 		<div class="bars" bind:offsetHeight={filterHeight}>
 			<div class="view">
-				<Tooltip text={m.filter_type_hint()} below>
-					<div class="st-seg" role="radiogroup" aria-label={m.filter_type()}>
-						{#each types as [value, label] (value)}
-							<button
-								type="button"
-								role="radio"
-								aria-checked={filter.type === value}
-								onclick={() => changeFilter({ ...filter, type: value })}
-							>
-								{label()}
-							</button>
-						{/each}
-					</div>
-				</Tooltip>
+				{#if phone.current}<FilterSheet {...panelProps} {total} />{/if}
+				<TypeSwitch {filter} compact={phone.current} onchange={changeFilter} />
 				<span class="grow"></span>
-				{#if total !== null}
+				{#if total !== null && !phone.current}
 					<span class="total"
 						>{m.gallery_total({ count: new Intl.NumberFormat().format(total) })}</span
 					>
@@ -349,11 +340,16 @@
 				<Tooltip text={oldest ? m.gallery_order_to_newest() : m.gallery_order_to_oldest()} below>
 					<button
 						type="button"
-						class="st-btn st-btn--ghost st-btn--sm"
+						class="st-btn st-btn--ghost st-btn--sm order"
+						aria-label={phone.current
+							? oldest
+								? m.gallery_order_oldest()
+								: m.gallery_order_newest()
+							: undefined}
 						onclick={() => changeFilter({ ...filter, order: oldest ? 'newest' : 'oldest' })}
 					>
 						<Icon name="arrow-down-up" size={14} />
-						{oldest ? m.gallery_order_oldest() : m.gallery_order_newest()}
+						{#if !phone.current}{oldest ? m.gallery_order_oldest() : m.gallery_order_newest()}{/if}
 					</button>
 				</Tooltip>
 			</div>
@@ -523,5 +519,23 @@
 	}
 	.error {
 		color: var(--color-danger-text);
+	}
+	/* A phone: the filters, the type and the order in one row, the edges narrower (D-276). */
+	@media (max-width: 40rem) {
+		.main {
+			padding-inline: var(--space-3);
+		}
+		.bars {
+			margin-inline: calc(var(--space-3) * -1);
+			padding-inline: var(--space-3);
+		}
+		.view {
+			flex-wrap: nowrap;
+		}
+		.order {
+			min-width: 44px;
+			min-height: 44px;
+			justify-content: center;
+		}
 	}
 </style>

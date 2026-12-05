@@ -20,7 +20,7 @@ The filters of the gallery in a panel of their own.
 - **Sets:** ready ones in Work (a place can be set, problems, without location with people) and
   your own, saved under a name, with their number of photos.
 - **New filters:** orientation (landscape, portrait, square), several cameras at once, **Not in an
-  album**, vehicles, *Any confident hint*, the period by a preset or a year of the library; in
+  album**, vehicles, *At least one of the hints below*, the period by a preset or a year of the library; in
   View, all photos / with a location / without one. Albums shared with you show their owner.
 - **To do** shows the number of photos of each group under the other filters.
 - **The first visit** asks whether to open View or Work.

@@ -54,7 +54,7 @@ filtered, the default) and **only** (show only these photos).
 - **To do** (Work): *Without location*, *With location*, *Skipped*, *Not applicable*, each with its
   number of photos under the other filters. Several can be ticked at once, e.g. *Without
   location* and *Skipped* in one timeline.
-- **Hints** (Work): *Any confident hint* (any of the four below), *Confident GeoCLIP guess*
+- **Hints** (Work): *At least one of the hints below* (any of the four under it), *Confident GeoCLIP guess*
   (GeoCLIP is fairly sure where the photo was taken), *Similar photo with a location* (a photo
   that looks confidently like it has a location: the same street, house or view), *Confirmed by
   details* (see [below](#confirmed-by-details)) and *Located photo nearby* (a photo with a

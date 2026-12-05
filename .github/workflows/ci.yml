@@ -78,6 +78,9 @@ jobs:
       - run: pnpm test
       - run: pnpm check:licenses
       - run: pnpm build
+      # End-to-end: the built app in Chromium, its core answered in the browser (e2e/fake-api.ts).
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
 
   image:
     name: Docker image

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The core as the browser sees it, for the end-to-end tests: a small library kept in memory and
+// the requests the gallery makes answered from it. The tests run the built app alone, without a
+// core, a database or Immich.
+import type { Page, Route } from '@playwright/test';
+
+export interface FakePhoto {
+	id: string;
+	local_taken_at: string;
+	type: 'IMAGE' | 'VIDEO';
+	people: boolean;
+	camera: string;
+	width: number;
+	height: number;
+}
+
+const CAMERAS = ['Canon|EOS R6', 'Apple|iPhone 15'];
+
+/** Three months of photos, one a day at noon, newest first: every third one with people, every
+ * tenth a video, the cameras taking turns. */
+export function library(): FakePhoto[] {
+	const photos: FakePhoto[] = [];
+	for (const [month, days] of [
+		['2024-08', 31],
+		['2024-07', 31],
+		['2024-06', 30]
+	] as const) {
+		for (let day = days; day >= 1; day--) {
+			const n = photos.length;
+			photos.push({
+				id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+				local_taken_at: `${month}-${String(day).padStart(2, '0')}T12:00:00`,
+				type: n % 10 === 9 ? 'VIDEO' : 'IMAGE',
+				people: n % 3 === 0,
+				camera: CAMERAS[n % 2],
+				width: n % 4 === 0 ? 3000 : 4000,
+				height: n % 4 === 0 ? 4000 : 3000
+			});
+		}
+	}
+	return photos;
+}
+
+const SETTINGS = {
+	gallery_tooltip: true,
+	video_sound: false,
+	groups_similarity: 0.47,
+	groups_core_neighbors: 3,
+	groups_mutual: true,
+	trash_auto: true,
+	trash_auto_marks: 3,
+	trash_auto_similarity: 0.5,
+	details_confirmed_from: 100,
+	details_masked_from: 80,
+	masks_enabled: true,
+	masks_groups: ['person', 'animal'],
+	details_first: true,
+	details_candidates_auto: 20,
+	details_candidates_manual: 5,
+	street_shown: false,
+	ui_mode: 'work',
+	ui_mode_chosen: true,
+	filter_folded_work: false,
+	filter_folded_view: true,
+	filter_sections: ['todo', 'hints', 'content'],
+	filter_sets: []
+};
+
+/** The photos the filter of the address keeps: the type, the cameras, people, orientation. */
+function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
+	const type = params.get('type');
+	const cameras = params.getAll('camera');
+	const people = params.get('people');
+	const orientations = params.getAll('orientation');
+	return photos.filter(
+		(p) =>
+			(!type || type === 'all' || p.type === type.toUpperCase()) &&
+			(!cameras.length || cameras.includes(p.camera)) &&
+			(people !== 'only' || p.people) &&
+			(people !== 'without' || !p.people) &&
+			(!orientations.length ||
+				orientations.includes(p.width >= p.height ? 'landscape' : 'portrait'))
+	);
+}
+
+function item(p: FakePhoto) {
+	const [make, model] = p.camera.split('|');
+	return {
+		id: p.id,
+		local_taken_at: p.local_taken_at,
+		type: p.type,
+		file_name: `${p.id.slice(-4)}.jpg`,
+		has_location: false,
+		geoclip_confident: false,
+		similar_confident: false,
+		details_confirmed: false,
+		nearby: null,
+		width: p.width,
+		height: p.height,
+		camera_make: make,
+		camera_model: model,
+		version: null
+	};
+}
+
+// A grey square: what a tile shows.
+const PIXEL = Buffer.from(
+	'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#888"/></svg>'
+);
+
+/** Answers the requests of the app to the core from the library; what it does not know is 404. */
+export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
+	const settings: Record<string, unknown> = { ...SETTINGS };
+	const json = (route: Route, body: unknown, status = 200) =>
+		route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+
+	await page.route('**/api/**', async (route) => {
+		const url = new URL(route.request().url());
+		const path = url.pathname;
+		const method = route.request().method();
+		const params = url.searchParams;
+
+		if (path === '/api/auth/me')
+			return json(route, { id: 'u1', name: 'Test', email: 't@example.org' });
+		if (path === '/api/settings' && method === 'GET') return json(route, settings);
+		if (path === '/api/settings' && method === 'PUT') {
+			Object.assign(settings, route.request().postDataJSON());
+			return json(route, settings);
+		}
+		if (path === '/api/locked') {
+			return json(route, {
+				connected: false,
+				connected_at: null,
+				open: false,
+				idle_minutes: 10,
+				blocked_until: null
+			});
+		}
+		if (path === '/api/assets/filter-options') {
+			return json(route, {
+				cameras: CAMERAS.map((value) => {
+					const [make, model] = value.split('|');
+					return { value, make, model, count: photos.filter((p) => p.camera === value).length };
+				}),
+				albums: [],
+				years: [{ year: 2024, count: photos.length }],
+				failed_modules: [],
+				nearby_minutes: 15
+			});
+		}
+		if (path === '/api/assets/months') {
+			const months = new Map<string, number[]>();
+			for (const p of filtered(photos, params)) {
+				const month = p.local_taken_at.slice(0, 7);
+				months.set(month, [...(months.get(month) ?? []), 1]);
+			}
+			const buckets = [...months].map(([month, days]) => ({
+				month,
+				count: days.length,
+				days
+			}));
+			if (params.get('order') === 'oldest') buckets.reverse();
+			return json(route, buckets);
+		}
+		if (path === '/api/assets/counts') {
+			const all = filtered(photos, params).length;
+			return json(route, { todo: all, with: 0, skipped: 0, not_applicable: 0 });
+		}
+		if (path === '/api/assets' && params.get('month')) {
+			const month = params.get('month');
+			const items = filtered(photos, params)
+				.filter((p) => p.local_taken_at.startsWith(month!))
+				.map(item);
+			if (params.get('order') === 'oldest') items.reverse();
+			return json(route, items);
+		}
+		const thumbnail = path.match(/^\/api\/assets\/([^/]+)\/thumbnail$/);
+		if (thumbnail) return route.fulfill({ contentType: 'image/svg+xml', body: PIXEL });
+		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
+		if (asset) {
+			const p = photos.find((photo) => photo.id === asset[1]);
+			return p ? json(route, item(p)) : json(route, { code: 'not_found' }, 404);
+		}
+		return json(route, { code: 'not_found' }, 404);
+	});
+}

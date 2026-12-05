@@ -24,3 +24,7 @@ vite.config.ts.timestamp-*
 
 # Paraglide output (generated from messages/)
 /src/lib/paraglide
+
+# Playwright
+/test-results
+/playwright-report

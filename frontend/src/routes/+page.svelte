@@ -16,6 +16,7 @@
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
 	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
 	import { chips } from '#lib/gallery/filters/panel.js';
+	import { nearestMonth, nearestPhoto } from '#lib/gallery/anchor.js';
 	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import PauseBar from '#lib/PauseBar.svelte';
@@ -221,15 +222,21 @@
 
 	/** Scrolls to the month of the photo, then, once its photos are there, to the photo. A large
 	 * month takes a while to load, and the months above it change their height as they load: the
-	 * month is kept in view meanwhile, until the photo is there, the month came without it, or
-	 * the user scrolls. */
+	 * month is kept in view meanwhile, until the photo is there or the user scrolls. A photo the
+	 * filter leaves out: the photo taken closest to it, in its month or the one after (D-288). */
 	async function scrollToPhoto(id: string) {
-		let month: string;
+		let taken: string;
 		try {
-			month = (await getAsset(id, filter)).local_taken_at.slice(0, 7);
+			taken = (await getAsset(id, filter)).local_taken_at;
 		} catch {
 			return; // e.g. the photo was deleted: the timeline stays at the top
 		}
+		const month = nearestMonth(
+			(months ?? []).map((bucket) => bucket.month),
+			taken.slice(0, 7),
+			filter.order === 'oldest'
+		);
+		if (!month) return;
 		await tick();
 		const place = (el: Element) =>
 			window.scrollBy({
@@ -247,13 +254,19 @@
 					await keepInPlace(tile, place, still);
 					return;
 				}
-				// The month came without the photo (another filter): its start is as close as it
-				// gets. Its tiles are drawn a frame after it comes: looked for once more first.
+				// The month came without the photo (another filter): the photo taken closest to it.
+				// Its tiles are drawn a frame after it comes: looked for once more first.
 				if (loaded.has(month)) {
 					await tick();
 					await new Promise((done) => requestAnimationFrame(() => done(null)));
-					if (!timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`)) return;
-					continue;
+					if (timeline?.querySelector(`[data-asset="${CSS.escape(id)}"]`)) continue;
+					const near = nearestPhoto(loaded.get(month) ?? [], taken);
+					const tile = near && timeline?.querySelector(`[data-asset="${CSS.escape(near.id)}"]`);
+					if (tile) {
+						place(tile);
+						await keepInPlace(tile, place, still);
+					}
+					return;
 				}
 				const off = section.getBoundingClientRect().top - window.innerHeight * AT_SCREEN_SHARE;
 				if (Math.abs(off) > 8) place(section);
@@ -285,8 +298,11 @@
 		}
 	}
 
+	/** A new filter: the gallery stays at the photo on screen (D-288), unless it was at the top. */
 	function changeFilter(next: GalleryFilter) {
-		goto(resolve(`/${filterToUrl(next)}`), { replace: true, reset: false });
+		const at = window.scrollY > 0 ? (topPhoto() ?? lastTop) : null;
+		const query = filterToUrl(next);
+		goto(resolve(`/${at ? atPhoto(query, at) : query}`), { replace: true, reset: false });
 	}
 </script>
 

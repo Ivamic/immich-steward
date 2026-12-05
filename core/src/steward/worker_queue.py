@@ -6,6 +6,7 @@ or extend the lease before it ends. A job whose lease ran out goes back to the q
 that disappears (laptop closed) delays the job but never loses it.
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -196,6 +197,35 @@ async def enqueue_pairs(
 
 def has_gpu(worker: Worker) -> bool:
     return worker.device.startswith("cuda")
+
+
+async def taken_by_gpu(
+    db: AsyncSession,
+    worker: Worker,
+    within: timedelta,
+    able: Callable[[Worker, str], bool] = lambda _worker, _module: True,
+) -> frozenset[str]:
+    """The pair modules whose jobs started by hand another worker with a GPU takes now: one
+    connected (as on the Processing page), with the module on and within its hours (D-265).
+    `able`: whether that worker can run the module at all (masks need a recent worker)."""
+    if has_gpu(worker):
+        return frozenset()
+    zone, _ = schedule.server_zone()
+    now = datetime.now(UTC)
+    taken: set[str] = set()
+    for other in await active_workers(db, within):
+        if other.id == worker.id or not has_gpu(other):
+            continue
+        if not schedule.is_open(other.schedule, now.astimezone(zone)):
+            continue
+        for module in PAIR_MODULES:
+            if (
+                module in (other.modules or [])
+                and module not in (other.disabled_modules or [])
+                and able(other, module)
+            ):
+                taken.add(module)
+    return frozenset(taken)
 
 
 def others_of(job: Job) -> list[str]:
@@ -655,12 +685,19 @@ async def set_state(db: AsyncSession, worker: Worker, state: str, module: str | 
     await db.commit()
 
 
-async def lease(db: AsyncSession, worker: Worker, modules: list[str], lease_s: int) -> Lease | None:
+async def lease(
+    db: AsyncSession,
+    worker: Worker,
+    modules: list[str],
+    lease_s: int,
+    gpu_elsewhere: frozenset[str] = frozenset(),
+) -> Lease | None:
     """Takes the most urgent job of the given modules, including ones whose lease ran out.
 
     Runs started by hand come first; then the modules in the order the worker lists them (so a
     worker short of memory can finish one module's queue before it loads the next model).
-    Background jobs of paused modules stay in the queue.
+    Background jobs of paused modules stay in the queue. `gpu_elsewhere`: the pair modules a
+    worker with a GPU takes now (`taken_by_gpu`): a worker without one leaves them to it.
     """
     # Not the modules turned off for it on the Processing page.
     modules = [m for m in modules if m not in (worker.disabled_modules or [])]
@@ -668,11 +705,15 @@ async def lease(db: AsyncSession, worker: Worker, modules: list[str], lease_s: i
         await db.commit()
         return None
     # Comparing a photo with twenty others takes a couple of seconds on a GPU and most of a
-    # minute on a CPU: without a GPU a worker takes only the comparisons started by hand.
+    # minute on a CPU: without a GPU a worker takes only the comparisons started by hand, and
+    # those only while no worker with a GPU is there to take them (D-265).
     heavy = (
         true()
         if has_gpu(worker)
-        else or_(Job.module_id.not_in(PAIR_MODULES), Job.priority >= PRIORITY_USER)
+        else or_(
+            Job.module_id.not_in(PAIR_MODULES),
+            and_(Job.priority >= PRIORITY_USER, Job.module_id.not_in(sorted(gpu_elsewhere))),
+        )
     )
     module_order = case({module: i for i, module in enumerate(modules)}, value=Job.module_id)
     paused = await paused_modules(db)

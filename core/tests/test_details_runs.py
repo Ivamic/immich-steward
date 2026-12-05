@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """When the comparisons of details run: by themselves on a GPU, by hand anywhere (D-226)."""
 
+from datetime import UTC
 from typing import Any
 from uuid import UUID
 
@@ -13,7 +14,7 @@ from test_embeddings import AUTH, encoded, run_module, start_worker
 from test_similar_search import ROME, library, similar_to_query  # noqa: F401
 from test_worker_api import db_call
 
-from steward import details, worker_queue
+from steward import details, schedule, worker_queue
 from steward.api.worker import PROTOCOL_VERSION
 from steward.models import Asset, Job, ModuleRun
 
@@ -148,6 +149,41 @@ def test_a_comparison_started_by_hand_runs_on_any_worker(
         library[name]
         for name in ("set-by-app.jpg", "kotor.jpg", "kotor-near.jpg", "budva.jpg", "paris.jpg")
     ]
+
+
+def test_a_comparison_started_by_hand_waits_for_the_worker_with_a_gpu(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(schedule, "server_zone", lambda: (UTC, "UTC"))
+    query = library["query.jpg"]
+    laptop = worker_on(signed_in, "cuda", "laptop")
+    server = worker_on(signed_in, "cpu", "server")
+    assert signed_in.post(f"/api/assets/{query}/modules/details/run").is_success
+
+    # The server asks first, but the laptop does it in a second rather than a minute (D-265).
+    assert lease(signed_in, server).status_code == 204
+
+    # Out of its hours the laptop is not at work: the server takes it.
+    closed = {"schedule": [0] * 7}
+    url = f"/api/library/workers/{laptop['X-Worker-Id']}/schedule"
+    assert signed_in.put(url, json=closed).status_code == 204
+    assert lease(signed_in, server).json()["asset_id"] == query
+
+
+def test_a_comparison_started_by_hand_goes_to_any_worker_once_the_gpu_is_gone(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    query = library["query.jpg"]
+    laptop = worker_on(signed_in, "cuda", "laptop")
+    server = worker_on(signed_in, "cpu", "server")
+    assert signed_in.post(f"/api/assets/{query}/modules/details/run").is_success
+    assert lease(signed_in, server).status_code == 204
+
+    assert signed_in.post("/api/worker/bye", headers=laptop).status_code == 204
+    assert lease(signed_in, server).json()["asset_id"] == query
 
 
 def test_started_by_hand_it_goes_before_the_queue_and_keeps_the_longer_list(

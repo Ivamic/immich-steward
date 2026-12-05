@@ -259,9 +259,19 @@ async def lease(
     """The next job for the worker's modules, or 204 when there is nothing to do."""
     modules = body.modules
     # A worker before 0.15 cannot mask: while masks are on, it compares no details (D-256).
-    if masks.DETAILS in modules and not masks.masking_worker(worker) and await masks.any_on(db):
+    masked = masks.DETAILS in modules and await masks.any_on(db)
+    if masked and not masks.masking_worker(worker):
         modules = [m for m in modules if m != masks.DETAILS]
-    leased = await worker_queue.lease(db, worker, modules, settings.worker_lease_seconds)
+
+    def able(other: Worker, module: str) -> bool:
+        return module != masks.DETAILS or not masked or masks.masking_worker(other)
+
+    gpu_elsewhere = await worker_queue.taken_by_gpu(
+        db, worker, timedelta(minutes=settings.worker_active_minutes), able
+    )
+    leased = await worker_queue.lease(
+        db, worker, modules, settings.worker_lease_seconds, gpu_elsewhere
+    )
     if leased is None:
         return Response(status_code=204)
     assert leased.job.module_id is not None

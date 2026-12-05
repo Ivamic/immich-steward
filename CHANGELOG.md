@@ -39,6 +39,10 @@ The filters of the gallery in a panel of their own.
 - **The log of the matching of details** says how many photos each pass looked at, not only how
   many it queued.
 
+### Fixed
+
+- **The title of the browser tab** no longer stays "About" after leaving that page.
+
 ## [0.16.0] - 2026-12-05
 
 Photos of partners as suggestions, and faster matching of details.

@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- A filter chip that opens a small panel with the filter's fields. When the filter is set the
-     chip is highlighted and shows a clear button. The panel closes on a click outside and on Esc. -->
+     chip is highlighted and shows a clear button. The panel closes on a click outside and on Esc.
+     `inline`: the panel opens below the chip in the flow (in a side panel that scrolls, where a
+     floating one would be cut off). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
@@ -12,6 +14,7 @@
 		active = false,
 		clearLabel,
 		onclear,
+		inline = false,
 		children
 	}: {
 		label: string;
@@ -19,6 +22,8 @@
 		active?: boolean;
 		clearLabel?: string;
 		onclear?: () => void;
+		/** Opens in the flow, as wide as its place. */
+		inline?: boolean;
 		children: Snippet;
 	} = $props();
 
@@ -39,34 +44,36 @@
 
 <svelte:window onpointerdown={closeOutside} onkeydown={closeOnEscape} />
 
-<div class="wrap" bind:this={root}>
-	<button
-		type="button"
-		class="st-chip"
-		aria-pressed={active}
-		aria-expanded={open}
-		onclick={() => (open = !open)}
-	>
-		{#if icon}<Icon name={icon} size={14} />{/if}
-		<span class="st-chip__text">{label}</span>
-		{#if active && onclear}
-			<!-- A nested button is not allowed; the clear icon is a separate control below. -->
-			<span class="clear-space"></span>
-		{:else}
-			<Icon name="chevron-down" size={14} />
-		{/if}
-	</button>
-	{#if active && onclear}
+<div class="wrap" class:inline bind:this={root}>
+	<div class="trigger">
 		<button
 			type="button"
-			class="clear"
-			aria-label={clearLabel}
-			title={clearLabel}
-			onclick={onclear}
+			class="st-chip"
+			aria-pressed={active}
+			aria-expanded={open}
+			onclick={() => (open = !open)}
 		>
-			<Icon name="x" size={12} />
+			{#if icon}<Icon name={icon} size={14} />{/if}
+			<span class="st-chip__text">{label}</span>
+			{#if active && onclear}
+				<!-- A nested button is not allowed; the clear icon is a separate control below. -->
+				<span class="clear-space"></span>
+			{:else}
+				<Icon name="chevron-down" size={14} />
+			{/if}
 		</button>
-	{/if}
+		{#if active && onclear}
+			<button
+				type="button"
+				class="clear"
+				aria-label={clearLabel}
+				title={clearLabel}
+				onclick={onclear}
+			>
+				<Icon name="x" size={12} />
+			</button>
+		{/if}
+	</div>
 	{#if open}
 		<div class="panel st-menu">
 			{@render children()}
@@ -79,6 +86,29 @@
 		position: relative;
 		display: inline-flex;
 		align-items: center;
+	}
+	.trigger {
+		position: relative;
+		display: inline-flex;
+		align-items: center;
+	}
+	.inline {
+		flex-direction: column;
+		align-items: stretch;
+		width: 100%;
+	}
+	.inline .trigger,
+	.inline .st-chip {
+		width: 100%;
+	}
+	.inline .st-chip__text {
+		flex-grow: 1;
+		text-align: start;
+	}
+	.inline .panel {
+		position: static;
+		min-width: 0;
+		margin-top: var(--space-1);
 	}
 	.clear-space {
 		width: 0.75rem;

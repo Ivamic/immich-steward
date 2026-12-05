@@ -267,6 +267,12 @@ def test_gallery_filter_for_confident_geoclip_guesses(
     assert marked["todo1.jpg"] is True
     assert marked["todo2.jpg"] is False  # not confident enough
     assert marked["gps.jpg"] is False  # already located
+    # Any confident hint, and the photos without one (D-289).
+    hinted = signed_in.get("/api/assets", params={"month": "2024-05", "hinted": "only"}).json()
+    assert [item["file_name"] for item in hinted] == ["todo1.jpg"]
+    rest = signed_in.get("/api/assets", params={"month": "2024-05", "hinted": "without"}).json()
+    assert "todo1.jpg" not in {item["file_name"] for item in rest}
+    assert {item["file_name"] for item in rest} | {"todo1.jpg"} == set(marked)
 
 
 def test_automatic_runs_take_accounts_in_turns(

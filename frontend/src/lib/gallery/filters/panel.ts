@@ -61,6 +61,7 @@ export type Entry =
 
 export const ENTRIES: readonly Entry[] = [
 	...SHOW_CATEGORIES.map((key): Entry => ({ kind: 'show', key, section: 'todo' })),
+	{ kind: 'mark', key: 'hinted', section: 'hints' },
 	{ kind: 'mark', key: 'geoclip_confident', section: 'hints', color: 'var(--module-2)' },
 	{ kind: 'mark', key: 'similar_confident', section: 'hints', color: 'var(--module-3)' },
 	{ kind: 'mark', key: 'details_confirmed', section: 'hints', color: 'var(--module-5)' },
@@ -96,6 +97,7 @@ const SHOW_HINT: Record<ShowCategory, () => string> = {
 	not_applicable: m.filter_view_not_applicable_hint
 };
 const MARK_LABEL: Record<Mark, () => string> = {
+	hinted: m.filter_hinted,
 	geoclip_confident: m.filter_geoclip_confident,
 	similar_confident: m.filter_similar_confident,
 	details_confirmed: m.filter_details_confirmed,
@@ -136,6 +138,7 @@ export function entryHint(entry: Entry, context: PanelContext): string {
 			return entry.key === 'orientation' ? m.filter_orientation_hint() : '';
 		case 'mark':
 			return {
+				hinted: m.filter_hinted_hint,
 				geoclip_confident: m.filter_geoclip_confident_hint,
 				similar_confident: m.filter_similar_confident_hint,
 				details_confirmed: m.filter_details_confirmed_hint,
@@ -191,6 +194,28 @@ export function sectionCount(section: SectionId, filter: GalleryFilter, mode: Ui
 		entries.some((e) => e.kind === 'show') &&
 		filter.show.join() !== defaultFilterOf(mode).show.join();
 	return on + (shown ? 1 : 0);
+}
+
+/** The filter with the filters of the section back to the defaults of the mode (like a reset of
+ * one section in an editing app, while the others stay). */
+export function resetSection(
+	section: SectionId,
+	filter: GalleryFilter,
+	mode: UiMode
+): GalleryFilter {
+	const defaults = defaultFilterOf(mode);
+	let next = filter;
+	for (const entry of ENTRIES) {
+		if (entry.section !== section || !offered(entry, mode)) continue;
+		if (entry.kind === 'show') next = { ...next, show: [...defaults.show] };
+		else if (entry.kind === 'mark') next = setPresence(next, entry, defaults.marks[entry.key]);
+		else if (entry.kind === 'inclusion') next = { ...next, [entry.key]: defaults[entry.key] };
+		else if (entry.key === 'orientation') next = { ...next, orientations: [] };
+		else if (entry.key === 'camera') next = { ...next, cameras: [] };
+		else if (entry.key === 'album') next = { ...next, album: null };
+		else next = { ...next, date_from: null, date_to: null };
+	}
+	return next;
 }
 
 /** The groups of "what to do" with one turned over; the last one chosen stays. */

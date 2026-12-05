@@ -22,7 +22,8 @@ const DEFAULTS: AccountSettings = {
 	ui_mode: 'work',
 	filter_folded_work: false,
 	filter_folded_view: true,
-	filter_sections: ['todo', 'hints', 'content']
+	filter_sections: ['todo', 'hints', 'content'],
+	filter_sets: []
 };
 
 class AccountSettingsState {

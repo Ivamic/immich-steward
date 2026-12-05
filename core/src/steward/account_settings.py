@@ -64,6 +64,9 @@ DEFAULTS: dict[str, Any] = {
     "filter_folded_work": False,
     "filter_folded_view": True,
     "filter_sections": ["todo", "hints", "content"],
+    # Sets of filters the account saved (D-289): each {"name", "query"}, the query the address
+    # of the gallery with its filters.
+    "filter_sets": [],
 }
 # Settings whose change rebuilds the groups.
 GROUP_RULE = (

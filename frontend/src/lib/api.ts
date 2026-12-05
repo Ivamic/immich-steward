@@ -133,6 +133,7 @@ export type Presence = 'without' | 'with' | 'only';
 
 /** The marks, in the order of the panel; each is a parameter of the address of the same name. */
 export const MARKS = [
+	'hinted',
 	'geoclip_confident',
 	'similar_confident',
 	'details_confirmed',
@@ -183,6 +184,12 @@ export interface GalleryFilter {
 
 export type GalleryOrder = 'newest' | 'oldest';
 
+export interface FilterSet {
+	name: string;
+	/** The query of the gallery address, "?…". */
+	query: string;
+}
+
 export interface MonthBucket {
 	month: string; // YYYY-MM
 	count: number;
@@ -219,7 +226,10 @@ export type NearbyLevel = 'same_camera' | 'other_camera';
 
 export interface FilterOptions {
 	cameras: { value: string; make: string; model: string; count: number }[];
-	albums: { id: string; name: string; count: number }[];
+	/** `owner`: whose album shared with the account ("" when Immich did not say); null: its own. */
+	albums: { id: string; name: string; count: number; owner?: string | null }[];
+	/** The years with photos, newest first. */
+	years?: { year: number; count: number }[];
 	/** Modules whose failed runs the gallery can show (also ANY_MODULE). */
 	failed_modules: string[];
 	/** How close in time a located photo makes another one "nearby". */
@@ -883,6 +893,8 @@ export interface AccountSettings {
 	filter_folded_work: boolean;
 	filter_folded_view: boolean;
 	filter_sections: string[];
+	/** Sets of filters saved: a name and the gallery address with them. */
+	filter_sets: FilterSet[];
 }
 
 export const DETAILS_MODULE = 'details';

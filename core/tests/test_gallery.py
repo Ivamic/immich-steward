@@ -273,3 +273,25 @@ def test_orientation_media_and_the_counts_of_what_to_do(
     assert counts == {"all": 5, "todo": 4, "with": 1, "skipped": 0, "not_applicable": 0}
     landscape = signed_in.get("/api/assets/counts", params={"orientation": "landscape"}).json()
     assert (landscape["all"], landscape["with"]) == (2, 1)
+
+
+def test_years_and_the_owner_of_a_shared_album(
+    signed_in: TestClient, fake_immich: FakeImmich, library: dict[str, str]
+) -> None:
+    """The years of the period filter; a shared album says whose it is (D-289)."""
+    other = str(uuid.uuid4())
+    fake_immich.add_album(
+        "Trip",
+        [library["june"]],
+        shared=True,
+        owner={"name": "Anna"},
+        albumUsers=[
+            {"user": {"id": other}, "role": "owner"},
+            {"user": {"id": str(fake_immich.user_id)}, "role": "viewer"},
+        ],
+    )
+    sync(signed_in)
+    options = signed_in.get("/api/assets/filter-options").json()
+    assert options["years"] == [{"year": 2024, "count": 5}, {"year": 2009, "count": 1}]
+    owners = {album["name"]: album["owner"] for album in options["albums"]}
+    assert owners == {"Summer": None, "Trip": "Anna"}

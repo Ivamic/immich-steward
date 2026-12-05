@@ -8,6 +8,7 @@ import {
 	entryHint,
 	MARK_ENTRIES,
 	offered,
+	resetSection,
 	search,
 	sectionCount,
 	SECTIONS,
@@ -58,6 +59,30 @@ describe('the filter panel (D-289)', () => {
 		expect(sectionCount('service', filter, 'work')).toBe(1);
 		expect(sectionCount('hints', filter, 'work')).toBe(0);
 		expect(filter.archived).toBe('only');
+	});
+
+	it('resets one section, the others stay', () => {
+		const filter = {
+			...setPresence(
+				setPresence(defaultFilter, entry('people'), 'only'),
+				entry('vehicles'),
+				'without'
+			),
+			show: ['skipped' as const],
+			cameras: ['a'],
+			orientations: ['square' as const],
+			date_from: '2024-01-01'
+		};
+		const content = resetSection('content', filter, 'work');
+		expect(content.marks).toEqual(defaultFilter.marks);
+		expect(content.show).toEqual(['skipped']);
+		const which = resetSection('which', filter, 'work');
+		expect(which).toMatchObject({ cameras: [], orientations: [], date_from: null });
+		expect(which.marks.people).toBe('only');
+		expect(resetSection('todo', filter, 'work').show).toEqual(['todo']);
+		for (const section of SECTIONS.work) {
+			expect(sectionCount(section, resetSection(section, filter, 'work'), 'work')).toBe(0);
+		}
 	});
 
 	it('keeps the last group of "what to do" chosen', () => {

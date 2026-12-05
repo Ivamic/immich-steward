@@ -65,6 +65,7 @@ from steward.gallery import (
     presence,
     show_counts,
     similar_confident_ids,
+    year_options,
 )
 from steward.images import TURNS, UnreadableImage, turned
 from steward.immich import (
@@ -132,6 +133,7 @@ async def gallery_filter(
     orientation: Annotated[list[Orientation] | None, Query()] = None,
     archived: InclusionParam = "false",
     locked_folder: InclusionParam = "false",
+    hinted: PresenceParam = "false",
     geoclip_confident: PresenceParam = "false",
     similar_confident: PresenceParam = "false",
     details_confirmed: PresenceParam = "false",
@@ -146,6 +148,7 @@ async def gallery_filter(
     order: Literal["newest", "oldest"] = "newest",
 ) -> GalleryFilter:
     given = {
+        "hinted": hinted,
         "geoclip_confident": geoclip_confident,
         "similar_confident": similar_confident,
         "details_confirmed": details_confirmed,
@@ -535,11 +538,19 @@ class AlbumOption(BaseModel):
     id: UUID
     name: str
     count: int
+    # The owner of an album shared with the account ("" when Immich did not say); None: its own.
+    owner: str | None = None
+
+
+class YearOption(BaseModel):
+    year: int
+    count: int
 
 
 class FilterOptions(BaseModel):
     cameras: list[CameraOption]
     albums: list[AlbumOption]
+    years: list[YearOption]
     # Modules whose failed runs the gallery can show (`failed_module`, also `ANY_MODULE`).
     failed_modules: list[str]
     # How close in time a located photo makes another one "nearby" (the `nearby` filter).
@@ -708,6 +719,7 @@ async def filter_options(
     return FilterOptions(
         cameras=[CameraOption(**row) for row in await camera_options(db, account)],
         albums=[AlbumOption(**row) for row in await album_options(db, account)],
+        years=[YearOption(**row) for row in await year_options(db, account)],
         failed_modules=list(REMOTE_MODULES),
         nearby_minutes=settings.time_neighbors_nearby_minutes,
     )

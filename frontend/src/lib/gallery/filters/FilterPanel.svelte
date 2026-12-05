@@ -10,6 +10,8 @@
 		type FilterOptions,
 		type GalleryFilter,
 		type Orientation,
+		getShowCounts,
+		type FilterSet,
 		type ShowCounts,
 		type UiMode
 	} from '#lib/api.js';
@@ -30,12 +32,26 @@
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import { defaultFilterOf } from '../filter.js';
 	import {
+		isShown,
+		PERIOD_PRESETS,
+		periodChoice,
+		presetPeriod,
+		READY_SETS,
+		setCount,
+		setFilter,
+		setQuery,
+		setSize,
+		yearPeriod,
+		type PeriodPreset
+	} from './sets.js';
+	import {
 		ENTRIES,
 		entryHint,
 		entryLabel,
 		inclusionPresence,
 		offered,
 		orientationLabel,
+		resetSection,
 		search,
 		SECTION_ICON,
 		sectionCount,
@@ -55,6 +71,8 @@
 		folded,
 		open,
 		periodLabel,
+		sets,
+		onsets,
 		onchange,
 		onfold,
 		onopen
@@ -68,6 +86,9 @@
 		/** The sections open. */
 		open: readonly string[];
 		periodLabel: string;
+		/** The sets the account saved. */
+		sets: FilterSet[];
+		onsets: (sets: FilterSet[]) => void;
 		onchange: (filter: GalleryFilter) => void;
 		onfold: (folded: boolean) => void;
 		onopen: (sections: string[]) => void;
@@ -92,7 +113,18 @@
 	function unfoldAt(section: SectionId) {
 		if (!open.includes(section)) onopen([...open, section]);
 		onfold(false);
+		scrollTo = section;
 	}
+
+	// Unfolded from the strip at a section: the panel scrolls to it once it is drawn.
+	let scrollTo = $state<SectionId | null>(null);
+	let panel = $state<HTMLElement>();
+	$effect(() => {
+		if (!scrollTo || folded || !panel) return;
+		const section = panel.querySelector(`[data-section="${scrollTo}"]`);
+		scrollTo = null;
+		section?.scrollIntoView({ block: 'start' });
+	});
 
 	function flipOrientation(orientation: Orientation) {
 		const on = filter.orientations.includes(orientation);
@@ -142,7 +174,8 @@
 		...options.albums.map((album) => ({
 			value: album.id,
 			label: album.name,
-			hint: number.format(album.count)
+			// Whose album shared with the account, before the number of its photos.
+			hint: [album.owner, number.format(album.count)].filter(Boolean).join(' · ')
 		}))
 	]);
 	const ORIENTATION_BOX: Record<Orientation, [number, number]> = {
@@ -150,12 +183,59 @@
 		portrait: [11, 16],
 		square: [13, 13]
 	};
+	// The sets: shown, saved, and their photos while the section is open (one request each).
+	const ready = $derived(mode === 'work' ? READY_SETS : []);
+	const mine = $derived(sets.map((s) => ({ ...s, filter: setFilter(s.query, mode) })));
+	let setName = $state('');
+	let setCounts = $state<Record<string, number>>({});
+	$effect(() => {
+		if (!open.includes('sets') || folded) return;
+		const all = [
+			...ready.map((s) => [s.id, s.filter] as const),
+			...mine.map((s) => [`mine:${s.query}`, s.filter] as const)
+		];
+		for (const [key, each] of all) {
+			getShowCounts(each)
+				.then((counts) => (setCounts = { ...setCounts, [key]: setCount(each, counts) }))
+				.catch(() => {});
+		}
+	});
+	function saveSet() {
+		const name = setName.trim();
+		if (!name) return;
+		const query = setQuery(filter);
+		onsets([...sets.filter((s) => s.name !== name), { name, query }]);
+		setName = '';
+	}
+
+	const PRESET_LABEL: Record<PeriodPreset, () => string> = {
+		today: m.filter_period_today,
+		week: m.filter_period_week,
+		month: m.filter_period_month,
+		this_year: m.filter_period_this_year
+	};
+	const today = new Date();
+	const chosenPeriod = $derived(periodChoice(filter, today));
+
 	const shownEntry = (entry: Entry) =>
 		offered(entry, mode) &&
 		!(entry.key === 'locked_folder' && !locked.open && filter.locked_folder === 'off');
 </script>
 
 <svelte:window {onkeydown} />
+
+{#snippet setButton(name: string, what: string, each: GalleryFilter, count: number | undefined)}
+	<button
+		type="button"
+		class="set"
+		aria-pressed={isShown(each, filter)}
+		onclick={() => onchange(each)}
+	>
+		<span class="set-name">{name}</span>
+		<span class="count">{count === undefined ? '' : number.format(count)}</span>
+		<span class="set-what">{what}</span>
+	</button>
+{/snippet}
 
 {#snippet row(entry: Entry)}
 	{#if entry.kind === 'show'}
@@ -228,6 +308,17 @@
 				<span class="name">{entryLabel(entry)}</span>
 			</Tooltip>
 			<div class="orientations">
+				<Tooltip text={m.filter_orientation_any()}>
+					<button
+						type="button"
+						class="st-btn st-btn--sm orientation any"
+						aria-pressed={!filter.orientations.length}
+						aria-label={m.filter_orientation_any()}
+						onclick={() => set({ orientations: [] })}
+					>
+						{m.filter_any()}
+					</button>
+				</Tooltip>
 				{#each ORIENTATIONS as orientation (orientation)}
 					{@const [w, h] = ORIENTATION_BOX[orientation]}
 					<Tooltip text={orientationLabel(orientation)}>
@@ -247,6 +338,7 @@
 	{:else if entry.key === 'camera'}
 		<SearchSelect
 			block
+			inline
 			icon="camera"
 			label={m.filter_camera()}
 			anyLabel={m.filter_camera_any()}
@@ -260,6 +352,7 @@
 	{:else if entry.key === 'album'}
 		<SearchSelect
 			block
+			inline
 			icon="images"
 			label={m.filter_album()}
 			anyLabel={m.filter_album_any()}
@@ -269,28 +362,63 @@
 		/>
 	{:else if entry.key === 'period'}
 		<ChipPopover
+			inline
 			label={periodLabel}
 			icon="calendar"
 			active={Boolean(filter.date_from || filter.date_to)}
 			clearLabel={m.filter_clear()}
 			onclear={() => set({ date_from: null, date_to: null })}
 		>
-			<label class="st-field">
-				<span class="st-field__label">{m.filter_date_from()}</span>
-				<input
-					type="date"
-					value={filter.date_from ?? ''}
-					onchange={(e) => set({ date_from: e.currentTarget.value || null })}
-				/>
-			</label>
-			<label class="st-field">
-				<span class="st-field__label">{m.filter_date_to()}</span>
-				<input
-					type="date"
-					value={filter.date_to ?? ''}
-					onchange={(e) => set({ date_to: e.currentTarget.value || null })}
-				/>
-			</label>
+			<div class="period">
+				<div class="presets">
+					{#each PERIOD_PRESETS as preset (preset)}
+						<button
+							type="button"
+							class="st-chip"
+							aria-pressed={chosenPeriod === preset}
+							onclick={() => set(presetPeriod(preset, today))}
+						>
+							{PRESET_LABEL[preset]()}
+						</button>
+					{/each}
+				</div>
+				<div class="dates">
+					<label class="st-field">
+						<span class="st-field__label">{m.filter_date_from()}</span>
+						<input
+							type="date"
+							value={filter.date_from ?? ''}
+							onchange={(e) => set({ date_from: e.currentTarget.value || null })}
+						/>
+					</label>
+					<label class="st-field">
+						<span class="st-field__label">{m.filter_date_to()}</span>
+						<input
+							type="date"
+							value={filter.date_to ?? ''}
+							onchange={(e) => set({ date_to: e.currentTarget.value || null })}
+						/>
+					</label>
+				</div>
+				{#if options.years?.length}
+					<span class="st-field__label" title={m.filter_period_hint()}>
+						{m.filter_period_year()}
+					</span>
+					<div class="years">
+						{#each options.years as { year, count } (year)}
+							<button
+								type="button"
+								class="st-chip year"
+								aria-pressed={chosenPeriod === year}
+								title={number.format(count)}
+								onclick={() => set(yearPeriod(year))}
+							>
+								{year}
+							</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
 		</ChipPopover>
 	{/if}
 {/snippet}
@@ -325,7 +453,7 @@
 		{/each}
 	</aside>
 {:else}
-	<aside class="panel" aria-label={m.filter_button()}>
+	<aside class="panel" aria-label={m.filter_button()} bind:this={panel}>
 		<div class="head">
 			<h2>{m.filter_button()}</h2>
 			{#if changed}
@@ -381,22 +509,82 @@
 			{#each sections as section (section)}
 				{@const count = sectionCount(section, filter, mode)}
 				{@const expanded = open.includes(section)}
-				<section class="section">
-					<button
-						type="button"
-						class="title"
-						aria-expanded={expanded}
-						onclick={() => flip(section)}
-					>
-						<Icon name={SECTION_ICON[section]} size={16} />
-						<span class="label">{sectionTitle(section)}</span>
-						{#if count}<span class="st-badge st-badge--accent">{count}</span>{/if}
-						<Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={14} />
-					</button>
+				<section class="section" data-section={section}>
+					<div class="heading">
+						<button
+							type="button"
+							class="title"
+							aria-expanded={expanded}
+							onclick={() => flip(section)}
+						>
+							<Icon name={SECTION_ICON[section]} size={16} />
+							<span class="label">{sectionTitle(section)}</span>
+							{#if count}<span class="st-badge st-badge--accent">{count}</span>{/if}
+							<Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={14} />
+						</button>
+						{#if count}
+							<Tooltip text={m.filter_reset_section({ section: sectionTitle(section) })}>
+								<button
+									type="button"
+									class="st-btn st-btn--ghost st-btn--sm reset"
+									aria-label={m.filter_reset_section({ section: sectionTitle(section) })}
+									onclick={() => onchange(resetSection(section, filter, mode))}
+								>
+									<Icon name="rotate-ccw" size={14} />
+								</button>
+							</Tooltip>
+						{/if}
+					</div>
 					{#if expanded}
 						<div class="body">
 							{#if section === 'sets'}
-								<p class="none">{m.filter_sets_soon()}</p>
+								{#if ready.length}
+									<span class="group">{m.filter_sets_ready()}</span>
+									{#each ready as each (each.id)}
+										{@render setButton(each.name(), each.what(), each.filter, setCounts[each.id])}
+									{/each}
+								{/if}
+								<span class="group">{m.filter_sets_mine()}</span>
+								{#each mine as each (each.query + each.name)}
+									<div class="mine">
+										{@render setButton(
+											each.name,
+											m.filter_sets_count({ count: setSize(each.query, mode) }),
+											each.filter,
+											setCounts[`mine:${each.query}`]
+										)}
+										<button
+											type="button"
+											class="st-btn st-btn--ghost st-btn--sm"
+											aria-label={m.filter_sets_delete({ name: each.name })}
+											title={m.filter_sets_delete({ name: each.name })}
+											onclick={() => onsets(sets.filter((s) => s !== sets[mine.indexOf(each)]))}
+										>
+											<Icon name="x" size={14} />
+										</button>
+									</div>
+								{:else}
+									<p class="none">{m.filter_sets_none()}</p>
+								{/each}
+								<form
+									class="save"
+									onsubmit={(e) => {
+										e.preventDefault();
+										saveSet();
+									}}
+								>
+									<input
+										class="st-input st-input--sm"
+										aria-label={m.filter_sets_name()}
+										placeholder={m.filter_sets_name()}
+										maxlength="80"
+										bind:value={setName}
+									/>
+									<button type="submit" class="st-btn st-btn--sm" disabled={!setName.trim()}>
+										{m.filter_sets_save()}
+									</button>
+								</form>
+								<p class="none">{m.filter_sets_saves()}</p>
 							{/if}
 							{#each ENTRIES.filter((e) => e.section === section && shownEntry(e)) as entry (entry.key)}
 								{@render row(entry)}
@@ -491,7 +679,15 @@
 	.section {
 		border-top: var(--border-width) solid var(--color-border);
 	}
+	.heading {
+		display: flex;
+		align-items: center;
+	}
+	.reset {
+		flex-shrink: 0;
+	}
 	.title {
+		flex-grow: 1;
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -571,6 +767,10 @@
 		width: 2.5rem;
 		justify-content: center;
 	}
+	.orientation.any {
+		width: auto;
+		font-size: var(--text-xs);
+	}
 	.orientation[aria-pressed='true'] {
 		border-color: var(--color-accent);
 		color: var(--color-accent-text, var(--color-accent));
@@ -579,6 +779,74 @@
 		box-sizing: border-box;
 		border: 1.5px solid currentColor;
 		border-radius: 2px;
+	}
+	.set {
+		display: grid;
+		grid-template-columns: 1fr auto;
+		flex-grow: 1;
+		gap: 0 var(--space-2);
+		padding: var(--space-1) var(--space-2);
+		border: 0;
+		border-radius: var(--radius-sm);
+		background: transparent;
+		color: var(--color-text);
+		font: inherit;
+		font-size: var(--text-sm);
+		text-align: start;
+		cursor: pointer;
+	}
+	.set:hover {
+		background: var(--color-surface-hover);
+	}
+	.set[aria-pressed='true'] {
+		background: var(--color-accent-subtle, var(--color-surface-hover));
+		color: var(--color-accent-text, var(--color-accent));
+		font-weight: var(--weight-medium);
+	}
+	.set-what {
+		grid-column: 1 / -1;
+		color: var(--color-text-muted);
+		font-size: var(--text-xs);
+		font-weight: normal;
+	}
+	.mine {
+		display: flex;
+		align-items: center;
+	}
+	.save {
+		display: flex;
+		gap: var(--space-1);
+		margin-top: var(--space-1);
+	}
+	.save input {
+		flex-grow: 1;
+		min-width: 0;
+	}
+	.period {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	.presets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-1);
+	}
+	.dates {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: var(--space-2);
+	}
+	.years {
+		display: grid;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+		gap: var(--space-1);
+		max-height: 10rem;
+		overflow-y: auto;
+	}
+	.year {
+		justify-content: center;
+		font-family: var(--font-mono);
 	}
 	.results {
 		display: flex;

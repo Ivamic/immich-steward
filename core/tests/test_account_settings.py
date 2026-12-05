@@ -22,6 +22,7 @@ DEFAULTS = {
     "filter_folded_work": False,
     "filter_folded_view": True,
     "filter_sections": ["todo", "hints", "content"],
+    "filter_sets": [],
 }
 
 
@@ -50,6 +51,11 @@ def test_the_filter_panel(signed_in: TestClient) -> None:
     assert signed_in.put("/api/settings", json=change).json() == DEFAULTS | change
     wrong = {"filter_sections": ["todo", "everything"]}
     assert signed_in.put("/api/settings", json=wrong).status_code == 422
+
+    sets = [{"name": "Trips", "query": "?show=todo&people=without"}]
+    assert signed_in.put("/api/settings", json={"filter_sets": sets}).json()["filter_sets"] == sets
+    for bad in ({"name": "", "query": "?"}, {"name": "x", "query": "https://elsewhere"}):
+        assert signed_in.put("/api/settings", json={"filter_sets": [bad]}).status_code == 422
 
 
 def test_signed_out_gets_nothing(client: TestClient) -> None:

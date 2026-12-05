@@ -30,6 +30,7 @@
 		values,
 		many,
 		block = false,
+		inline = false,
 		onchange,
 		ontoggle
 	}: {
@@ -47,6 +48,8 @@
 		many?: (count: number) => string;
 		/** As wide as its place. */
 		block?: boolean;
+		/** The list opens below in the flow (in a side panel that scrolls). */
+		inline?: boolean;
 		onchange: (value: string | null) => void;
 		/** Several chosen: one turned over. */
 		ontoggle?: (value: string) => void;
@@ -146,7 +149,7 @@
 
 <svelte:window onpointerdown={closeOutside} />
 
-<div class="wrap" class:block bind:this={root}>
+<div class="wrap" class:block class:inline bind:this={root}>
 	<button
 		bind:this={trigger}
 		type="button"
@@ -232,6 +235,15 @@
 	.wrap {
 		position: relative;
 		display: inline-flex;
+	}
+	.inline {
+		flex-direction: column;
+	}
+	.inline .panel {
+		position: static;
+		min-width: 0;
+		max-height: 18rem;
+		margin-top: var(--space-1);
 	}
 	.block,
 	.block .trigger {

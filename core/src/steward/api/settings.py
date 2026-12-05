@@ -15,6 +15,13 @@ router = APIRouter(prefix="/settings")
 FilterSection = Literal["sets", "todo", "hints", "content", "which", "place", "service"]
 
 
+class FilterSet(BaseModel):
+    """A set of filters the account saved: its name and the address of the gallery with them."""
+
+    name: str = Field(min_length=1, max_length=80)
+    query: str = Field(max_length=2000, pattern=r"^\?")
+
+
 class AccountSettings(BaseModel):
     gallery_tooltip: bool
     video_sound: bool
@@ -36,6 +43,7 @@ class AccountSettings(BaseModel):
     filter_folded_work: bool
     filter_folded_view: bool
     filter_sections: list[FilterSection]
+    filter_sets: list[FilterSet]
 
 
 class AccountSettingsIn(BaseModel):
@@ -64,6 +72,7 @@ class AccountSettingsIn(BaseModel):
     filter_folded_work: bool | None = None
     filter_folded_view: bool | None = None
     filter_sections: list[FilterSection] | None = Field(default=None, max_length=8)
+    filter_sets: list[FilterSet] | None = Field(default=None, max_length=50)
 
 
 @router.get("")

@@ -71,6 +71,7 @@ ANY_MODULE = "any"
 # `GalleryFilter.marks`, it does not filter ("with" in the panel, D-289).
 Presence = Literal["without", "only"]
 MARKS = (
+    "hinted",
     "geoclip_confident",
     "similar_confident",
     "details_confirmed",
@@ -81,6 +82,8 @@ MARKS = (
     "vehicles",
     "failed",
 )
+# The confident hints of a photo without a location; "hinted" is any of them.
+HINT_MARKS = ("geoclip_confident", "similar_confident", "details_confirmed", "nearby")
 # The marks of what the module `objects` found in the photo (D-248) and their groups.
 GROUP_MARKS = {"people": "person", "animals": "animal", "vehicles": "vehicle"}
 # `album_id` value: photos in no album of the account.
@@ -148,6 +151,9 @@ class GalleryFilter:
 
     def mark(self, name: str) -> ColumnElement[bool]:
         """SQL: the photo has the mark. The hints are of photos without a location only."""
+        if name == "hinted":
+            # Any confident hint: what the set "a place can be set" is about.
+            return or_(*(self.mark(hint) for hint in HINT_MARKS))
         if name == "geoclip_confident":
             return and_(Asset.latitude.is_(None), geoclip_confident(self.geoclip_from))
         if name == "similar_confident":
@@ -529,14 +535,36 @@ async def camera_options(db: AsyncSession, account: Account) -> list[dict[str, A
 
 
 async def album_options(db: AsyncSession, account: Account) -> list[dict[str, Any]]:
+    """The albums of the account, with the owner of those shared with it."""
     rows = await db.execute(
-        select(Album.id, Album.name, func.count(AssetAlbum.asset_id))
+        select(Album.id, Album.name, Album.role, Album.owner_name, func.count(AssetAlbum.asset_id))
         .outerjoin(AssetAlbum, AssetAlbum.album_id == Album.id)
         .where(Album.account_id == account.id)
-        .group_by(Album.id, Album.name)
+        .group_by(Album.id, Album.name, Album.role, Album.owner_name)
         .order_by(Album.name)
     )
-    return [{"id": row[0], "name": row[1], "count": row[2]} for row in rows]
+    return [
+        {
+            "id": row.id,
+            "name": row.name,
+            "count": row[4],
+            "owner": None if row.role == "owner" else (row.owner_name or ""),
+        }
+        for row in rows
+    ]
+
+
+async def year_options(db: AsyncSession, account: Account) -> list[dict[str, int]]:
+    """The years with photos of the account, newest first, with how many: the years of the
+    period filter."""
+    year = func.extract("year", Asset.local_taken_at).label("year")
+    rows = await db.execute(
+        select(year, func.count())
+        .where(Asset.account_id == account.id, Asset.is_trashed.is_(False), locked.shown())
+        .group_by(year)
+        .order_by(year.desc())
+    )
+    return [{"year": int(row[0]), "count": row[1]} for row in rows]
 
 
 # --- The page "Map" (D-207) ----------------------------------------------------------------------

@@ -264,6 +264,7 @@ def apply_album(album: Album, item: ImmichAlbum, account: Account) -> None:
     album.shared = item.shared
     album.immich_updated_at = item.updated_at
     album.role = item.role_of(account.immich_user_id) or "viewer"
+    album.owner_name = item.owner.name if item.owner else None
     album.thumbnail_immich_id = item.album_thumbnail_asset_id
     album.start_date = item.start_date
     album.end_date = item.end_date

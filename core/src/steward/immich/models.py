@@ -118,9 +118,14 @@ class AlbumUser(ImmichModel):
     role: str  # owner | editor | viewer
 
 
+class AlbumOwner(ImmichModel):
+    name: str | None = None
+
+
 class ImmichAlbum(ImmichModel):
     id: UUID
     album_name: str
+    owner: AlbumOwner | None = None
     asset_count: int
     updated_at: datetime
     shared: bool = False

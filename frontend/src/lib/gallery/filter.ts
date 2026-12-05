@@ -41,6 +41,7 @@ export const defaultFilterOf = (mode: UiMode): GalleryFilter =>
 
 /** The marks only the work filters by (D-254): the hints and the failed runs. */
 export const WORK_MARKS: readonly Mark[] = [
+	'hinted',
 	'geoclip_confident',
 	'similar_confident',
 	'details_confirmed',

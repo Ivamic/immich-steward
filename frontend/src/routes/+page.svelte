@@ -331,6 +331,8 @@
 		{folded}
 		open={accountSettings.values.filter_sections}
 		{periodLabel}
+		sets={accountSettings.values.filter_sets}
+		onsets={(sets) => accountSettings.change({ filter_sets: sets })}
 		onchange={changeFilter}
 		onfold={fold}
 		onopen={(sections) => accountSettings.change({ filter_sections: sections as never })}

@@ -265,11 +265,7 @@
 		{@const value =
 			entry.kind === 'mark' ? filter.marks[entry.key] : inclusionPresence(filter[entry.key])}
 		<!-- "At least one of the hints below" heads the hints it sums up. -->
-		<div
-			class="row"
-			class:lead={entry.key === 'hinted'}
-			class:sub={entry.kind === 'mark' && entry.section === 'hints' && entry.key !== 'hinted'}
-		>
+		<div class="row" class:lead={entry.key === 'hinted'}>
 			<Tooltip text={entryHint(entry, context)}>
 				<span class="name">
 					{#if entry.kind === 'mark' && entry.color}
@@ -654,14 +650,16 @@
 	/* Stays in view as the gallery scrolls, under the header, as high as the screen. */
 	.panel {
 		position: sticky;
-		top: var(--header-height);
+		/* Under the header and its border: at the header's height alone it moved up a pixel as the
+		   page began to scroll. */
+		top: calc(var(--header-height) + var(--border-width));
 		align-self: start;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);
 		box-sizing: border-box;
 		width: var(--filter-panel-width, 19rem);
-		height: calc(100dvh - var(--header-height));
+		height: calc(100dvh - var(--header-height) - var(--border-width));
 		padding: var(--space-3);
 		overflow-y: auto;
 		border-inline-end: var(--border-width) solid var(--color-border);
@@ -819,10 +817,6 @@
 		margin-bottom: var(--space-1);
 		border-bottom: var(--border-width) solid var(--color-border);
 		font-weight: var(--weight-medium);
-	}
-	.sub {
-		padding-inline-start: var(--space-3);
-		border-inline-start: 2px solid var(--color-border);
 	}
 	.row :global(.st-seg) {
 		margin-inline-start: auto;

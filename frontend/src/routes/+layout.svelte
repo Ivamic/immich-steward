@@ -64,28 +64,36 @@
 
 	// The pages of the work (groups, processing) are not in the menu while looking at the library
 	// (D-254); a link still opens them.
+	const allPages = $derived([
+		{ href: resolve('/'), label: m.nav_gallery(), current: page.route.id === '/' },
+		{ href: resolve('/map'), label: m.nav_map(), current: page.route.id === '/map' },
+		{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
+		{
+			href: resolve('/groups'),
+			label: m.nav_groups(),
+			current: page.route.id?.startsWith('/groups') ?? false
+		},
+		{
+			href: resolve('/processing'),
+			label: m.nav_processing(),
+			current: page.route.id === '/processing'
+		},
+		{
+			href: resolve('/settings'),
+			label: m.nav_settings(),
+			current: page.route.id === '/settings'
+		}
+	]);
 	const pages = $derived(
-		[
-			{ href: resolve('/'), label: m.nav_gallery(), current: page.route.id === '/' },
-			{ href: resolve('/map'), label: m.nav_map(), current: page.route.id === '/map' },
-			{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
-			{
-				href: resolve('/groups'),
-				label: m.nav_groups(),
-				current: page.route.id?.startsWith('/groups') ?? false
-			},
-			{
-				href: resolve('/processing'),
-				label: m.nav_processing(),
-				current: page.route.id === '/processing'
-			},
-			{
-				href: resolve('/settings'),
-				label: m.nav_settings(),
-				current: page.route.id === '/settings'
-			}
-		].filter((item) => !mode.viewing || !WORK_PAGES.includes(item.href))
+		allPages.filter((item) => !mode.viewing || !WORK_PAGES.includes(item.href))
 	);
+	// The title of the tab: the page, then the app. Set here only, so that it follows every
+	// change of page (a title set by a page stayed after leaving it).
+	const title = $derived.by(() => {
+		const name =
+			page.route.id === '/about' ? m.about_heading() : allPages.find((item) => item.current)?.label;
+		return name ? `${name} · ${m.app_title()}` : m.app_title();
+	});
 	const WORK_PAGES = [resolve('/groups'), resolve('/processing')];
 
 	// The mode of the account, while signed in.
@@ -106,7 +114,7 @@
 
 <svelte:head>
 	<link rel="icon" href={favicon} />
-	<title>{m.app_title()}</title>
+	<title>{title}</title>
 </svelte:head>
 
 <header class="st-header" class:st-header--menu={session.user}>

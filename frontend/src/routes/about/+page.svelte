@@ -77,10 +77,6 @@
 	];
 </script>
 
-<svelte:head>
-	<title>{m.about_heading()} · {m.app_title()}</title>
-</svelte:head>
-
 {#if session.checked && !session.user}
 	<a class="back" href={resolve('/login')}>
 		<Icon name="arrow-left" size={16} />

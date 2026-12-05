@@ -492,7 +492,7 @@
 	/* Over the gallery, under the header: the type and the order, then the filters on. */
 	.bars {
 		position: sticky;
-		top: var(--header-height);
+		top: calc(var(--header-height) + var(--border-width));
 		z-index: var(--z-sticky);
 		margin-inline: calc(var(--space-6) * -1);
 		padding-inline: var(--space-6) 4rem;

@@ -150,6 +150,18 @@ async def sync_account(
     return stats
 
 
+def duration_seconds(value: str | None) -> float | None:
+    """Seconds of an Immich duration ("H:MM:SS.ffffff"); None when there is none to read."""
+    if not value:
+        return None
+    try:
+        hours, minutes, seconds = value.split(":")
+        total = int(hours) * 3600 + int(minutes) * 60 + float(seconds)
+    except ValueError:
+        return None
+    return total if total > 0 else None
+
+
 def _asset_row(account: Account, item: ImmichAsset, synced_at: datetime) -> dict[str, Any]:
     exif = item.exif_info
     return {
@@ -169,6 +181,9 @@ def _asset_row(account: Account, item: ImmichAsset, synced_at: datetime) -> dict
         "lens_model": exif.lens_model if exif else None,
         "width": item.width,
         "height": item.height,
+        "duration_s": duration_seconds(item.duration) if item.type == "VIDEO" else None,
+        "live_video_id": item.live_photo_video_id,
+        "projection": exif.projection_type if exif else None,
         "latitude": exif.latitude if exif else None,
         "longitude": exif.longitude if exif else None,
         "city": exif.city if exif else None,

@@ -2,16 +2,18 @@
 """Queries behind the gallery: filters, month buckets, assets of a month, filter options."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
 
 from sqlalchemy import (
     ColumnElement,
+    Float,
     Numeric,
     Select,
     and_,
+    cast,
     exists,
     func,
     literal,
@@ -83,6 +85,20 @@ MARKS = (
 GROUP_MARKS = {"people": "person", "animals": "animal", "vehicles": "vehicle"}
 # `album_id` value: photos in no album of the account.
 NO_ALBUM = "none"
+Orientation = Literal["landscape", "portrait", "square"]
+# A photo is square while its sides differ by at most this share (D-289).
+SQUARE_WITHIN = 0.03
+
+
+def orientation_sql(orientation: Orientation) -> ColumnElement[bool]:
+    """SQL: the photo has the orientation, by its sides as Immich shows it (turned by its EXIF
+    orientation and its edits). A photo whose sides are unknown has none."""
+    ratio = cast(Asset.width, Float) / func.nullif(Asset.height, 0)
+    if orientation == "landscape":
+        return ratio > 1 + SQUARE_WITHIN
+    if orientation == "portrait":
+        return ratio < 1 - SQUARE_WITHIN
+    return ratio.between(1 - SQUARE_WITHIN, 1 + SQUARE_WITHIN)
 
 
 def presence(value: str | None) -> Presence | None:
@@ -105,6 +121,8 @@ class GalleryFilter:
     album_id: UUID | Literal["none"] | None = None
     date_from: date | None = None
     date_to: date | None = None
+    # Any of these orientations; empty: any.
+    orientations: frozenset[Orientation] = frozenset()
     # The archive and the locked folder (while it is open, D-216): left out ("off"), shown with
     # the timeline ("with"), or shown without the timeline ("only"). "only" on either hides the
     # timeline; each that is not off adds its photos.
@@ -192,6 +210,8 @@ class GalleryFilter:
         if self.date_to is not None:
             end = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time())
             result.append(Asset.local_taken_at < end)
+        if self.orientations:
+            result.append(or_(*(orientation_sql(o) for o in sorted(self.orientations))))
         for name in MARKS:
             if name in self.marks:
                 marked = self.mark(name)
@@ -400,6 +420,24 @@ def _month_start(month: date) -> datetime:
 
 def _next_month(month: date) -> datetime:
     return datetime(month.year + month.month // 12, month.month % 12 + 1, 1)
+
+
+async def show_counts(
+    db: AsyncSession, account: Account, gallery_filter: GalleryFilter
+) -> dict[str, int]:
+    """How many photos each group of "what to do" has under the other filters, and all of them:
+    the numbers of the panel (D-289)."""
+    conditions = replace(gallery_filter, show=frozenset()).conditions(account)
+    categories: tuple[ShowCategory, ...] = ("todo", "with", "skipped", "not_applicable")
+    row = (
+        await db.execute(
+            select(
+                func.count(),
+                *(func.count().filter(_show_condition(c)) for c in categories),
+            ).where(*conditions)
+        )
+    ).one()
+    return {"all": row[0], **dict(zip(categories, row[1:], strict=True))}
 
 
 async def month_buckets(

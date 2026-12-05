@@ -8,7 +8,7 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from conftest import ALEMBIC_INI
-from sqlalchemy import text
+from sqlalchemy import insert, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward.db import create_engine
@@ -54,19 +54,22 @@ def test_jobs_whose_photo_is_gone_are_dropped_on_upgrade(database: str) -> None:
             db.add(account)
             await db.flush()
             taken = datetime(2024, 5, 1, tzinfo=UTC)
-            asset = Asset(
-                account_id=account.id,
-                immich_id=uuid.uuid4(),
-                type="IMAGE",
-                visibility="timeline",
-                original_file_name="a.jpg",
-                file_created_at=taken,
-                local_taken_at=taken.replace(tzinfo=None),
-                immich_updated_at=taken,
-                synced_at=taken,
+            # Only the columns of 0042: the model has newer ones.
+            asset_id = await db.scalar(
+                insert(Asset)
+                .values(
+                    account_id=account.id,
+                    immich_id=uuid.uuid4(),
+                    type="IMAGE",
+                    visibility="timeline",
+                    original_file_name="a.jpg",
+                    file_created_at=taken,
+                    local_taken_at=taken.replace(tzinfo=None),
+                    immich_updated_at=taken,
+                    synced_at=taken,
+                )
+                .returning(Asset.id)
             )
-            db.add(asset)
-            await db.flush()
             for module, status, with_run in [
                 ("geoclip", "queued", True),  # kept: its photo is there
                 ("objects", "queued", False),  # dropped
@@ -78,12 +81,12 @@ def test_jobs_whose_photo_is_gone_are_dropped_on_upgrade(database: str) -> None:
                     account_id=account.id,
                     module_id=module,
                     status=status,
-                    payload={"asset_id": str(asset.id)},
+                    payload={"asset_id": str(asset_id)},
                 )
                 db.add(job)
                 await db.flush()
                 if with_run:
-                    db.add(ModuleRun(asset_id=asset.id, module_id=module, job_id=job.id))
+                    db.add(ModuleRun(asset_id=asset_id, module_id=module, job_id=job.id))
             await db.commit()
         await engine.dispose()
 

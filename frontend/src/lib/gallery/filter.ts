@@ -6,6 +6,7 @@ import {
 	filterParams,
 	inclusionOf,
 	MARKS,
+	ORIENTATIONS,
 	SHOW_CATEGORIES,
 	type GalleryFilter,
 	type Mark,
@@ -23,6 +24,7 @@ export const defaultFilter: GalleryFilter = {
 	album: null,
 	date_from: null,
 	date_to: null,
+	orientations: [],
 	archived: 'off',
 	locked_folder: 'off',
 	marks: noMarks(),
@@ -95,6 +97,8 @@ function fromUrl(
 		album: params.get('album'),
 		date_from: params.get('date_from'),
 		date_to: params.get('date_to'),
+		// In a fixed order, so that equal filters give equal URLs.
+		orientations: ORIENTATIONS.filter((o) => params.getAll('orientation').includes(o)),
 		archived: inclusionOf(params.get('archived')),
 		locked_folder: inclusionOf(params.get('locked_folder')),
 		marks,
@@ -145,6 +149,7 @@ export function activeFilters(filter: GalleryFilter, mode: UiMode = 'work'): num
 	const marks = MARKS.filter((mark) => filter.marks[mark] !== defaults.marks[mark]).length;
 	const shown = filter.show.join() !== defaults.show.join() ? 1 : 0;
 	const cameras = filter.cameras.length ? 1 : 0;
+	const orientations = filter.orientations.length ? 1 : 0;
 	const period = filter.date_from || filter.date_to ? 1 : 0;
-	return changed + marks + shown + cameras + period;
+	return changed + marks + shown + cameras + orientations + period;
 }

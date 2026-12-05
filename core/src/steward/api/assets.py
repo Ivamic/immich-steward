@@ -46,6 +46,7 @@ from steward.gallery import (
     Bounds,
     GalleryFilter,
     NearbyLevel,
+    Orientation,
     ShowCategory,
     TypeFilter,
     album_options,
@@ -62,6 +63,7 @@ from steward.gallery import (
     nearby_levels,
     neighbors,
     presence,
+    show_counts,
     similar_confident_ids,
 )
 from steward.images import TURNS, UnreadableImage, turned
@@ -127,6 +129,7 @@ async def gallery_filter(
     album: AlbumParam = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    orientation: Annotated[list[Orientation] | None, Query()] = None,
     archived: InclusionParam = "false",
     locked_folder: InclusionParam = "false",
     geoclip_confident: PresenceParam = "false",
@@ -165,6 +168,7 @@ async def gallery_filter(
         album_id=album,
         date_from=date_from,
         date_to=date_to,
+        orientations=frozenset(orientation or ()),
         archive=inclusion(archived),
         locked_folder=inclusion(locked_folder),
         marks=marks,
@@ -187,6 +191,7 @@ def map_filter(
     album: AlbumParam = None,
     date_from: date | None = None,
     date_to: date | None = None,
+    orientation: Annotated[list[Orientation] | None, Query()] = None,
     archived: InclusionParam = "false",
     locked_folder: InclusionParam = "false",
 ) -> GalleryFilter:
@@ -198,6 +203,7 @@ def map_filter(
         album_id=album,
         date_from=date_from,
         date_to=date_to,
+        orientations=frozenset(orientation or ()),
         archive=inclusion(archived),
         locked_folder=inclusion(locked_folder),
     )
@@ -546,6 +552,23 @@ async def months(account: CurrentAccount, db: DbDep, filters: FilterDep) -> list
     return [
         MonthBucket(month=f"{month:%Y-%m}", count=sum(days), days=days) for month, days in buckets
     ]
+
+
+class ShowCounts(BaseModel):
+    """Photos of each group of "what to do" under the other filters, and all of them."""
+
+    all: int
+    todo: int
+    with_: int = Field(alias="with")
+    skipped: int
+    not_applicable: int
+
+    model_config = {"populate_by_name": True, "serialize_by_alias": True}
+
+
+@router.get("/counts")
+async def counts(account: CurrentAccount, db: DbDep, filters: FilterDep) -> ShowCounts:
+    return ShowCounts.model_validate(await show_counts(db, account, filters))
 
 
 @router.get("")

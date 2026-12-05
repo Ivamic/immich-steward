@@ -139,6 +139,8 @@ def test_rotation_saved_in_immich(
 ) -> None:
     asset, immich_id = photo
     fake_immich.edits[immich_id] = [CROP]
+    fake_immich.assets[immich_id] |= {"width": 4000, "height": 3000}
+    sync(signed_in)
     worker = start_worker(signed_in)
     signed_in.post(f"/api/assets/{asset}/modules/geoclip/run")
     job = lease(signed_in, worker)
@@ -153,6 +155,12 @@ def test_rotation_saved_in_immich(
     # New thumbnails: new addresses, and the module looks at the photo again.
     assert detail.json()["version"] != version
     assert geoclip(signed_in, asset)["status"] == "not_run"
+    # The sides changed places: the photo is portrait now (D-289).
+    every = ["todo", "with", "skipped", "not_applicable"]
+    portrait = signed_in.get(
+        "/api/assets/counts", params={"show": every, "orientation": "portrait"}
+    )
+    assert portrait.json()["all"] == 1
 
     # Turned back: the rotation goes, the crop stays.
     save_rotation(signed_in, asset, 270)

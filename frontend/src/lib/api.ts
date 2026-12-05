@@ -148,6 +148,10 @@ export type Mark = (typeof MARKS)[number];
 /** `album` of the gallery filter: photos in no album. */
 export const NO_ALBUM = 'none';
 
+/** By the sides as Immich shows the photo; square within 3 % (D-289). */
+export const ORIENTATIONS = ['landscape', 'portrait', 'square'] as const;
+export type Orientation = (typeof ORIENTATIONS)[number];
+
 export interface GalleryFilter {
 	/** Groups to show; empty means all of them. */
 	show: ShowCategory[];
@@ -158,6 +162,8 @@ export interface GalleryFilter {
 	album: string | null;
 	date_from: string | null;
 	date_to: string | null;
+	/** Any of these orientations; empty: any. */
+	orientations: Orientation[];
 	/** The archive: left out, with the timeline, or alone (without the timeline). */
 	archived: Inclusion;
 	/** The Immich locked folder (while it is open), the same way. */
@@ -232,6 +238,7 @@ export function filterParams(filter: GalleryFilter): URLSearchParams {
 	if (filter.album) params.set('album', filter.album);
 	if (filter.date_from) params.set('date_from', filter.date_from);
 	if (filter.date_to) params.set('date_to', filter.date_to);
+	for (const orientation of filter.orientations) params.append('orientation', orientation);
 	for (const key of ['archived', 'locked_folder'] as const) {
 		const value = inclusionParam(filter[key]);
 		if (value) params.set(key, value);
@@ -279,6 +286,10 @@ export const getMonths = (filter: GalleryFilter) =>
 	request<MonthBucket[]>('GET', `/api/assets/months${filterQuery(filter)}`);
 export const getMonthAssets = (month: string, filter: GalleryFilter) =>
 	request<AssetItem[]>('GET', `/api/assets${filterQuery(filter, { month })}`);
+/** Photos of each group of "what to do" under the other filters, and all of them. */
+export type ShowCounts = Record<ShowCategory | 'all', number>;
+export const getShowCounts = (filter: GalleryFilter) =>
+	request<ShowCounts>('GET', `/api/assets/counts${filterQuery({ ...filter, show: [] })}`);
 export const getFilterOptions = () => request<FilterOptions>('GET', '/api/assets/filter-options');
 
 export interface LocationChange {

@@ -153,6 +153,8 @@ async def await_thumbnails(
             if fresh.thumbhash != thumbhash:
                 asset.thumbhash = fresh.thumbhash
                 asset.immich_updated_at = fresh.updated_at
+                # Turned a quarter: the sides change, and with them the orientation filter.
+                asset.width, asset.height = fresh.width, fresh.height
                 done.add(asset.id)
                 del waiting[asset]
         if not waiting:

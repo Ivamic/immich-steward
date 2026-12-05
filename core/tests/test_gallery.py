@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import uuid
 from typing import Any
 
 import pytest
 from conftest import FakeImmich, sync
 from fastapi.testclient import TestClient
+from sqlalchemy import select
+from test_worker_api import db_call
+
+from steward.models import Asset
 
 GPS = {"latitude": 42.4, "longitude": 19.26}
 
@@ -224,3 +229,47 @@ def test_review_status_survives_sync(
     signed_in.put(f"/api/assets/{june}/review", json={"status": "skipped"})
     sync(signed_in, full=True)
     assert signed_in.get(f"/api/assets/{june}").json()["review_status"] == "skipped"
+
+
+def test_orientation_media_and_the_counts_of_what_to_do(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    """Sides as Immich shows them (turned by EXIF), within 3 % a square; the media fields a
+    sync keeps; the numbers of "what to do" under the other filters (D-289)."""
+    fake_immich.add_asset(width=4000, height=3000, exif=GPS)
+    fake_immich.add_asset(width=3000, height=4000, livePhotoVideoId=str(uuid.uuid4()))
+    fake_immich.add_asset(width=1000, height=1020, exif={"projectionType": "EQUIRECTANGULAR"})
+    fake_immich.add_asset(type="VIDEO", width=1920, height=1080, duration="0:01:02.500000")
+    fake_immich.add_asset()  # sides unknown
+    sync(signed_in)
+    every = ["todo", "with", "skipped", "not_applicable"]
+
+    def found(*orientation: str) -> int:
+        return sum(months(signed_in, show=every, orientation=list(orientation)).values())
+
+    assert (found("landscape"), found("portrait"), found("square")) == (2, 1, 1)
+    assert found("portrait", "square") == 2
+    assert found() == 5
+    bad = signed_in.get("/api/assets/months", params={"orientation": "round"})
+    assert bad.status_code == 422
+
+    items = {item["id"]: item for item in month(signed_in, "2024-05", show=every)}
+
+    async def media(db: Any) -> list[tuple[Any, ...]]:
+        rows = await db.execute(
+            select(Asset.type, Asset.duration_s, Asset.live_video_id, Asset.projection).order_by(
+                Asset.width
+            )
+        )
+        return [tuple(row) for row in rows]
+
+    stored = db_call(signed_in, media)
+    assert ("VIDEO", 62.5, None, None) in stored
+    assert ("IMAGE", None, None, "EQUIRECTANGULAR") in stored
+    assert sum(1 for row in stored if row[2] is not None) == 1
+    assert len(items) == 5
+
+    counts = signed_in.get("/api/assets/counts", params={"show": "todo"}).json()
+    assert counts == {"all": 5, "todo": 4, "with": 1, "skipped": 0, "not_applicable": 0}
+    landscape = signed_in.get("/api/assets/counts", params={"orientation": "landscape"}).json()
+    assert (landscape["all"], landscape["with"]) == (2, 1)

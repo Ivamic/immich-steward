@@ -157,8 +157,16 @@ class Asset(Base):
     camera_make: Mapped[str | None]
     camera_model: Mapped[str | None]
     lens_model: Mapped[str | None]
+    # As Immich shows the photo: turned by its EXIF orientation, and after its edits.
     width: Mapped[int | None] = mapped_column(Integer)
     height: Mapped[int | None] = mapped_column(Integer)
+    # How long a video plays, in seconds; None for a photo.
+    duration_s: Mapped[float | None] = mapped_column(Float)
+    # The Immich id of the video part of a Live Photo (kept hidden by Immich, not synced).
+    live_video_id: Mapped[uuid.UUID | None]
+    # How the photo is projected, as Immich reads it from its metadata: EQUIRECTANGULAR for a
+    # 360 degree photo; None for a flat one.
+    projection: Mapped[str | None] = mapped_column(String(32))
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     city: Mapped[str | None]

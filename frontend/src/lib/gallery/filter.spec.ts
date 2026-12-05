@@ -83,6 +83,13 @@ describe('gallery filter in the URL', () => {
 		expect(parse('camera=').cameras).toEqual(['']);
 	});
 
+	it('keeps the orientations in a fixed order, as one filter', () => {
+		const filter = parse('orientation=square&orientation=landscape&orientation=round');
+		expect(filter.orientations).toEqual(['landscape', 'square']);
+		expect(filterToUrl(filter)).toBe('?show=todo&orientation=landscape&orientation=square');
+		expect(activeFilters(filter)).toBe(1);
+	});
+
 	it('keeps the photos in no album', () => {
 		const filter = parse(`album=${NO_ALBUM}`);
 		expect(filter.album).toBe(NO_ALBUM);

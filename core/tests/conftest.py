@@ -50,6 +50,11 @@ def make_settings(**overrides: Any) -> Settings:
     return Settings(_env_file=None, **values)
 
 
+def _quarters(edits: list[dict[str, Any]]) -> int:
+    """Quarter turns of the rotations among Immich edits."""
+    return sum(e["parameters"]["angle"] // 90 for e in edits if e["action"] == "rotate")
+
+
 @dataclass
 class FakeImmich:
     """In-memory stand-in for the few Immich endpoints the app calls."""
@@ -471,10 +476,15 @@ class FakeImmich:
             return _json({"assetId": asset_id, "edits": edits})
         if self.assets[asset_id]["type"] != "IMAGE":
             return _json({"message": "Only images can be edited"}, 400)
+        before = _quarters(self.edits.get(asset_id, []))
         if request.method == "PUT":
             self.edits[asset_id] = json.loads(request.content)["edits"]
         else:
             self.edits.pop(asset_id, None)
+        # As Immich: the sides of a photo turned a quarter change places.
+        asset = self.assets[asset_id]
+        if (_quarters(self.edits.get(asset_id, [])) - before) % 2:
+            asset["width"], asset["height"] = asset.get("height"), asset.get("width")
         self.assets[asset_id]["isEdited"] = asset_id in self.edits
         if not self.edit_thumbnails_late:
             self.assets[asset_id]["thumbhash"] = f"edited-{uuid.uuid4().hex[:8]}"

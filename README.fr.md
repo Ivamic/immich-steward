@@ -143,7 +143,10 @@ fonctionne aussi sur un téléphone.
 Deux modes, à changer dans l'en-tête : **Consulter**, pour regarder la photothèque — toutes
 les photos, la fiche photo en grand avec une petite carte — et **Travailler**, pour trouver les
 lieux. Un module du worker trouve une fois les personnes et les animaux de chaque photo et
-vidéo ; la galerie a les filtres *Avec des personnes* et *Avec des animaux*. Les photos
+vidéo ; la galerie
+filtre par personnes, animaux et véhicules. Les filtres sont dans un panneau à gauche, par
+sections, chacun avec trois positions : *sans*, *avec* ou *seulement* ; des ensembles de filtres se
+gardent sous un nom. Les photos
 similaires et la comparaison des détails regardent aussi les vidéos, par leur image de
 couverture.
 

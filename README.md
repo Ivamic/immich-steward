@@ -132,8 +132,9 @@ location. Videos play in the gallery and in the photo card. Everything works on 
 
 Two modes, switched in the header: **View**, to look at the library — all the photos, the photo
 card large with a small map — and **Work**, to find places. A worker module finds the people and
-animals in every photo and video once; the gallery has the filters *With people* and *With
-animals*.
+animals in every photo and video once; the gallery
+filters by people, animals and vehicles. The filters are in a panel on the left, in sections, each
+with three states: *without*, *with* or *only*; sets of filters are kept under a name.
 
 The **Map** page shows your photos with a location, counted by place on the server; close up the
 places show a photo, and the photos in view are listed beside the map.

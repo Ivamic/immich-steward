@@ -142,8 +142,10 @@ auf dem Handy.
 
 Zwei Modi, umgeschaltet in der Kopfzeile: **Ansehen**, um die Mediathek anzusehen — alle Fotos,
 die Fotokarte groß mit einer kleinen Karte — und **Arbeiten**, um Orte zu finden. Ein Worker-Modul
-findet einmal die Menschen und Tiere auf jedem Foto und Video; die Galerie hat die Filter *Mit
-Menschen* und *Mit Tieren*. Ähnliche Fotos und der Detailabgleich sehen auch Videos an, über ihr
+findet einmal die Menschen und Tiere auf jedem Foto und Video; die Galerie
+filtert nach Menschen, Tieren und Fahrzeugen. Die Filter stehen in einem Bereich links, in
+Abschnitten, jeder mit drei Stellungen: *ohne*, *mit* oder *nur*; Filtersätze werden unter einem
+Namen gespeichert. Ähnliche Fotos und der Detailabgleich sehen auch Videos an, über ihr
 Titelbild.
 
 Die Seite **Karte** zeigt deine Fotos mit Standort, auf dem Server nach Orten gezählt; aus der Nähe

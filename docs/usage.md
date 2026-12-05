@@ -10,13 +10,14 @@ mode, the language and the theme (light, dark, or as in your system).
 ## View and Work
 
 The switch **View / Work** in the header (in the menu on a phone) says what you are doing; the
-app remembers it for your account.
+app remembers it for your account. On the first visit the app asks which one to open.
 
 - **Work** — finding and checking places, as described on this page: the gallery starts with the
   photos without a location, with the filters and the badges of the suggestions; the card has the
   map, the suggestions and the actions.
 - **View** — looking at the library: the gallery shows all the photos (the pin of a photo with a
-  location stays), without the filters and badges of the work; the card shows the photo or video
+  location stays), without the filters and badges of the work, its filter panel folded at first
+  and with a **Place** section (all, with a location, without one); the card shows the photo or video
   large, with its details and a small map of its place beside it. Turning photos, albums and the
   actions on several photos stay. **Groups** and **Processing** leave the menu (a link still
   opens them).
@@ -27,25 +28,62 @@ a group.
 
 ## The gallery
 
-The gallery shows your photos by month, newest first; **Newest first** at the end of the filter
-row turns it to **Oldest first** and back. By default it shows the photos **without a location**:
-your to-do list.
+The gallery shows your photos by month, newest first; **Newest first** above the photos turns it
+to **Oldest first** and back. In Work it shows by default the photos **without a location**: your
+to-do list. Above the photos are also **Photos and videos / Photos / Videos** and the number of
+photos the filters leave.
 
-- **Filters** are the row of buttons at the top (on a phone, behind the **Filters** button). Which photos to show: *Without location*,
-  *With location*, *Skipped*, *Not applicable* (several can be on at once). *Confident GeoCLIP
-  guess* leaves the photos for which GeoCLIP is fairly sure where they were taken; *Located
-  photo nearby* leaves the photos taken within 15 minutes of a photo with a location, whose place
-  is almost surely known; *Similar photo with a location* leaves the photos that look confidently
-  like a photo with a location (the same street, house or view). They are a good place to start. Then the type (photos, videos), the
-  camera, the album, the **Period** and the **Processing errors** of the modules. *Reset* brings
-  the default filters back.
-- **Archive** and **Locked folder** (the latter while the [locked folder](#the-locked-folder)
-  is open) have three states, one click to the next: not shown; shown with the other photos;
-  **only** them, without the timeline. With both on and either of them on "only", the gallery shows
-  the archive and the locked folder together, without the timeline.
-- **The camera and album lists** have a search field on top when they are long: type any part of
-  the name, in any case and without accents ("zab" finds "Žabljak"). The arrows, Enter and Esc
-  work as in any list.
+### Filters
+
+The filters are in a panel on the left, in sections that open and close with a click on their
+title. Each title shows how many of its filters are on, and **↺** next to it resets only that
+section; **Reset** at the top resets them all (the type and the order stay). The button at the top
+folds the panel into a narrow strip of the sections' icons, and a click on an icon opens the panel
+at that section; the app remembers this for each mode. **Find a filter** (key **/**) finds a
+filter by its name or by what it does.
+
+The filters on are listed above the photos as chips; **×** on a chip takes the filter away.
+
+Most filters have three states, all in view: **without** (leave these photos out), **with** (not
+filtered, the default) and **only** (show only these photos).
+
+- **Sets** (Work): ready ones — **A place can be set** (without a location, with any confident
+  hint), **Problems** (processing errors in the whole library) and **Without location, with
+  people** — and your own: **Save** keeps the filters on, the type and the order under a name.
+  The number of photos of each set is counted while the section is open.
+- **To do** (Work): *Without location*, *With location*, *Skipped*, *Not applicable*, each with its
+  number of photos under the other filters. Several can be ticked at once, e.g. *Without
+  location* and *Skipped* in one timeline.
+- **Hints** (Work): *Any confident hint* (any of the four below), *Confident GeoCLIP guess*
+  (GeoCLIP is fairly sure where the photo was taken), *Similar photo with a location* (a photo
+  that looks confidently like it has a location: the same street, house or view), *Confirmed by
+  details* (see [below](#confirmed-by-details)) and *Located photo nearby* (a photo with a
+  location was taken within 15 minutes, so the place is almost surely known). They are a good
+  place to start.
+- **In the photo**: *People*, *Animals*, *Vehicles* (the module `objects`) and, in Work, *Little
+  background* (see [below](#people-and-animals-in-the-details)).
+- **Which photos**: **Orientation** (landscape, portrait, square within 3 %; as Immich shows the
+  photo, after its rotation), **Camera** (several can be chosen), **Album** (also **Not in an
+  album**; an album shared with you shows its owner) and **Period** (today, a week, a month, this
+  year, a year of your library, or any dates). Their lists open beside the panel; long lists have
+  a search field on top: type any part of the name, in any case and without accents ("zab" finds
+  "Žabljak"). The arrows, Enter and Esc work as in any list.
+- **Place** (View): all photos, only those with a location, or only those without one.
+- **Service**: **Archive** and **Locked folder** (the latter while the
+  [locked folder](#the-locked-folder) is open): without them, with the other photos, or only
+  them, without the timeline; with both on and either on "only", the gallery shows the archive and
+  the locked folder together. In Work also **Processing errors** of the modules, by module and
+  reason.
+
+When the filters change, the gallery stays at the photo you were looking at; when the new filters
+leave that photo out, at the photo taken closest to it.
+
+**On a phone** the panel opens from the **Filters** button above the photos (with the number of
+filters on) as a sheet from the bottom of the screen. The filters apply at once; the button at
+the bottom shows how many photos they leave and goes back to them.
+
+### Photos in the gallery
+
 - **Badges** in the corner of a photo: a pin means the photo has a location; a blue clock means
   a photo with a location was taken within 15 minutes, filled when by the same camera (the
   stronger hint) and outlined when by another one, such as a phone; an orange crosshair means
@@ -416,8 +454,9 @@ view only, so the page stays quick on a large library.
   its number. A click on a picture of one photo opens it; on a picture of several, or a circle close
   up, the list shows only that place. **All in view** and **Selected place** above the list switch
   between the two.
-- The filters are those of the gallery that mean something here: photos or videos, the camera, the
-  album, the period, archived photos. The map sources, satellite imagery and the heat map are those
+- The filters are in the same panel as in the gallery (a sheet on a phone), with only what means
+  something for photos with a location: what is in the photo, which photos (orientation, camera,
+  album, period), the archive and the locked folder. The map sources, satellite imagery and the heat map are those
   of the photo card.
 - Photos in the list are chosen as in the [gallery](#several-photos-at-once), with the same bar.
 - Where the map is lives in the address: **Back** from a photo leads to the same place, and a view

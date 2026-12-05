@@ -213,12 +213,16 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
         has_run(similar.MODULE_ID, ModuleRun.status == "done"),
     )
     personal: dict[UUID, dict[str, Any]] = {}
+    # Every photo looked at, queued or not: the time of the pass is spent on all of them.
+    looked = 0
 
     async def look_at(assets: list[Asset]) -> int:
+        nonlocal looked
         count = 0
         for asset in assets:
             if time.monotonic() - started > AUTO_PASS_S:
                 break  # the rest in the next pass: the database is shared with Immich
+            looked += 1
             if asset.account_id not in personal:
                 personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
             if await look(db, asset, settings, personal[asset.account_id]) is not None:
@@ -281,10 +285,11 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
         )
     count = new + remasked + again
     _pace["left"] = queued + count
-    if count:
+    if count or looked:
         log.info(
-            "details: queued %d photos in %.1f s (%d new, %d for the masks, %d looked at again; "
-            "%d were in the queue, room for %d)",
+            "details: looked at %d photos and queued %d in %.1f s (%d new, %d for the masks, "
+            "%d looked at again; %d were in the queue, room for %d)",
+            looked,
             count,
             time.monotonic() - started,
             new,

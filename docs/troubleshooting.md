@@ -92,7 +92,8 @@ Your browser needs access to `tiles.openfreemap.org` (or to the tile server set 
 
 ### The Map page shows no photos
 
-It shows the photos with a location only, under its filters (type, camera, album, period): reset
+It shows the photos with a location only, under its filters (type, what is in the photo, orientation, camera, album,
+period): reset
 the filters, or zoom out. Photos get their location from Immich after a sync.
 
 ### The address search finds nothing

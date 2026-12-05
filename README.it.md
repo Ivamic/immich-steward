@@ -138,8 +138,9 @@ anche sul telefono.
 
 Due modalità, da cambiare nell'intestazione: **Visione**, per guardare la libreria — tutte le
 foto, la scheda della foto in grande con una piccola mappa — e **Lavoro**, per trovare i luoghi.
-Un modulo del worker trova una volta le persone e gli animali di ogni foto e video; la galleria ha
-i filtri *Con persone* e *Con animali*. Le foto simili e il confronto dei dettagli guardano anche
+Un modulo del worker trova una volta le persone e gli animali di ogni foto e video; la galleria
+filtra per persone, animali e veicoli. I filtri sono in un pannello a sinistra, per sezioni,
+ognuno con tre posizioni: *senza*, *con* o *solo*; gli insiemi di filtri si salvano con un nome. Le foto simili e il confronto dei dettagli guardano anche
 i video, dalla loro copertina.
 
 La pagina **Mappa** mostra le tue foto con posizione, contate per luogo sul server; da vicino i

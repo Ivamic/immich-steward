@@ -7,6 +7,38 @@ between releases.
 
 ## [Unreleased]
 
+The filters of the gallery in a panel of their own.
+
+### Added
+
+- **The filter panel** on the left of the gallery, in sections: Sets, To do, Hints, In the photo,
+  Which photos, Service, and in View a Place section. Each section shows how many of its filters
+  are on and resets alone; the panel folds into a strip of icons and finds a filter by name or by
+  what it does (key **/**). The filters on are chips above the photos.
+- **Without / with / only**, all three in view, for every mark: a filter can now leave photos
+  out, e.g. the photos with people.
+- **Sets:** ready ones in Work (a place can be set, problems, without location with people) and
+  your own, saved under a name, with their number of photos.
+- **New filters:** orientation (landscape, portrait, square), several cameras at once, **Not in an
+  album**, vehicles, *Any confident hint*, the period by a preset or a year of the library; in
+  View, all photos / with a location / without one. Albums shared with you show their owner.
+- **To do** shows the number of photos of each group under the other filters.
+- **The first visit** asks whether to open View or Work.
+- **On a phone** the filters open as a sheet from the bottom, large enough for a finger, and the
+  filters, the type and the order are one row.
+
+### Changed
+
+- **The map** has the same panel, with what means something for photos with a location; it now
+  also filters by people, animals and vehicles.
+- **When the filters change** the gallery stays at the photo you were looking at, or at the photo
+  taken closest to it when the new filters leave it out.
+- **The sync** keeps how long a video plays, the video part of a Live Photo and 360° photos, and
+  the sides of a photo after its rotation; the first sync after the update reads the whole
+  library again.
+- **The log of the matching of details** says how many photos each pass looked at, not only how
+  many it queued.
+
 ## [0.16.0] - 2026-12-05
 
 Photos of partners as suggestions, and faster matching of details.

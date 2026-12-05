@@ -87,7 +87,7 @@ export function setupSteps(way: SetupWay, values: SetupValues): { step: string; 
 					step: 'start-file-windows',
 					text: [
 						'@echo off',
-						'cd /d D:\\steward-worker',
+						'cd /d "%~dp0"',
 						`set STEWARD_WORKER_TOKEN=${token}`,
 						`set STEWARD_CORE_URL=${url}`,
 						'set STEWARD_WORKER_MODULES=similar,geoclip',

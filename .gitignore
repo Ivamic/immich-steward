@@ -2,6 +2,7 @@
 # Private development notes — NEVER commit
 # ------------------------------------------------------------------
 _dev/
+/prototypes/
 CLAUDE.md
 CLAUDE.local.md
 .claude/

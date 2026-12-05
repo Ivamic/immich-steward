@@ -284,7 +284,7 @@ On Windows, create `D:\steward-worker\start-worker.cmd` (e.g. in Notepad, saved 
 
 ```bat
 @echo off
-cd /d D:\steward-worker
+cd /d "%~dp0"
 set STEWARD_WORKER_TOKEN=your-token
 set STEWARD_CORE_URL=http://192.168.1.10:8780
 set STEWARD_WORKER_MODULES=similar,geoclip,details,objects,orientation

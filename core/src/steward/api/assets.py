@@ -197,9 +197,14 @@ def map_filter(
     orientation: Annotated[list[Orientation] | None, Query()] = None,
     archived: InclusionParam = "false",
     locked_folder: InclusionParam = "false",
+    people: PresenceParam = "false",
+    animals: PresenceParam = "false",
+    vehicles: PresenceParam = "false",
 ) -> GalleryFilter:
-    """The filters of the gallery that mean something for photos with a location (D-207): what
-    to show and the badges are about photos without one."""
+    """The filters of the gallery that mean something for photos with a location (D-207, D-289):
+    what to show, the hints and the failed runs are about photos without one, the little
+    background about the groups."""
+    given = {"people": people, "animals": animals, "vehicles": vehicles}
     return GalleryFilter(
         type=type,
         cameras=frozenset(camera or ()),
@@ -209,6 +214,7 @@ def map_filter(
         orientations=frozenset(orientation or ()),
         archive=inclusion(archived),
         locked_folder=inclusion(locked_folder),
+        marks={name: mode for name, value in given.items() if (mode := presence(value))},
     )
 
 

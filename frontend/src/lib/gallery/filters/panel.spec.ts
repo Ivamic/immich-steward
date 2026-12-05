@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { MARKS, NO_ALBUM, type GalleryFilter } from '#lib/api.js';
-import { defaultFilter, viewFilter } from '../filter.js';
+import { defaultFilter, filterFromUrl, filterToUrl, viewFilter } from '../filter.js';
 import {
 	chips,
 	ENTRIES,
@@ -26,6 +26,33 @@ const context = { nearbyMinutes: 15 };
 const entry = (key: string) => ENTRIES.find((e) => e.key === key)!;
 
 describe('the filter panel (D-289)', () => {
+	it('offers on the map only what a located photo can be filtered by', () => {
+		expect(SECTIONS.map).toEqual(['content', 'which', 'service']);
+		const keys = ENTRIES.filter((e) => offered(e, 'map')).map((e) => e.key);
+		expect(keys).toEqual([
+			'people',
+			'animals',
+			'vehicles',
+			'orientation',
+			'camera',
+			'album',
+			'period',
+			'archived',
+			'locked_folder'
+		]);
+	});
+
+	it('drops the work from a gallery address opened on the map', () => {
+		const work = filterToUrl({
+			...defaultFilter,
+			marks: { ...defaultFilter.marks, hinted: 'only', people: 'without' }
+		});
+		const map = filterFromUrl(new URLSearchParams(work), 'map');
+		expect(map.marks.hinted).toBe('with');
+		expect(map.marks.people).toBe('without');
+		expect(chips(map, 'map', names).map((c) => c.id)).toEqual(['people']);
+	});
+
 	it('chooses the place in the view only, as one filter of its own section', () => {
 		expect(SECTIONS.view).toContain('place');
 		expect(SECTIONS.work).not.toContain('place');

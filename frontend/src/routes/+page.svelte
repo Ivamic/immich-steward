@@ -6,7 +6,6 @@
 		getMonths,
 		getShowCounts,
 		markPhotos,
-		NO_ALBUM,
 		type AssetItem,
 		type FilterOptions,
 		type GalleryFilter,
@@ -17,8 +16,7 @@
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
 	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
 	import { chips } from '#lib/gallery/filters/panel.js';
-	import { cameraName } from '#lib/suggestions/format.js';
-	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import PauseBar from '#lib/PauseBar.svelte';
 	import MonthSection from '#lib/gallery/MonthSection.svelte';
@@ -63,12 +61,7 @@
 	let width = $state(0);
 	let timeline = $state<HTMLElement>();
 	let filterHeight = $state(0);
-	let options = $state<FilterOptions>({
-		cameras: [],
-		albums: [],
-		failed_modules: [],
-		nearby_minutes: 15
-	});
+	let options = $state<FilterOptions>(NO_OPTIONS);
 	const nearbyMinutes = $derived(options.nearby_minutes);
 	let counts = $state<ShowCounts | null>(null);
 	// The photo shown large while a tile is pressed long.
@@ -103,31 +96,8 @@
 			mode.viewing ? { filter_folded_view: value } : { filter_folded_work: value }
 		);
 
-	const dayFormat = $derived(new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' }));
-	function day(value: string): string {
-		const [y, mo, d] = value.split('-').map(Number);
-		return dayFormat.format(new Date(y, mo - 1, d));
-	}
-	const periodLabel = $derived.by(() => {
-		const { date_from: from, date_to: to } = filter;
-		if (from && to) return m.filter_period_range({ from: day(from), to: day(to) });
-		if (from) return m.filter_period_from({ date: day(from) });
-		if (to) return m.filter_period_to({ date: day(to) });
-		return m.filter_period();
-	});
-	const on = $derived(
-		chips(filter, mode.current, {
-			camera: (value) => {
-				const camera = options.cameras.find((c) => c.value === value);
-				return (camera && cameraName(camera.make, camera.model)) || m.filter_camera_unknown();
-			},
-			album: (id) =>
-				id === NO_ALBUM
-					? m.filter_album_none()
-					: (options.albums.find((a) => a.id === id)?.name ?? m.filter_album()),
-			period: periodLabel
-		})
-	);
+	const period = $derived(periodLabel(filter));
+	const on = $derived(chips(filter, mode.current, chipNames(options, period)));
 	const oldest = $derived(filter.order === 'oldest');
 	const types = [
 		['all', m.filter_type_all],
@@ -330,7 +300,7 @@
 		{counts}
 		{folded}
 		open={accountSettings.values.filter_sections}
-		{periodLabel}
+		periodLabel={period}
 		sets={accountSettings.values.filter_sets}
 		onsets={(sets) => accountSettings.change({ filter_sets: sets })}
 		onchange={changeFilter}

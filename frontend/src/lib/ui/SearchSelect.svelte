@@ -15,6 +15,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import { matches } from '#lib/search.js';
+	import { beside as besideAction } from './beside.js';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.js';
 
@@ -30,7 +31,7 @@
 		values,
 		many,
 		block = false,
-		inline = false,
+		beside = false,
 		onchange,
 		ontoggle
 	}: {
@@ -48,8 +49,8 @@
 		many?: (count: number) => string;
 		/** As wide as its place. */
 		block?: boolean;
-		/** The list opens below in the flow (in a side panel that scrolls). */
-		inline?: boolean;
+		/** In a side panel: the list opens beside the panel, over the page (`beside.ts`). */
+		beside?: boolean;
 		onchange: (value: string | null) => void;
 		/** Several chosen: one turned over. */
 		ontoggle?: (value: string) => void;
@@ -149,7 +150,7 @@
 
 <svelte:window onpointerdown={closeOutside} />
 
-<div class="wrap" class:block class:inline bind:this={root}>
+<div class="wrap" class:block bind:this={root}>
 	<button
 		bind:this={trigger}
 		type="button"
@@ -173,61 +174,64 @@
 		<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
 	</button>
 
-	{#if open}
-		<div class="panel st-menu">
-			{#if searchable}
-				<label class="st-input st-input--sm find">
-					<Icon name="search" size={14} />
-					<input
-						bind:this={search}
-						type="search"
-						role="combobox"
-						aria-label={m.search_in_list({ list: label })}
-						aria-controls="{id}-list"
-						aria-expanded="true"
-						aria-autocomplete="list"
-						aria-activedescendant={shown.length ? `${id}-${active}` : undefined}
-						placeholder={m.search_in_list_placeholder()}
-						bind:value={query}
-						oninput={() => (active = 0)}
-						{onkeydown}
-					/>
-				</label>
-			{/if}
-			<ul
-				bind:this={list}
-				id="{id}-list"
-				role="listbox"
-				aria-label={label}
-				aria-multiselectable={values ? true : undefined}
-				tabindex={searchable ? -1 : 0}
-				aria-activedescendant={!searchable && shown.length ? `${id}-${active}` : undefined}
-				onkeydown={searchable ? undefined : onkeydown}
-			>
-				{#each shown as option, index (option.value)}
-					<!-- The keys go to the search field or the list (aria-activedescendant). -->
-					<!-- svelte-ignore a11y_click_events_have_key_events -->
-					<li
-						id="{id}-{index}"
-						role="option"
-						class="st-menu__item"
-						data-index={index}
-						data-active={index === active}
-						aria-selected={chosen(option)}
-						onpointermove={() => (active = index)}
-						onclick={() => pick(option)}
-					>
-						<span class="st-menu__label">{option.label}</span>
-						{#if option.hint}<span class="st-menu__hint">{option.hint}</span>{/if}
-						{#if chosen(option)}
-							<span class="st-menu__check"><Icon name="check" size={14} /></span>
-						{/if}
-					</li>
-				{:else}
-					<li class="empty" role="presentation">{m.search_in_list_none()}</li>
-				{/each}
-			</ul>
-		</div>
+	{#snippet body()}
+		{#if searchable}
+			<label class="st-input st-input--sm find">
+				<Icon name="search" size={14} />
+				<input
+					bind:this={search}
+					type="search"
+					role="combobox"
+					aria-label={m.search_in_list({ list: label })}
+					aria-controls="{id}-list"
+					aria-expanded="true"
+					aria-autocomplete="list"
+					aria-activedescendant={shown.length ? `${id}-${active}` : undefined}
+					placeholder={m.search_in_list_placeholder()}
+					bind:value={query}
+					oninput={() => (active = 0)}
+					{onkeydown}
+				/>
+			</label>
+		{/if}
+		<ul
+			bind:this={list}
+			id="{id}-list"
+			role="listbox"
+			aria-label={label}
+			aria-multiselectable={values ? true : undefined}
+			tabindex={searchable ? -1 : 0}
+			aria-activedescendant={!searchable && shown.length ? `${id}-${active}` : undefined}
+			onkeydown={searchable ? undefined : onkeydown}
+		>
+			{#each shown as option, index (option.value)}
+				<!-- The keys go to the search field or the list (aria-activedescendant). -->
+				<!-- svelte-ignore a11y_click_events_have_key_events -->
+				<li
+					id="{id}-{index}"
+					role="option"
+					class="st-menu__item"
+					data-index={index}
+					data-active={index === active}
+					aria-selected={chosen(option)}
+					onpointermove={() => (active = index)}
+					onclick={() => pick(option)}
+				>
+					<span class="st-menu__label">{option.label}</span>
+					{#if option.hint}<span class="st-menu__hint">{option.hint}</span>{/if}
+					{#if chosen(option)}
+						<span class="st-menu__check"><Icon name="check" size={14} /></span>
+					{/if}
+				</li>
+			{:else}
+				<li class="empty" role="presentation">{m.search_in_list_none()}</li>
+			{/each}
+		</ul>
+	{/snippet}
+	{#if open && beside}
+		<div class="panel st-menu beside" use:besideAction={trigger}>{@render body()}</div>
+	{:else if open}
+		<div class="panel st-menu">{@render body()}</div>
 	{/if}
 </div>
 
@@ -236,14 +240,13 @@
 		position: relative;
 		display: inline-flex;
 	}
-	.inline {
-		flex-direction: column;
-	}
-	.inline .panel {
-		position: static;
-		min-width: 0;
-		max-height: 18rem;
-		margin-top: var(--space-1);
+	/* Beside the side panel, in the top layer: the browser's own box of a popover goes. */
+	.panel.beside {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		max-height: min(26rem, calc(100dvh - 16px));
+		overflow: hidden;
 	}
 	.block,
 	.block .trigger {

@@ -2,23 +2,29 @@
 <!-- The page "Map" (D-207): the photos with a location, gathered on the server into circles with
      their number as the zoom asks. A click zooms in; close up it shows the photos of the place,
      to open or to choose as in the gallery. The filters are those of the gallery that mean
-     something here; where the map is lives in the address, so the way back from a photo leads to
+     something here, in the panel of the gallery; where the map is lives in the address, so the way back from a photo leads to
      the same place. -->
 <script lang="ts">
+	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import {
+		getFilterOptions,
 		getMapCells,
 		getMapConfig,
 		getMapPhotos,
 		markPhotos,
 		thumbnailUrl,
 		type AssetItem,
+		type FilterOptions,
 		type GalleryFilter,
 		type MapConfig
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
-	import FilterBar from '#lib/gallery/FilterBar.svelte';
-	import { filterFromUrl, filterToUrl } from '#lib/gallery/filter.js';
+	import { defaultFilter, filterFromUrl, filterToUrl } from '#lib/gallery/filter.js';
+	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
+	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
+	import { chipNames, NO_OPTIONS, periodLabel } from '#lib/gallery/filters/labels.js';
+	import { chips } from '#lib/gallery/filters/panel.js';
 	import { nearScreen } from '#lib/gallery/nearScreen.js';
 	import SelectionBar from '#lib/gallery/SelectionBar.svelte';
 	import SelectionLocation from '#lib/gallery/SelectionLocation.svelte';
@@ -27,7 +33,9 @@
 	import type { MapBounds, MapCell, MapViewState } from '#lib/map/markers.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
+	import { mode } from '#lib/mode.svelte.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -47,7 +55,27 @@
 	// Requests for the cells wait for the map to stop.
 	const VIEW_DELAY_MS = 200;
 
-	const filter = $derived(filterFromUrl(page.url.searchParams));
+	const filter = $derived(filterFromUrl(page.url.searchParams, 'map'));
+	let options = $state<FilterOptions>(NO_OPTIONS);
+	const period = $derived(periodLabel(filter));
+	const on = $derived(chips(filter, 'map', chipNames(options, period)));
+	const types = [
+		['all', m.filter_type_all],
+		['image', m.filter_type_image],
+		['video', m.filter_type_video]
+	] as const;
+	accountSettings.load();
+
+	// The panel folds and opens its sections as in the gallery of the mode (D-289).
+	const folded = $derived(
+		mode.viewing
+			? accountSettings.values.filter_folded_view
+			: accountSettings.values.filter_folded_work
+	);
+	const fold = (value: boolean) =>
+		accountSettings.change(
+			mode.viewing ? { filter_folded_view: value } : { filter_folded_work: value }
+		);
 	const numbers = new Intl.NumberFormat(getLocale());
 	const count = (n: number) => numbers.format(n);
 
@@ -103,6 +131,12 @@
 	const photoQuery = $derived<`?${string}`>(
 		`${filterToUrl(filter)}&map=${encodeURIComponent(stateText)}`
 	);
+
+	$effect(() => {
+		getFilterOptions()
+			.then((result) => (options = result))
+			.catch(() => {});
+	});
 
 	$effect(() => {
 		getMapConfig()
@@ -283,143 +317,214 @@
 
 <svelte:window {onkeydown} />
 
-<FilterBar
-	{filter}
-	total={photosInView}
-	placesOnly
-	bind:height={filterHeight}
-	onchange={changeFilter}
-/>
+<div class="page">
+	<FilterPanel
+		{filter}
+		mode="map"
+		{options}
+		counts={null}
+		{folded}
+		open={accountSettings.values.filter_sections}
+		periodLabel={period}
+		sets={[]}
+		onsets={() => {}}
+		onchange={changeFilter}
+		onfold={fold}
+		onopen={(sections) => accountSettings.change({ filter_sections: sections as never })}
+	/>
+	<div class="main">
+		<div class="bars" bind:offsetHeight={filterHeight}>
+			<div class="view">
+				<Tooltip text={m.filter_type_hint()} below>
+					<div class="st-seg" role="radiogroup" aria-label={m.filter_type()}>
+						{#each types as [value, label] (value)}
+							<button
+								type="button"
+								role="radio"
+								aria-checked={filter.type === value}
+								onclick={() => changeFilter({ ...filter, type: value })}
+							>
+								{label()}
+							</button>
+						{/each}
+					</div>
+				</Tooltip>
+				<span class="grow"></span>
+				{#if photosInView !== null}
+					<span class="total">{m.gallery_total({ count: count(photosInView) })}</span>
+				{/if}
+			</div>
+			<ActiveFilters
+				{filter}
+				chips={on}
+				onchange={changeFilter}
+				onreset={() => changeFilter({ ...defaultFilter, show: filter.show, order: filter.order })}
+			/>
+		</div>
 
-{#if error}
-	<p class="bad" role="alert">{error}</p>
-{/if}
+		{#if error}
+			<p class="bad" role="alert">{error}</p>
+		{/if}
 
-<div class="layout" class:with-place={listed !== null} style:--_filter="{filterHeight}px">
-	<div class="map">
-		{#if mapConfig}
-			<MapView
-				bind:this={mapView}
-				styleUrl={mapConfig.style_url}
-				styleUrlDark={mapConfig.style_url_dark}
-				sources={mapConfig.sources}
-				auto={mapConfig.auto}
-				current={null}
-				picked={null}
-				onpick={() => {}}
-				{cells}
-				oncell={openCell}
-				onview={(next) => (view = next)}
-				startView={opened.at}
-				{pictures}
-				scrollingPage
+		<div class="layout" class:with-place={listed !== null} style:--_filter="{filterHeight}px">
+			<div class="map">
+				{#if mapConfig}
+					<MapView
+						bind:this={mapView}
+						styleUrl={mapConfig.style_url}
+						styleUrlDark={mapConfig.style_url_dark}
+						sources={mapConfig.sources}
+						auto={mapConfig.auto}
+						current={null}
+						picked={null}
+						onpick={() => {}}
+						{cells}
+						oncell={openCell}
+						onview={(next) => (view = next)}
+						startView={opened.at}
+						{pictures}
+						scrollingPage
+					/>
+				{/if}
+				{#if loaded && cells.length === 0}
+					<p class="empty">{m.map_empty()}</p>
+				{/if}
+			</div>
+
+			{#if listed}
+				<section
+					class="place"
+					aria-label={place
+						? m.map_place_photos({ count: count(placeTotal) })
+						: m.map_view_photos({ count: count(placeTotal) })}
+				>
+					<header>
+						<!-- What the list shows: all that is in view, or the place chosen on the map. -->
+						<div class="st-seg" role="radiogroup" aria-label={m.map_list_mode()}>
+							<button
+								type="button"
+								role="radio"
+								aria-checked={place === null}
+								disabled={!inView}
+								title={inView ? undefined : m.map_all_in_view_hint()}
+								onclick={closePlace}
+							>
+								{m.map_all_in_view()}
+							</button>
+							<button
+								type="button"
+								role="radio"
+								aria-checked={place !== null}
+								disabled={place === null}
+								title={place ? undefined : m.map_chosen_place_hint()}
+							>
+								{m.map_chosen_place()}
+							</button>
+						</div>
+						<span class="total">{m.groups_photos({ count: count(placeTotal) })}</span>
+						{#if placePhotos.length > 1}
+							<button
+								type="button"
+								class="st-btn st-btn--ghost st-btn--sm"
+								onclick={() => selection.setAll(placePhotos, true)}
+							>
+								{m.candidates_choose_all()}
+							</button>
+						{/if}
+					</header>
+					<div class="st-tile-grid">
+						{#each placePhotos as photo (photo.id)}
+							{@const chosen = chosenIds.has(photo.id)}
+							<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
+								<a
+									class="st-tile"
+									href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
+									title={photo.file_name}
+									onclick={(event) => clickTile(event, photo)}
+								>
+									<img
+										src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
+										alt={photo.file_name}
+										loading="lazy"
+										decoding="async"
+									/>
+								</a>
+								<button
+									type="button"
+									class="st-tile-check"
+									aria-pressed={chosen}
+									aria-label={m.groups_choose_photo()}
+									title={m.groups_choose_photo()}
+									onclick={() => selection.toggle(photo)}
+								>
+									<Icon name="check" size={12} strokeWidth={3} />
+								</button>
+							</div>
+						{/each}
+					</div>
+					{#if placePhotos.length < placeTotal}
+						<div class="more" use:nearScreen={{ at: placePhotos.length, onnear: morePlace }}></div>
+					{/if}
+				</section>
+			{:else}
+				<p class="hint">{m.map_hint()}</p>
+			{/if}
+		</div>
+
+		{#if selection.size}
+			<SelectionBar {selection} onlocation={() => (locationOpen = true)}>
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm"
+					disabled={busy}
+					onclick={mark}
+				>
+					<Icon name="eye-off" size={14} />
+					{m.groups_photos_trash()}
+				</button>
+			</SelectionBar>
+		{/if}
+		{#if locationOpen}
+			<SelectionLocation
+				items={[...selection.items.values()]}
+				onsaved={() => {
+					locationOpen = false;
+					selection.clear();
+				}}
+				onclose={() => (locationOpen = false)}
 			/>
 		{/if}
-		{#if loaded && cells.length === 0}
-			<p class="empty">{m.map_empty()}</p>
-		{/if}
 	</div>
-
-	{#if listed}
-		<section
-			class="place"
-			aria-label={place
-				? m.map_place_photos({ count: count(placeTotal) })
-				: m.map_view_photos({ count: count(placeTotal) })}
-		>
-			<header>
-				<!-- What the list shows: all that is in view, or the place chosen on the map. -->
-				<div class="st-seg" role="radiogroup" aria-label={m.map_list_mode()}>
-					<button
-						type="button"
-						role="radio"
-						aria-checked={place === null}
-						disabled={!inView}
-						title={inView ? undefined : m.map_all_in_view_hint()}
-						onclick={closePlace}
-					>
-						{m.map_all_in_view()}
-					</button>
-					<button
-						type="button"
-						role="radio"
-						aria-checked={place !== null}
-						disabled={place === null}
-						title={place ? undefined : m.map_chosen_place_hint()}
-					>
-						{m.map_chosen_place()}
-					</button>
-				</div>
-				<span class="total">{m.groups_photos({ count: count(placeTotal) })}</span>
-				{#if placePhotos.length > 1}
-					<button
-						type="button"
-						class="st-btn st-btn--ghost st-btn--sm"
-						onclick={() => selection.setAll(placePhotos, true)}
-					>
-						{m.candidates_choose_all()}
-					</button>
-				{/if}
-			</header>
-			<div class="st-tile-grid">
-				{#each placePhotos as photo (photo.id)}
-					{@const chosen = chosenIds.has(photo.id)}
-					<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-						<a
-							class="st-tile"
-							href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
-							title={photo.file_name}
-							onclick={(event) => clickTile(event, photo)}
-						>
-							<img
-								src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-								alt={photo.file_name}
-								loading="lazy"
-								decoding="async"
-							/>
-						</a>
-						<button
-							type="button"
-							class="st-tile-check"
-							aria-pressed={chosen}
-							aria-label={m.groups_choose_photo()}
-							title={m.groups_choose_photo()}
-							onclick={() => selection.toggle(photo)}
-						>
-							<Icon name="check" size={12} strokeWidth={3} />
-						</button>
-					</div>
-				{/each}
-			</div>
-			{#if placePhotos.length < placeTotal}
-				<div class="more" use:nearScreen={{ at: placePhotos.length, onnear: morePlace }}></div>
-			{/if}
-		</section>
-	{:else}
-		<p class="hint">{m.map_hint()}</p>
-	{/if}
 </div>
 
-{#if selection.size}
-	<SelectionBar {selection} onlocation={() => (locationOpen = true)}>
-		<button type="button" class="st-btn st-btn--ghost st-btn--sm" disabled={busy} onclick={mark}>
-			<Icon name="eye-off" size={14} />
-			{m.groups_photos_trash()}
-		</button>
-	</SelectionBar>
-{/if}
-{#if locationOpen}
-	<SelectionLocation
-		items={[...selection.items.values()]}
-		onsaved={() => {
-			locationOpen = false;
-			selection.clear();
-		}}
-		onclose={() => (locationOpen = false)}
-	/>
-{/if}
-
 <style>
+	/* The panel on the left, the map beside it; the margins cover the page padding. */
+	.page {
+		display: flex;
+		align-items: flex-start;
+		margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) 0;
+	}
+	.main {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding-inline: var(--space-6);
+	}
+	.bars {
+		margin-inline: calc(var(--space-6) * -1);
+		margin-bottom: var(--space-3);
+		padding-inline: var(--space-6);
+		border-bottom: var(--border-width) solid var(--color-border);
+	}
+	.view {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		padding-block: var(--space-2);
+	}
+	.grow {
+		flex-grow: 1;
+	}
 	.bad {
 		color: var(--color-danger-text);
 	}

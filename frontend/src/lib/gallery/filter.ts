@@ -37,7 +37,11 @@ export const defaultFilter: GalleryFilter = {
 /** The gallery of the mode "view" (D-254): the whole library, without the filters of the work. */
 export const viewFilter: GalleryFilter = { ...defaultFilter, show: [...SHOW_CATEGORIES] };
 
-export const defaultFilterOf = (mode: UiMode): GalleryFilter =>
+/** Where the filter is used: the gallery in a mode of the app, or the map, which shows the
+ * located photos alone and so none of the work on places (D-289). */
+export type FilterMode = UiMode | 'map';
+
+export const defaultFilterOf = (mode: FilterMode): GalleryFilter =>
 	mode === 'view' ? viewFilter : defaultFilter;
 
 /** The marks only the work filters by (D-254): the hints and the failed runs. */
@@ -67,16 +71,17 @@ export function placeOf(show: readonly ShowCategory[]): Place {
 	return same('with') ? 'with' : same('without') ? 'without' : 'all';
 }
 
-/** The filter as the mode shows it: in "view", what only the work filters by (the groups of
- * "what to do" beyond the place, the hints, the failed runs) is off, also when the URL came from
- * the mode "work". */
-export function forMode(filter: GalleryFilter, mode: UiMode): GalleryFilter {
+/** The filter as the mode shows it: in "view" and on the map, what only the work filters by (the
+ * groups of "what to do" beyond the place, the hints, the failed runs) is off, also when the URL
+ * came from the mode "work". The map keeps the groups: it does not filter by them, and a photo
+ * opened from it goes on in the gallery's. */
+export function forMode(filter: GalleryFilter, mode: FilterMode): GalleryFilter {
 	if (mode === 'work') return filter;
 	const marks = { ...filter.marks };
 	for (const mark of WORK_MARKS) marks[mark] = 'with';
 	return {
 		...filter,
-		show: [...PLACE_SHOW[placeOf(filter.show)]],
+		show: mode === 'map' ? filter.show : [...PLACE_SHOW[placeOf(filter.show)]],
 		marks,
 		failed_module: ANY_MODULE,
 		failure: null
@@ -92,7 +97,7 @@ const presenceOf = (value: string | null): Presence =>
 
 export function filterFromUrl(
 	params: Pick<URLSearchParams, 'get' | 'getAll'>,
-	mode: UiMode = 'work'
+	mode: FilterMode = 'work'
 ): GalleryFilter {
 	// Kept in a fixed order, so that equal filters give equal URLs.
 	const show = SHOW_CATEGORIES.filter((category) => params.getAll('show').includes(category));
@@ -161,7 +166,7 @@ export function timelineAt(
 }
 
 /** How many filters differ from the default ones: the count on the filter button of a phone. */
-export function activeFilters(filter: GalleryFilter, mode: UiMode = 'work'): number {
+export function activeFilters(filter: GalleryFilter, mode: FilterMode = 'work'): number {
 	const defaults = defaultFilterOf(mode);
 	const fields = ['type', 'album', 'archived', 'locked_folder'] as const;
 	const changed = fields.filter((field) => filter[field] !== defaults[field]).length;

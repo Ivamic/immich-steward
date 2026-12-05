@@ -12,8 +12,7 @@
 		type Orientation,
 		getShowCounts,
 		type FilterSet,
-		type ShowCounts,
-		type UiMode
+		type ShowCounts
 	} from '#lib/api.js';
 	import { locked } from '#lib/locked.svelte.js';
 	import { m } from '#lib/paraglide/messages.js';
@@ -30,7 +29,7 @@
 	import PresenceSwitch from '#lib/ui/PresenceSwitch.svelte';
 	import SearchSelect from '#lib/ui/SearchSelect.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
-	import { defaultFilterOf, placeOf, PLACES } from '../filter.js';
+	import { defaultFilterOf, placeOf, PLACES, type FilterMode } from '../filter.js';
 	import {
 		isShown,
 		PERIOD_PRESETS,
@@ -80,7 +79,7 @@
 		onopen
 	}: {
 		filter: GalleryFilter;
-		mode: UiMode;
+		mode: FilterMode;
 		options: FilterOptions;
 		/** The photos of each group of "what to do"; null while they load. */
 		counts: ShowCounts | null;
@@ -359,7 +358,7 @@
 	{:else if entry.key === 'camera'}
 		<SearchSelect
 			block
-			inline
+			beside
 			icon="camera"
 			label={m.filter_camera()}
 			anyLabel={m.filter_camera_any()}
@@ -373,7 +372,7 @@
 	{:else if entry.key === 'album'}
 		<SearchSelect
 			block
-			inline
+			beside
 			icon="images"
 			label={m.filter_album()}
 			anyLabel={m.filter_album_any()}
@@ -383,7 +382,7 @@
 		/>
 	{:else if entry.key === 'period'}
 		<ChipPopover
-			inline
+			beside
 			label={periodLabel}
 			icon="calendar"
 			active={Boolean(filter.date_from || filter.date_to)}

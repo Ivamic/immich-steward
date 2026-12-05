@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Sets of filters (D-289): ready ones and those the account saved. A set is the address of the
 // gallery with its filters, so it opens by a link too.
-import { ANY_MODULE, type GalleryFilter, type ShowCounts, type UiMode } from '#lib/api.js';
+import { ANY_MODULE, type GalleryFilter, type ShowCounts } from '#lib/api.js';
 import { m } from '#lib/paraglide/messages.js';
 import {
 	activeFilters,
 	defaultFilter,
 	failedFilter,
 	filterFromUrl,
-	filterToUrl
+	filterToUrl,
+	type FilterMode
 } from '../filter.js';
 
 export interface ReadySet {
@@ -45,7 +46,7 @@ export const READY_SETS: readonly ReadySet[] = [
 export const setQuery = (filter: GalleryFilter): string => filterToUrl(filter);
 
 /** The filter of a saved set, as the mode shows it. */
-export const setFilter = (query: string, mode: UiMode): GalleryFilter =>
+export const setFilter = (query: string, mode: FilterMode): GalleryFilter =>
 	filterFromUrl(new URLSearchParams(query), mode);
 
 /** Whether the gallery shows the set now. */
@@ -53,7 +54,7 @@ export const isShown = (set: GalleryFilter, filter: GalleryFilter): boolean =>
 	filterToUrl(set) === filterToUrl(filter);
 
 /** How many filters a saved set turns on. */
-export const setSize = (query: string, mode: UiMode): number =>
+export const setSize = (query: string, mode: FilterMode): number =>
 	activeFilters(setFilter(query, mode), mode);
 
 /** The photos of a set, from the counts of "what to do" under its other filters. */

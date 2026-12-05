@@ -409,6 +409,17 @@ def test_little_background_and_the_mask_picture(
     assert found_with(vehicles="only") == ["kotor.jpg"]
     assert "kotor.jpg" not in found_with(vehicles="without")
     assert set(found_with(little_background="without")) == everything - {"query.jpg"}
+
+    # The map takes what is in the photo too (D-289); query.jpg has no location.
+    def on_the_map(**params: str) -> int:
+        world = {"south": -90, "west": -180, "north": 90, "east": 180, "zoom": 3}
+        answer = signed_in.get("/api/assets/map/cells", params=world | params)
+        return sum(cell["photos"] for cell in answer.json()["cells"])
+
+    located = on_the_map()
+    assert on_the_map(people="only") == 1
+    assert on_the_map(vehicles="without") == located - 1
+    assert on_the_map(animals="only") == 0
     assert (
         signed_in.get("/api/assets", params={"month": "2024-05", "people": "some"}).status_code
         == 422

@@ -1,10 +1,11 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- A filter chip that opens a small panel with the filter's fields. When the filter is set the
      chip is highlighted and shows a clear button. The panel closes on a click outside and on Esc.
-     `inline`: the panel opens below the chip in the flow (in a side panel that scrolls, where a
-     floating one would be cut off). -->
+     `beside`: the chip fills its place in a side panel and the panel opens beside it, over the
+     page (`beside.ts`). -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
+	import { beside as besideAction } from './beside.js';
 	import Icon from './Icon.svelte';
 	import type { IconName } from './icons.js';
 
@@ -14,7 +15,7 @@
 		active = false,
 		clearLabel,
 		onclear,
-		inline = false,
+		beside = false,
 		children
 	}: {
 		label: string;
@@ -22,13 +23,14 @@
 		active?: boolean;
 		clearLabel?: string;
 		onclear?: () => void;
-		/** Opens in the flow, as wide as its place. */
-		inline?: boolean;
+		/** As wide as its place in a side panel, opening beside the panel. */
+		beside?: boolean;
 		children: Snippet;
 	} = $props();
 
 	let open = $state(false);
 	let root: HTMLDivElement | undefined = $state();
+	let anchor: HTMLDivElement | undefined = $state();
 
 	function closeOutside(event: PointerEvent) {
 		if (open && root && !root.contains(event.target as Node)) open = false;
@@ -44,8 +46,8 @@
 
 <svelte:window onpointerdown={closeOutside} onkeydown={closeOnEscape} />
 
-<div class="wrap" class:inline bind:this={root}>
-	<div class="trigger">
+<div class="wrap" class:inline={beside} bind:this={root}>
+	<div class="trigger" bind:this={anchor}>
 		<button
 			type="button"
 			class="st-chip"
@@ -74,7 +76,11 @@
 			</button>
 		{/if}
 	</div>
-	{#if open}
+	{#if open && beside}
+		<div class="panel st-menu beside" use:besideAction={anchor}>
+			{@render children()}
+		</div>
+	{:else if open}
 		<div class="panel st-menu">
 			{@render children()}
 		</div>
@@ -105,10 +111,13 @@
 		flex-grow: 1;
 		text-align: start;
 	}
-	.inline .panel {
-		position: static;
-		min-width: 0;
-		margin-top: var(--space-1);
+	/* Beside the side panel, in the top layer: the browser's own box of a popover goes. */
+	.panel.beside {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		max-height: calc(100dvh - 16px);
+		overflow-y: auto;
 	}
 	.clear-space {
 		width: 0.75rem;

@@ -10,22 +10,30 @@ import {
 	type Mark,
 	type Orientation,
 	type Presence,
-	type ShowCategory,
-	type UiMode
+	type ShowCategory
 } from '#lib/api.js';
 import { m } from '#lib/paraglide/messages.js';
 import { matches } from '#lib/search.js';
 import { moduleName, failureReason } from '#lib/suggestions/format.js';
 import type { IconName } from '#lib/ui/icons.js';
-import { defaultFilterOf, PLACE_SHOW, placeOf, WORK_MARKS, type Place } from '../filter.js';
+import {
+	defaultFilterOf,
+	PLACE_SHOW,
+	placeOf,
+	WORK_MARKS,
+	type FilterMode,
+	type Place
+} from '../filter.js';
 
 export type SectionId = 'sets' | 'todo' | 'hints' | 'content' | 'which' | 'place' | 'service';
 
 /** The sections of each mode, in order: what to do and the hints are of the work (D-254); the
  * place of "view" is a mere choice, not work, so it comes after what the photos are (D-289). */
-export const SECTIONS: Record<UiMode, readonly SectionId[]> = {
+export const SECTIONS: Record<FilterMode, readonly SectionId[]> = {
 	work: ['sets', 'todo', 'hints', 'content', 'which', 'service'],
-	view: ['sets', 'content', 'which', 'place', 'service']
+	view: ['sets', 'content', 'which', 'place', 'service'],
+	// The located photos alone: what is in them and which they are (the sets are of the gallery).
+	map: ['content', 'which', 'service']
 };
 
 export const SECTION_ICON: Record<SectionId, IconName> = {
@@ -84,10 +92,11 @@ export const ENTRIES: readonly Entry[] = [
 	{ kind: 'mark', key: 'failed', section: 'service' }
 ];
 
-/** Whether the mode offers the filter: the hints and the failed runs are of the work. */
-export const offered = (entry: Entry, mode: UiMode): boolean =>
+/** Whether the mode offers the filter: the hints, the little background and the failed runs are
+ * of the work. */
+export const offered = (entry: Entry, mode: FilterMode): boolean =>
 	SECTIONS[mode].includes(entry.section) &&
-	!(mode === 'view' && entry.kind === 'mark' && WORK_MARKS.includes(entry.key));
+	!(mode !== 'work' && entry.kind === 'mark' && WORK_MARKS.includes(entry.key));
 
 const SHOW_LABEL: Record<ShowCategory, () => string> = {
 	todo: m.filter_view_todo,
@@ -183,7 +192,7 @@ export const presenceWord = (value: Presence): string =>
 			: m.filter_only_short();
 
 /** Whether the filter is on: differs from the default of the mode. */
-export function isOn(entry: Entry, filter: GalleryFilter, mode: UiMode): boolean {
+export function isOn(entry: Entry, filter: GalleryFilter, mode: FilterMode): boolean {
 	const defaults = defaultFilterOf(mode);
 	switch (entry.kind) {
 		case 'show':
@@ -204,7 +213,7 @@ export function isOn(entry: Entry, filter: GalleryFilter, mode: UiMode): boolean
 }
 
 /** How many filters of the section are on ("what to do" counts once). */
-export function sectionCount(section: SectionId, filter: GalleryFilter, mode: UiMode): number {
+export function sectionCount(section: SectionId, filter: GalleryFilter, mode: FilterMode): number {
 	const entries = ENTRIES.filter((e) => e.section === section && offered(e, mode));
 	const on = entries.filter((e) => e.kind !== 'show' && isOn(e, filter, mode)).length;
 	const shown =
@@ -218,7 +227,7 @@ export function sectionCount(section: SectionId, filter: GalleryFilter, mode: Ui
 export function resetSection(
 	section: SectionId,
 	filter: GalleryFilter,
-	mode: UiMode
+	mode: FilterMode
 ): GalleryFilter {
 	const defaults = defaultFilterOf(mode);
 	let next = filter;
@@ -282,7 +291,7 @@ const ORIENTATION_LABEL: Record<Orientation, () => string> = {
 };
 export const orientationLabel = (o: Orientation): string => ORIENTATION_LABEL[o]();
 
-export function chips(filter: GalleryFilter, mode: UiMode, names: ChipNames): Chip[] {
+export function chips(filter: GalleryFilter, mode: FilterMode, names: ChipNames): Chip[] {
 	const defaults = defaultFilterOf(mode);
 	const result: Chip[] = [];
 	if (mode === 'work' && filter.show.join() !== defaults.show.join()) {
@@ -375,7 +384,7 @@ function whichChip(
 }
 
 /** The filters of the mode whose name or "what it is" has every word typed (D-289). */
-export function search(query: string, mode: UiMode, context: PanelContext): Entry[] {
+export function search(query: string, mode: FilterMode, context: PanelContext): Entry[] {
 	if (!query.trim()) return [];
 	return ENTRIES.filter(
 		(entry) =>

@@ -7,6 +7,38 @@ between releases.
 
 ## [Unreleased]
 
+Photos of partners as suggestions, and faster matching of details.
+
+### Added
+
+- **Photos of partners** (Immich partner sharing) serve as suggestions in Time neighbors, Similar
+  photos and the matching of details, when the partner uses the app on the same server. They are
+  marked with the partner's name, open only to look at, and are never changed; archived, locked
+  and trashed photos are not used. **Settings → Partners** lists them and can leave each one out;
+  a single photo can do without them (**Use partners' photos** in its suggestions). Needs the API
+  key permission `partner.read`.
+- **Processing page:** each worker from 0.16 on shows the state of its cache (memory and disk
+  against their limits, hits in the last hour and since the start).
+
+### Changed
+
+- **A comparison of details started by hand** waits for a worker with a graphics card while one
+  is online, instead of going to whichever worker asks first.
+
+### Performance
+
+- **Queuing the matching of details** costs about half as much (one search of similar photos per
+  photo instead of two); comparisons redone with new masks are queued after the new photos.
+- **A worker does not download the photos it already knows:** photos to compare with come with a
+  fingerprint, and the worker downloads only what its cache lacks.
+
+### Fixed
+
+- **The map** no longer loses its buildings after satellite imagery when the zoom was changed
+  meanwhile (MapLibre GL 6.20).
+- **A worker whose graphics card stopped working** gives its job back and stops with exit code 3
+  instead of failing one job after another.
+
 ## [0.15.3] - 2026-12-03
 
 The workers keep taking jobs after photos are removed from Immich.

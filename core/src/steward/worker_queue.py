@@ -177,7 +177,7 @@ async def enqueue_pairs(
     others: list[UUID],
     priority: int = PRIORITY_BACKGROUND,
 ) -> ModuleRun:
-    """Queues a comparison of the photo with other photos of the same account.
+    """Queues a comparison of the photo with other photos of its account or of its partners.
 
     A comparison still waiting in the queue takes the new list unless its own is longer; one
     already running is left as it is.

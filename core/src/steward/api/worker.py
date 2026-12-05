@@ -23,6 +23,7 @@ from steward import (
     embeddings,
     locked,
     masks,
+    partners,
     street,
     worker_queue,
     worker_refusals,
@@ -424,7 +425,9 @@ async def _other_image(
     await db.commit()  # releases the row lock while Immich is asked
     asset = await db.get(Asset, other) if named else None
     account = await db.get(Account, account_id) if account_id else None
-    if asset is None or account is None or asset.account_id != account.id:
+    # A partner's photo too (D-269): read with the account's own key, which Immich lets see what
+    # partners share, the same check as its thumbnail in the app.
+    if asset is None or account is None or not await partners.may_read(db, account.id, asset):
         raise ApiError(404, "other_unavailable")
     try:
         session = await locked.image_session(db, box, asset)

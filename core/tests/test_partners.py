@@ -10,9 +10,11 @@ import pytest
 from conftest import FakeImmich, sync
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+from test_details_runs import worker_on
 from test_similar_search import QUERY, evidence_files, library, similar  # noqa: F401
-from test_worker_api import db_call
+from test_worker_api import db_call, lease
 
+from steward import worker_queue
 from steward.immich.compat import ALBUM_PERMISSIONS, REQUIRED_PERMISSIONS
 from steward.models import Account, Asset, Embedding, ModuleRun
 
@@ -256,3 +258,34 @@ def test_a_partners_photo_is_never_changed(
         return (asset.latitude, asset.longitude)
 
     assert db_call(signed_in, where) == (LISBON["latitude"], LISBON["longitude"])
+
+
+def test_the_worker_gets_the_partners_photo_a_comparison_names(
+    signed_in: TestClient,
+    fake_immich: FakeImmich,
+    library: Library,  # noqa: F811
+    partner: UUID,
+) -> None:
+    theirs = add_photo(signed_in, fake_immich, partner, "theirs.jpg")
+    strangers = add_photo(signed_in, fake_immich, uuid.uuid4(), "strangers.jpg")
+    partners_list(signed_in)
+
+    async def enqueue(db: Any) -> None:
+        photo = await db.get(Asset, UUID(library["query.jpg"]))
+        await worker_queue.enqueue_pairs(
+            db,
+            photo,
+            "details",
+            [UUID(theirs), UUID(strangers)],
+            priority=worker_queue.PRIORITY_USER,
+        )
+
+    db_call(signed_in, enqueue)
+    worker = worker_on(signed_in, "cuda")
+    job = lease(signed_in, worker, ["details"]).json()
+    url = f"/api/worker/jobs/{job['job_id']}/image"
+
+    # Read with the user's own key, which Immich lets see what partners share (D-269).
+    assert signed_in.get(url, params={"other": theirs}, headers=worker).status_code == 200
+    refused = signed_in.get(url, params={"other": strangers}, headers=worker)
+    assert (refused.status_code, refused.json()["code"]) == (404, "other_unavailable")

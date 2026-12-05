@@ -21,7 +21,7 @@ from steward_worker.client import (
     WorkerTooOld,
 )
 from steward_worker.modules import Candidate, PermanentError
-from steward_worker.runner import Worker, WorkerConfig
+from steward_worker.runner import GpuLost, Worker, WorkerConfig, gpu_lost
 
 TOKEN = "secret"
 
@@ -200,6 +200,44 @@ def test_module_errors_are_reported_for_retry() -> None:
     asyncio.run(worker.run_once())
     assert hopeless.failures[job]["retry"] is False
     assert hopeless.failures[job]["code"] == "image_invalid"
+
+
+class AcceleratorError(RuntimeError):
+    """As torch raises it after the driver reset the GPU (the name is what counts)."""
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        AcceleratorError("CUDA error: unspecified launch failure"),
+        RuntimeError("CUDA error: unspecified launch failure\nCUDA kernel errors might be ..."),
+    ],
+)
+def test_a_lost_gpu_stops_the_worker_and_spends_no_attempt(error: Exception) -> None:
+    core = FakeCore()
+    job = core.add_job()
+    core.add_job()
+    worker, _ = make_worker(core, StubModule(error))
+
+    with pytest.raises(GpuLost):
+        asyncio.run(worker.run_forever())
+    # Not failed: the goodbye gives the job back with its attempt (the core requeues it).
+    assert job not in core.failures
+    assert core.goodbyes == 1
+    # No job after it.
+    assert len(core.jobs) == 1
+
+
+def test_running_out_of_gpu_memory_fails_only_the_job() -> None:
+    assert not gpu_lost(RuntimeError("CUDA error: out of memory"))
+    assert not gpu_lost(RuntimeError("something else"))
+    try:
+        try:
+            raise AcceleratorError("CUDA error: an illegal memory access was encountered")
+        except AcceleratorError as inner:
+            raise ValueError("while matching") from inner
+    except ValueError as outer:
+        assert gpu_lost(outer)
 
 
 def test_photo_the_core_cannot_give_is_dropped() -> None:

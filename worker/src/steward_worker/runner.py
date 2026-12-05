@@ -66,6 +66,29 @@ WORKING = "working"
 OTHERS_AT_ONCE = 6
 
 
+class GpuLost(Exception):
+    """The GPU stopped working for this process (the driver reset it, say): every job would fail
+    at once, so the worker stops; a new process gets a working GPU again."""
+
+
+def gpu_lost(exc: BaseException | None) -> bool:
+    """Whether the error, or one it came from, is a CUDA error that leaves the process without
+    its GPU: "unspecified launch failure" and the like are sticky, every call fails after them
+    (2026-12-04: Windows reset the driver, nvlddmkm 153). Running out of memory is not: the next
+    job may fit."""
+    seen: set[int] = set()
+    while exc is not None and id(exc) not in seen:
+        seen.add(id(exc))
+        text = str(exc)
+        if "out of memory" not in text.lower() and (
+            type(exc).__name__ == "AcceleratorError"
+            or (isinstance(exc, RuntimeError) and ("CUDA error" in text or "CUDA_ERROR" in text))
+        ):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 @dataclass
 class WorkerConfig:
     name: str
@@ -163,6 +186,18 @@ class Worker:
                 log.warning("core: %s; retrying in %.0f s", exc, ERROR_WAIT_S)
                 await self._sleep(ERROR_WAIT_S)
                 continue
+            except GpuLost as exc:
+                log.error(
+                    "GPU context lost (%s): the GPU no longer works for this process, so the "
+                    "worker stops instead of failing every job; restart the worker (a service "
+                    "or a loop in the start file can do it by itself, see Workers in the "
+                    "documentation). The job goes back to the queue.",
+                    exc,
+                )
+                self.stop()
+                if self._goodbye is not None:
+                    await self._goodbye
+                raise
             if worked:
                 self._idle_wait = IDLE_WAIT_S[0]
             else:
@@ -304,6 +339,10 @@ class Worker:
         except CoreError:
             raise
         except Exception as exc:
+            if gpu_lost(exc):
+                # Not the job's fault: it goes back to the queue with the goodbye, its attempt
+                # given back (`run_forever`).
+                raise GpuLost(f"{type(exc).__name__}: {exc}") from exc
             log.exception("job %s failed", job.job_id)
             permanent = isinstance(exc, PermanentError)
             with contextlib.suppress(LeaseLost):

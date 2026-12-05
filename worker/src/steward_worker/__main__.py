@@ -22,9 +22,11 @@ from steward_worker.client import CoreClient, CoreError
 from steward_worker.instance_id import default_path, load_instance_id
 from steward_worker.modules import AVAILABLE, ModuleOptions
 from steward_worker.modules.geoclip import resolve_device
-from steward_worker.runner import Worker, WorkerConfig
+from steward_worker.runner import GpuLost, Worker, WorkerConfig
 
 log = logging.getLogger("steward_worker")
+# The exit code after the GPU stopped working for the process: a restart helps.
+EXIT_GPU_LOST = 3
 
 # Renamed settings, new name -> old name: within a major version the old one keeps working, with
 # a warning; drop an entry only in a new major version.
@@ -168,7 +170,11 @@ def main(argv: list[str] | None = None) -> None:
         one_model=args.one_model,
     )
     instance_id = load_instance_id(Path(args.id_file) if args.id_file else default_path(args.name))
-    asyncio.run(_run(args.core, token, modules, options, config, instance_id))
+    try:
+        asyncio.run(_run(args.core, token, modules, options, config, instance_id))
+    except GpuLost:
+        # Told in the log already; a non-zero code lets a service manager start it again.
+        sys.exit(EXIT_GPU_LOST)
 
 
 async def _run(

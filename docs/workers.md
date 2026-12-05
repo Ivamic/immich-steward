@@ -330,6 +330,54 @@ page shows the worker as not connected right away.
 
 To update it, see [Updating a worker](#updating-a-worker).
 
+### When the graphics card stops working
+
+Sometimes the driver resets the graphics card (on Windows the event log then shows `nvlddmkm`;
+it happens after a hang, overheating or a power saving setting). The running worker then cannot use
+the card any more, and every job would fail. The worker notices it, gives its photo back to the queue
+without counting it as a failed attempt, writes `GPU context lost … restart the worker` in the log
+and stops with exit code 3. A new start gets a working card again.
+
+To have it start again by itself, let the start file run it in a loop: it starts the worker again
+30 s after exit code 3, and stops as usual after **Ctrl+C** or any other error.
+
+On Windows, `D:\steward-worker\start-worker.cmd`:
+
+```bat
+@echo off
+cd /d "%~dp0"
+set STEWARD_WORKER_TOKEN=your-token
+set STEWARD_CORE_URL=http://192.168.1.10:8780
+set STEWARD_WORKER_MODULES=similar,geoclip,details,objects,orientation
+set STEWARD_WORKER_NAME=laptop
+:start
+.venv\Scripts\steward-worker.exe
+if errorlevel 3 if not errorlevel 4 (
+    timeout /t 30 /nobreak >nul
+    goto start
+)
+pause
+```
+
+On Linux, `~/steward-worker/start-worker.sh`:
+
+```sh
+#!/bin/sh
+cd ~/steward-worker
+export STEWARD_WORKER_TOKEN=your-token
+export STEWARD_CORE_URL=http://192.168.1.10:8780
+export STEWARD_WORKER_MODULES=similar,geoclip,details,objects,orientation
+export STEWARD_WORKER_NAME=desktop
+while true; do
+    .venv/bin/steward-worker
+    [ $? -eq 3 ] || break
+    sleep 30
+done
+```
+
+If it happens often, update the graphics driver and check the cooling and the power settings of
+the computer.
+
 To remove the worker, delete the folder (`D:\steward-worker` or `~/steward-worker`) and the
 downloaded models: the folders `models--openai--clip-vit-large-patch14` and
 `models--gberton--MegaLoc` in `%USERPROFILE%\.cache\huggingface\hub` on Windows or in

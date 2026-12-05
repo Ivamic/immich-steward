@@ -300,7 +300,7 @@ class DetailsModule:
 
     def match(self, first: dict[str, Any], second: dict[str, Any]) -> PairMatch:
         a, b = self._glue(first, second)
-        return self._pair(first, second, a, b, self._geometry(a, b))
+        return self._pair(_size(first), _size(second), a, b, self._geometry(a, b))
 
     def _match_later(
         self, first: dict[str, Any], second: dict[str, Any], masked: bool | None
@@ -308,21 +308,24 @@ class DetailsModule:
         """LightGlue now, on the GPU; the geometry in the pool, while the GPU goes on with the
         next pair. The same answer as `match`."""
         a, b = self._glue(first, second)
+        # Read off the GPU here: the pool thread never touches it (a GPU call from there waits
+        # for the GPU, and fails with it).
+        size_a, size_b = _size(first), _size(second)
 
         def finish() -> PairMatch:
-            found = self._pair(first, second, a, b, self._geometry(a, b))
+            found = self._pair(size_a, size_b, a, b, self._geometry(a, b))
             return found if masked is None else replace(found, masked=masked)
 
         return self._cpu().submit(finish)
 
     @staticmethod
     def _pair(
-        first: dict[str, Any], second: dict[str, Any], a: Any, b: Any, agree: Any
+        size_a: tuple[float, float], size_b: tuple[float, float], a: Any, b: Any, agree: Any
     ) -> PairMatch:
         import numpy as np
 
-        wa, ha = first["image_size"][0].tolist()
-        wb, hb = second["image_size"][0].tolist()
+        wa, ha = size_a
+        wb, hb = size_b
         # The points come sorted by their place in the photo: every n-th of the pairs, so that
         # the ones drawn are spread over it and not all from its top edge.
         fitting = np.flatnonzero(agree)
@@ -406,3 +409,9 @@ class DetailsModule:
         if self._cache is not None:
             self._cache.put("labels", picture.source, variant, {"labels": labels})
         return labels
+
+
+def _size(features: dict[str, Any]) -> tuple[float, float]:
+    """Width and height of the copy the points were found on."""
+    width, height = features["image_size"][0].tolist()
+    return float(width), float(height)

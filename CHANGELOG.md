@@ -42,6 +42,12 @@ The filters of the gallery in a panel of their own.
 ### Fixed
 
 - **The title of the browser tab** no longer stays "About" after leaving that page.
+- **A photo turned from the gallery** keeps its mark until its new thumbnail is drawn; it showed
+  the old one for a few seconds.
+- **The heading of every day** has its year.
+- **The dates of the albums** and the number of photos follow the language of the app, not of
+  the browser.
+- **A button that is on** (e.g. the orientation chosen) looks as a chip that is on, everywhere.
 
 ## [0.16.0] - 2026-12-05
 

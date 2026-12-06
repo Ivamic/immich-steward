@@ -199,10 +199,16 @@ und lassen sich jederzeit herunterladen.
     <td>Gruppen: Fotos einer Ansicht finden sich von selbst; stimmen die Fotos mit Standort überein, bekommen die anderen den Ort in einem Schritt.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.png" alt="Galerie der Fotos ohne Standort, gefiltert auf sichere GeoCLIP-Schätzungen, mit den Filterchips und der Zeitleiste"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie mit der Filterleiste links: Fotos mit und ohne Standort, nur die durch übereinstimmende Details bestätigten, die aktiven Filter als Chips darüber, rechts die Zeitleiste"></td>
   </tr>
   <tr>
-    <td colspan="2">Die Galerie: Filter als Chips, ein Abzeichen auf jedem Foto mit Standort oder sicherer Schätzung, rechts die Zeitleiste.</td>
+    <td colspan="2">Die Galerie: die Filter in einer Leiste nach Abschnitten, mit ohne / mit / nur für jede Markierung; aktive Filter sind Chips über den Fotos, rechts die Zeitleiste.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/map.webp" alt="Europakarte mit Foto-Clustern und derselben Filterleiste: Querformat-Fotos ohne Personen, rechts die Fotos im sichtbaren Bereich"></td>
+  </tr>
+  <tr>
+    <td colspan="2">Die Karte nutzt dieselben Filter: hier Querformat-Fotos ohne Personen, daneben die Fotos des sichtbaren Bereichs.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Verarbeitung: die Mediathek, drei Worker (zwei mit Grafikkarte) und der Fortschritt jedes der drei Module"></td>

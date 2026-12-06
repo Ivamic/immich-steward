@@ -193,10 +193,16 @@ in qualsiasi momento.
     <td>I gruppi: le foto della stessa vista si raccolgono da sole; quando quelle con una posizione concordano, le altre la ricevono in un solo passo.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.png" alt="Galleria delle foto senza posizione, filtrata sulle stime affidabili di GeoCLIP, con i filtri a pillola e la linea del tempo"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galleria con il pannello dei filtri a sinistra: foto con e senza posizione, solo quelle confermate dal confronto dei dettagli, i filtri attivi a pillola sopra, la linea del tempo a destra"></td>
   </tr>
   <tr>
-    <td colspan="2">La galleria: filtri a pillola, un badge su ogni foto con una posizione o una stima affidabile, la linea del tempo a destra.</td>
+    <td colspan="2">La galleria: i filtri in un pannello per sezioni, con senza / con / solo per ogni segno; i filtri attivi sono pillole sopra le foto, la linea del tempo è a destra.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/map.webp" alt="Mappa dell'Europa con gruppi di foto e lo stesso pannello dei filtri: foto orizzontali senza persone, a destra le foto in vista"></td>
+  </tr>
+  <tr>
+    <td colspan="2">La mappa usa gli stessi filtri: qui le foto orizzontali senza persone, e accanto le foto dell'area in vista.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/processing.webp" alt="Pagina Elaborazione: la libreria, tre worker (due con scheda grafica) e l'avanzamento di ciascuno dei tre moduli"></td>

@@ -184,10 +184,16 @@ time.
     <td>Groups: photos of one view gathered by themselves; when those with a location agree, the place is set on the others in one step.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.png" alt="Gallery of photos without a location, filtered to confident GeoCLIP guesses, with the filter chips and the timeline"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Gallery with the filter panel on the left: photos with and without a location, only those confirmed by matching details, the filters on as chips above, the timeline on the right"></td>
   </tr>
   <tr>
-    <td colspan="2">The gallery: filters as chips, a badge on every photo with a location or a confident guess, the timeline on the right.</td>
+    <td colspan="2">The gallery: the filters in a panel by sections, with without / with / only for each mark; the filters on are chips above the photos, the timeline is on the right.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/map.webp" alt="Map of Europe with clusters of photos and the same filter panel: landscape photos without people, the photos in view on the right"></td>
+  </tr>
+  <tr>
+    <td colspan="2">The map takes the same filters: here landscape photos without people, and the photos of the area in view beside it.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/processing.webp" alt="Processing page: the library, three workers (two with a graphics card) and the progress of each of the three modules"></td>

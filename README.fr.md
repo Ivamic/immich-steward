@@ -201,10 +201,16 @@ peuvent être téléchargées à tout moment.
     <td>Les groupes : les photos d'une même vue se rassemblent d'elles-mêmes ; quand celles qui ont un lieu concordent, les autres le reçoivent en une étape.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.png" alt="Galerie des photos sans lieu, filtrée sur les estimations GeoCLIP sûres, avec les filtres en pastilles et la frise"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie avec le panneau de filtres à gauche : photos avec et sans lieu, seulement celles confirmées par la comparaison des détails, les filtres actifs en pastilles au-dessus, la frise à droite"></td>
   </tr>
   <tr>
-    <td colspan="2">La galerie : des filtres en pastilles, un badge sur chaque photo qui a un lieu ou une estimation sûre, la frise chronologique à droite.</td>
+    <td colspan="2">La galerie : les filtres dans un panneau par sections, avec sans / avec / seulement pour chaque marque ; les filtres actifs sont des pastilles au-dessus des photos, la frise est à droite.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/map.webp" alt="Carte de l'Europe avec des groupes de photos et le même panneau de filtres : photos en paysage sans personnes, les photos visibles à droite"></td>
+  </tr>
+  <tr>
+    <td colspan="2">La carte prend les mêmes filtres : ici les photos en paysage sans personnes, et à côté les photos de la zone visible.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/processing.webp" alt="Page Traitement : la photothèque, trois workers (deux avec une carte graphique) et l'avancement de chacun des trois modules"></td>

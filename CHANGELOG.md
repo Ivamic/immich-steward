@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-06
+
 The filters of the gallery in a panel of their own.
 
 ### Added
@@ -1165,7 +1167,9 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.15.3...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/Ivamic/immich-steward/compare/v0.16.0...v0.17.0
+[0.16.0]: https://github.com/Ivamic/immich-steward/compare/v0.15.3...v0.16.0
 [0.15.3]: https://github.com/Ivamic/immich-steward/compare/v0.15.2...v0.15.3
 [0.15.2]: https://github.com/Ivamic/immich-steward/compare/v0.15.1...v0.15.2
 [0.15.1]: https://github.com/Ivamic/immich-steward/compare/v0.15.0...v0.15.1

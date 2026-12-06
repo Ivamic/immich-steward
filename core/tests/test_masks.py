@@ -412,8 +412,14 @@ def test_little_background_and_the_mask_picture(
 
     # The map takes what is in the photo too (D-289); query.jpg has no location.
     def on_the_map(**params: str) -> int:
-        world = {"south": -90, "west": -180, "north": 90, "east": 180, "zoom": 3}
-        answer = signed_in.get("/api/assets/map/cells", params=world | params)
+        world: dict[str, int | str] = {
+            "south": -90,
+            "west": -180,
+            "north": 90,
+            "east": 180,
+            "zoom": 3,
+        }
+        answer = signed_in.get("/api/assets/map/cells", params={**world, **params})
         return sum(cell["photos"] for cell in answer.json()["cells"])
 
     located = on_the_map()

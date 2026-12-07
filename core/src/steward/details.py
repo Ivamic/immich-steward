@@ -140,7 +140,9 @@ async def rerun_failed(
     db: AsyncSession, account_id: UUID, settings: Settings, code: str | None
 ) -> int:
     """Queues again the comparisons of the account's photos whose latest one failed, each with
-    the photos it is to be compared with now."""
+    the photos it is to be compared with now. A photo with nothing left to compare with (its
+    similar photos compared already, by another run or from the other photo) is noted as looked
+    at now, as the background pass does: it no longer counts as failed."""
     assets = list(
         await db.scalars(
             select(Asset)
@@ -153,6 +155,16 @@ async def rerun_failed(
     for asset in assets:
         if await enqueue(db, asset, settings, personal["details_candidates_auto"]) is not None:
             count += 1
+            continue
+        db.add(
+            ModuleRun(
+                asset_id=asset.id,
+                module_id=MODULE_ID,
+                status="done",
+                finished_at=datetime.now(UTC),
+            )
+        )
+        await db.commit()
     return count
 
 
@@ -231,7 +243,8 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
             # Nothing to do for it now: noted, so that it waits a day for the next look.
             now = datetime.now(UTC)
             latest = (await worker_queue.latest_runs(db, asset.id)).get(MODULE_ID)
-            if latest is None:
+            # A failed run stays as it was: the photo no longer counts as failed.
+            if latest is None or latest.status == "failed":
                 db.add(
                     ModuleRun(
                         asset_id=asset.id, module_id=MODULE_ID, status="done", finished_at=now

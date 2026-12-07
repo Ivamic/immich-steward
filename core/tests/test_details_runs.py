@@ -508,6 +508,52 @@ def test_a_photo_with_nothing_new_to_compare_with_waits_another_day(
     assert auto(signed_in) == 0
 
 
+def failed_with_nothing_left(client: TestClient, library: Library) -> None:  # noqa: F811
+    """The comparison of query.jpg failed (the GPU of its worker stopped, say), and its pairs
+    were compared since from the other photos."""
+    query = library["query.jpg"]
+    assert auto(client) == 1
+
+    async def fail(db: Any) -> None:
+        run = (await worker_queue.latest_runs(db, UUID(query)))["details"]
+        run.status = "failed"
+        run.error_code = worker_queue.MODULE_ERROR
+        await db.commit()
+
+    db_call(client, fail)
+    for name in ("kotor.jpg", "kotor-near.jpg", "budva.jpg", "paris.jpg", "set-by-app.jpg"):
+        compared(client, query, library[name], 15)
+    assert client.get("/api/library/workers").json()["failures"] == {"details": {"module_error": 1}}
+
+
+def test_a_failed_photo_with_nothing_left_to_compare_with_is_done_when_run_again(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    failed_with_nothing_left(signed_in, library)
+
+    rerun = signed_in.post("/api/library/modules/details/rerun-failed", json={})
+    # Nothing to queue: the photo is noted as looked at instead of staying failed for good.
+    assert rerun.json() == {"queued": 0}
+    assert signed_in.get("/api/library/workers").json()["failures"] == {}
+    assert [status for _, status, _ in detail_runs(signed_in)] == ["failed", "done"]
+
+
+def test_a_failed_photo_with_nothing_left_to_compare_with_is_done_after_the_next_look(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    failed_with_nothing_left(signed_in, library)
+    a_day_passed(signed_in)
+
+    assert auto(signed_in) == 0
+    assert signed_in.get("/api/library/workers").json()["failures"] == {}
+    assert [status for _, status, _ in detail_runs(signed_in)] == ["failed", "done"]
+    # Noted as looked at: the next pass leaves it alone.
+    assert auto(signed_in) == 0
+    assert len(detail_runs(signed_in)) == 2
+
+
 def located_newly(client: TestClient, fake_immich: Any) -> str:
     """A photo like query.jpg, without a location at first; its vector found. Returns its id."""
     fake_immich.add_asset(taken="2024-05-01T20:00:00", originalFileName="new.jpg")

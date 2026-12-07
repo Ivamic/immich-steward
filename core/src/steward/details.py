@@ -8,6 +8,7 @@ compares the photo with the most similar of them point by point. The answers are
 
 import logging
 import time
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -15,7 +16,7 @@ from uuid import UUID
 from sqlalchemy import and_, bindparam, delete, exists, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import account_settings, masks, partners, worker_queue
+from steward import account_settings, embeddings, masks, partners, similar_hints, worker_queue
 from steward.config import Settings
 from steward.models import (
     EMBEDDING_DIM,
@@ -314,18 +315,30 @@ async def auto_enqueue(db: AsyncSession, settings: Settings) -> int:
     return count
 
 
-# A location just saved: for this many of the photos at most, the photos without a location most
-# like each of them (this many) are looked at again at once, not a day later (`look_again_near`).
-NEAR_LOOK_PHOTOS = 50
+# A location set or undone changes what the photos near it are similar to: a job of the core
+# (`AFTER_LOCATION`) brings them up to date at once, not at the daily passes, and the request that
+# saved the location does not wait for the searches (D-298).
+AFTER_LOCATION = "after_location"
+# The photos without a location most like a photo just located (this many) are looked at.
 NEAR_LOOK_NEIGHBORS = 30
+# A job looks this long at most, then leaves the rest to the next one: it runs beside the turns
+# of photos the user waits for (`jobs.JobRunner.run_user_jobs`).
+AFTER_LOCATION_S = 20.0
+# How far back the Processing page sums up what these jobs did.
+AFTER_LOCATION_SUMMARY = timedelta(hours=24)
 
 _QUERY = f"CAST(:query AS halfvec({EMBEDDING_DIM}))"
 _UNLOCATED_NEAR = text(
     f"""
     SELECT near.asset_id FROM (
         SELECT asset_id, vector FROM embedding
-        WHERE NOT region AND NOT located AND account_id = :account_id AND module_id = :module_id
-            AND asset_id <> :asset_id
+        WHERE NOT region AND NOT located AND module_id = :module_id AND asset_id <> :asset_id
+            -- The account's photos, and those of the accounts that take its photos as
+            -- suggestions (partners, D-269).
+            AND (account_id = :account_id OR account_id IN (
+                SELECT account_id FROM partner_access
+                WHERE partner_access.partner_id = :account_id AND used
+            ))
         ORDER BY binary_quantize(vector)::bit({EMBEDDING_DIM}) <~> binary_quantize({_QUERY})
         LIMIT :pool
     ) AS near
@@ -335,66 +348,176 @@ _UNLOCATED_NEAR = text(
 ).bindparams(bindparam("query", type_=Embedding.vector.type))
 
 
-async def look_again_near(db: AsyncSession, settings: Settings, located: list[Asset]) -> int:
-    """Photos just given a location may be what the photos without one that look like them were
-    waiting for: their comparison is queued now, as the daily second look would do a day later.
-    `enqueue` keeps only the photos for which there is something new to compare with. Only when
-    the comparison runs by itself (`details` in STEWARD_AUTO_MODULES). Returns how many were
-    queued."""
-    if MODULE_ID not in settings.auto_module_ids:
-        return 0
-    seen: set[UUID] = {asset.id for asset in located}
-    personal: dict[UUID, dict[str, Any]] = {}
-    count = 0
-    for photo in located[:NEAR_LOOK_PHOTOS]:
-        vector = await db.scalar(
-            select(Embedding.vector).where(
-                Embedding.asset_id == photo.id,
-                Embedding.module_id == similar.MODULE_ID,
-                Embedding.region.is_(False),
-            )
-        )
-        if vector is None:
-            continue
-        await db.execute(text(f"SET LOCAL hnsw.ef_search = {similar.POOL}"))
-        await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
-        near = await db.scalars(
-            _UNLOCATED_NEAR,
-            {
-                "query": vector,
-                "account_id": photo.account_id,
-                "module_id": similar.MODULE_ID,
-                "asset_id": photo.id,
-                "pool": similar.POOL,
-                "limit": NEAR_LOOK_NEIGHBORS,
-            },
-        )
-        for other_id in list(near):
-            if other_id in seen:
-                continue
-            seen.add(other_id)
-            asset = await db.get(Asset, other_id)
-            if asset is None or not _waits(asset):
-                continue
-            latest = (await worker_queue.latest_runs(db, asset.id)).get(MODULE_ID)
-            if latest is not None and latest.status in worker_queue.ACTIVE:
-                continue
-            if asset.account_id not in personal:
-                personal[asset.account_id] = await account_settings.get_all(db, asset.account_id)
-            if await look(db, asset, settings, personal[asset.account_id], search=True):
-                count += 1
-    await db.commit()
-    return count
-
-
-async def after_location(db: AsyncSession, settings: Settings, located: list[Asset]) -> None:
-    """`look_again_near` after a location was saved; a failure here leaves the saved location
-    alone (the daily second look still comes)."""
+async def after_location(db: AsyncSession, assets: list[Asset]) -> None:
+    """Queues the look at the photos near these, whose location was just set or undone
+    (`look_after_location`), merged into the job of the account still waiting. A failure here
+    leaves the saved location alone (the daily passes still come)."""
+    by_account: dict[UUID, list[str]] = {}
+    for asset in assets:
+        by_account.setdefault(asset.account_id, []).append(str(asset.id))
     try:
-        await look_again_near(db, settings, located)
+        for account_id, ids in by_account.items():
+            waiting = await db.scalar(
+                select(Job)
+                .where(
+                    Job.kind == AFTER_LOCATION,
+                    Job.account_id == account_id,
+                    Job.status == "queued",
+                )
+                .order_by(Job.created_at)
+                .limit(1)
+                .with_for_update(skip_locked=True)
+            )
+            if waiting is not None:
+                before = waiting.payload.get("asset_ids") or []
+                waiting.payload = {
+                    **waiting.payload,
+                    "asset_ids": list(dict.fromkeys([*before, *ids])),
+                }
+            else:
+                db.add(
+                    Job(
+                        kind=AFTER_LOCATION,
+                        account_id=account_id,
+                        payload={"asset_ids": list(dict.fromkeys(ids))},
+                        priority=worker_queue.PRIORITY_USER,
+                    )
+                )
+            await db.commit()
     except Exception:
         await db.rollback()
-        log.exception("Could not queue the comparisons of the photos like the ones just located")
+        log.exception("Could not queue the look at the photos near the ones just located")
+
+
+async def look_after_location(
+    db: AsyncSession,
+    settings: Settings,
+    asset_ids: list[UUID],
+    on_progress: Callable[[dict[str, Any]], Awaitable[None]] | None = None,
+) -> dict[str, Any]:
+    """Brings up to date what the location just set or undone of these photos changes for others.
+
+    The hints of the gallery ("similar with a location", `similar_hints`) of the photos without a
+    location most like a located photo, of those whose hint named one of the photos, and of a
+    photo that lost its location. Then, when the comparison runs by itself (`details` in
+    STEWARD_AUTO_MODULES), the comparison of those of them that wait for a location (`look`),
+    ahead of the rest of the background (`PRIORITY_NEW`); one still in the queue takes the new
+    photo in its list. Looks for `AFTER_LOCATION_S` at most; "left" in the result: the photos not
+    looked at yet.
+    """
+    started = time.monotonic()
+    compare = MODULE_ID in settings.auto_module_ids
+    seen: set[UUID] = set()
+    personal: dict[UUID, dict[str, Any]] = {}
+    result: dict[str, Any] = {"photos": 0, "hints": 0, "neighbors": 0, "queued": 0}
+    left: list[str] = []
+    for index, photo_id in enumerate(asset_ids):
+        if time.monotonic() - started > AFTER_LOCATION_S:
+            left = [str(other) for other in asset_ids[index:]]
+            break
+        photo = await db.get(Asset, photo_id)
+        if photo is None:
+            continue
+        result["photos"] += 1
+        # Located: the photos without a location like it; no longer: the photo itself.
+        near = await _unlocated_near(db, photo) if embeddings.is_located(photo) else [photo.id]
+        targets = [
+            other
+            for other in dict.fromkeys([*near, *await similar_hints.naming(db, [photo.id])])
+            if other not in seen
+        ]
+        seen.update(targets)
+        fresh = await similar_hints.recompute(db, settings, targets)
+        result["hints"] += len(fresh)
+        if compare:
+            for other_id in targets:
+                asset = await db.get(Asset, other_id)
+                if asset is None or not _waits(asset):
+                    continue
+                latest = (await worker_queue.latest_runs(db, asset.id)).get(MODULE_ID)
+                if latest is not None and latest.status == "running":
+                    continue  # compared now with the list it was handed
+                result["neighbors"] += 1
+                if asset.account_id not in personal:
+                    personal[asset.account_id] = await account_settings.get_all(
+                        db, asset.account_id
+                    )
+                if await look(
+                    db,
+                    asset,
+                    settings,
+                    personal[asset.account_id],
+                    # Its hint is fresh: no second search.
+                    search=other_id not in fresh,
+                    priority=worker_queue.PRIORITY_NEW,
+                ):
+                    result["queued"] += 1
+        await db.commit()
+        if on_progress is not None:
+            await on_progress(dict(result))
+    if result["photos"]:
+        log.info(
+            "after a location: %d photos, %d hints anew, %d photos waiting for a location "
+            "looked at, %d comparisons queued",
+            result["photos"],
+            result["hints"],
+            result["neighbors"],
+            result["queued"],
+        )
+    return result | {"left": left}
+
+
+async def _unlocated_near(db: AsyncSession, photo: Asset) -> list[UUID]:
+    """The photos without a location most like the photo (none without its vector)."""
+    vector = await db.scalar(
+        select(Embedding.vector).where(
+            Embedding.asset_id == photo.id,
+            Embedding.module_id == similar.MODULE_ID,
+            Embedding.region.is_(False),
+        )
+    )
+    if vector is None:
+        return []
+    await db.execute(text(f"SET LOCAL hnsw.ef_search = {similar.POOL}"))
+    await db.execute(text("SET LOCAL hnsw.iterative_scan = relaxed_order"))
+    near = await db.scalars(
+        _UNLOCATED_NEAR,
+        {
+            "query": vector,
+            "account_id": photo.account_id,
+            "module_id": similar.MODULE_ID,
+            "asset_id": photo.id,
+            "pool": similar.POOL,
+            "limit": NEAR_LOOK_NEIGHBORS,
+        },
+    )
+    return list(near)
+
+
+async def after_location_summary(db: AsyncSession, account_id: UUID) -> dict[str, Any] | None:
+    """What the looks after a location did for the account in the last `AFTER_LOCATION_SUMMARY`:
+    photos waiting for a location looked at, comparisons queued, and when the last one finished;
+    None when there was none."""
+    progress = Job.progress
+    row = (
+        await db.execute(
+            select(
+                func.count(),
+                func.max(Job.finished_at),
+                func.coalesce(func.sum(progress["neighbors"].as_integer()), 0),
+                func.coalesce(func.sum(progress["queued"].as_integer()), 0),
+            ).where(
+                Job.kind == AFTER_LOCATION,
+                Job.account_id == account_id,
+                Job.status == "done",
+                Job.finished_at >= datetime.now(UTC) - AFTER_LOCATION_SUMMARY,
+            )
+        )
+    ).one()
+    jobs, last_at, neighbors, queued = row
+    if not jobs:
+        return None
+    return {"at": last_at, "neighbors": int(neighbors), "queued": int(queued)}
 
 
 def _waits(asset: Asset) -> bool:
@@ -446,13 +569,14 @@ async def look(
     settings: Settings,
     personal: dict[str, Any],
     search: bool = False,
+    priority: int = worker_queue.PRIORITY_BACKGROUND,
 ) -> ModuleRun | None:
     """Queues the background comparison of the photo with those of its most similar photos it
     was not compared with yet; None when one of them shares enough details with it already
     (comparing it with more would change nothing) or there is nothing to compare it with.
     One look at the similar photos for both, from the hint where it will do (`similar_to`,
     D-268): a pass looks at hundreds a minute. `search`: search them now (a location was just
-    saved: the hint does not know it yet)."""
+    saved: the hint does not know it yet). `priority`: `PRIORITY_NEW` after a location."""
     latest = await worker_queue.latest_runs(db, asset.id)
     run = latest.get(similar.MODULE_ID)
     if run is None or run.status != "done":
@@ -475,6 +599,4 @@ async def look(
     others = [other for other in found[:limit] if other not in shared]
     if not others:
         return None
-    return await worker_queue.enqueue_pairs(
-        db, asset, MODULE_ID, others, worker_queue.PRIORITY_BACKGROUND
-    )
+    return await worker_queue.enqueue_pairs(db, asset, MODULE_ID, others, priority)

@@ -7,6 +7,24 @@ between releases.
 
 ## [Unreleased]
 
+### Changed
+
+- **A location saved or undone** now brings the photos like it up to date at once, in the
+  background, and the request no longer waits for that. The badge and the filter "similar with a
+  location" of those photos change right away instead of after the daily pass, and their
+  comparisons of details go ahead of the rest of the background queue. Photos of partners who
+  take your photos as suggestions are looked at too.
+- **Processing page, Matching details:** the card tells which workers compare in the background
+  (those with a graphics card) and which take only the comparisons started by hand, warns when no
+  worker with a graphics card is connected or it is outside its hours, and sums up what the
+  locations saved in the last 24 hours queued.
+
+### Fixed
+
+- **Matching details:** a photo whose comparison was already waiting in the queue missed a photo
+  like it that had just got a location, and was compared with it only a day later.
+- A failing step of the background scheduler no longer keeps the steps after it from running.
+
 ## [0.17.1] - 2026-12-07
 
 ### Fixed

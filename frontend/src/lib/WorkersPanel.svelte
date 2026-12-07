@@ -204,6 +204,10 @@
 		}
 	}
 
+	// As the core tells a worker with a graphics card (`worker_queue.has_gpu`).
+	const hasGpu = (worker: WorkerInfo) => worker.device.startsWith('cuda');
+	const names = (workers: WorkerInfo[]) => workers.map((w) => w.name).join(', ');
+
 	const slow = (worker: WorkerInfo) => worker.state === 'downloading' || worker.state === 'loading';
 
 	function ago(iso: string): string {
@@ -413,10 +417,29 @@
 						{/if}
 					</header>
 
-					{#if runners.length}
-						<p class="muted">
-							{m.module_card_run_by({ workers: runners.map((w) => w.name).join(', ') })}
-						</p>
+					{#if module.id === 'details'}
+						<!-- In the background only a worker with a graphics card compares; one without
+						     takes the comparisons started by hand, while none with a card is there
+						     (D-265). -->
+						{@const gpu = runners.filter(hasGpu)}
+						{@const cpu = runners.filter((w) => !hasGpu(w))}
+						{#if gpu.length}
+							<p class="muted">{m.module_card_run_by({ workers: names(gpu) })}</p>
+							{#if gpu.every((w) => !w.in_hours)}
+								<p class="warning">
+									{m.details_card_gpu_out_of_hours({ workers: names(gpu) })}
+								</p>
+							{/if}
+						{:else}
+							<p class="warning">
+								{runners.length ? m.details_card_no_gpu() : m.module_card_no_worker()}
+							</p>
+						{/if}
+						{#if cpu.length}
+							<p class="muted">{m.details_card_without_gpu({ workers: names(cpu) })}</p>
+						{/if}
+					{:else if runners.length}
+						<p class="muted">{m.module_card_run_by({ workers: names(runners) })}</p>
 					{:else}
 						<p class="warning">{m.module_card_no_worker()}</p>
 					{/if}
@@ -444,6 +467,17 @@
 							{m.workers_index({
 								indexed: number.format(index.indexed),
 								located: number.format(index.located)
+							})}
+						</p>
+					{/if}
+
+					{#if module.id === 'details' && overview.after_location}
+						{@const after = overview.after_location}
+						<p class="muted">
+							{m.details_card_after_location({
+								neighbors: number.format(after.neighbors),
+								queued: number.format(after.queued),
+								ago: ago(after.at)
 							})}
 						</p>
 					{/if}

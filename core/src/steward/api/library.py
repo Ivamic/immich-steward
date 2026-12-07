@@ -151,6 +151,16 @@ class ModuleOut(BaseModel):
     shape: str
 
 
+class AfterLocationOut(BaseModel):
+    """What the looks after a location saved or undone did lately (`details.look_after_location`):
+    photos waiting for a location looked at, comparisons of details queued, when the last one
+    finished."""
+
+    at: datetime
+    neighbors: int
+    queued: int
+
+
 class Workers(BaseModel):
     workers: list[WorkerOut]
     # Every module workers can run, in the order they are shown.
@@ -172,6 +182,8 @@ class Workers(BaseModel):
     # Queued jobs of this account's locked photos: they wait until the folder is opened.
     locked_waiting: int = 0
     clock: ServerClock | None = None
+    # The last 24 hours; None when no location was saved or undone in them.
+    after_location: AfterLocationOut | None = None
 
 
 class RerunRequest(BaseModel):
@@ -300,6 +312,9 @@ async def get_workers(
         worker_recommended=RECOMMENDED_WORKER_VERSION,
         locked_waiting=await worker_queue.waiting_for_pin_count(db, account),
         clock=ServerClock(zone=zone_name, utc_offset_min=int(offset.total_seconds() // 60)),
+        after_location=AfterLocationOut(**summary)
+        if (summary := await details.after_location_summary(db, account.id))
+        else None,
     )
 
 

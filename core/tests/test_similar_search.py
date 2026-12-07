@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 import pytest
-from conftest import FakeImmich, sync
+from conftest import FakeImmich, run_jobs, sync
 from fastapi.testclient import TestClient
 from sqlalchemy import bindparam, text
 from test_embeddings import encoded, run_module, start_worker
@@ -61,9 +61,10 @@ def library(signed_in: TestClient, fake_immich: FakeImmich) -> dict[str, str]:
     sync(signed_in)
     items = signed_in.get("/api/assets", params={"month": "2024-05"}).json()
     ids = {item["file_name"]: item["id"] for item in items}
-    # A location set in the app: searched among by default (D-106). Set before the vectors, so
-    # that it queues no comparison (`details.look_again_near`).
+    # A location set in the app: searched among by default (D-106). Set, and looked at around
+    # (`details.look_after_location`), before the vectors, so that it queues no comparison.
     assert signed_in.put(f"/api/assets/{ids['set-by-app.jpg']}/location", json=ROME).is_success
+    run_jobs(signed_in)
     worker = start_worker(signed_in)
     for index, (file_name, (_, similarity)) in enumerate(photos.items(), start=1):
         vector = QUERY if file_name == "query.jpg" else similar_to_query(similarity, index)

@@ -576,8 +576,10 @@ def test_a_location_saved_looks_again_at_the_photos_like_it(
         compared(signed_in, library["query.jpg"], library[name], 5)
     new = located_newly(signed_in, fake_immich)
 
-    # A photo like it gets a location: it is compared at once, not a day later.
+    # A photo like it gets a location: it is compared at once, not a day later (in a job of
+    # the core, D-298).
     assert signed_in.put(f"/api/assets/{new}/location", json=ROME).is_success
+    run_jobs(signed_in)
 
     assert detail_runs(signed_in) == [("query.jpg", "queued", 1)]
 
@@ -587,13 +589,12 @@ def test_without_the_comparison_by_itself_a_location_queues_nothing(
     fake_immich: Any,
     library: Library,  # noqa: F811
 ) -> None:
-    app_settings = signed_in.app.state.settings  # type: ignore[attr-defined]
-    signed_in.app.state.settings = app_settings.model_copy(  # type: ignore[attr-defined]
-        update={"auto_modules": "geoclip,similar"}
-    )
+    # The same settings the job runner has.
+    signed_in.app.state.settings.auto_modules = "geoclip,similar"  # type: ignore[attr-defined]
     new = located_newly(signed_in, fake_immich)
 
     assert signed_in.put(f"/api/assets/{new}/location", json=ROME).is_success
+    run_jobs(signed_in)
 
     assert detail_runs(signed_in) == []
 

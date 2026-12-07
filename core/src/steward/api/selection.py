@@ -201,7 +201,7 @@ async def set_location(
         )
     if written.batch_id is not None:
         located = await locations.batch_assets(db, account.id, written.batch_id)
-        await details.after_location(db, settings, located)
+        await details.after_location(db, located)
     return LocationWritten(
         batch_id=written.batch_id,
         written=written.written,
@@ -224,6 +224,7 @@ async def undo_location(
         undone = await locations.undo_batch(
             db, client, account.id, body.batch_id, tag=settings.estimated_tag
         )
+    await details.after_location(db, batch)
     return BatchUndone(undone=undone.undone, changed=undone.changed, failed=undone.failed)
 
 

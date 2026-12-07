@@ -179,18 +179,19 @@ async def enqueue_pairs(
 ) -> ModuleRun:
     """Queues a comparison of the photo with other photos of its account or of its partners.
 
-    A comparison still waiting in the queue takes the new list unless its own is longer; one
-    already running is left as it is.
+    A comparison still waiting in the queue takes the new list first, then the photos its own
+    named besides, as many as the longer of the two; one already running is left as it is.
     """
     run = await enqueue_module(db, asset, module_id, priority)
     job = await db.get(Job, run.job_id) if run.job_id else None
     if job is not None and job.status == "queued":
         names = list(dict.fromkeys(str(other) for other in others if other != asset.id))
         # A comparison asked again with fewer photos (by hand, after the one queued by itself)
-        # keeps its longer list.
-        waiting = job.payload.get("others") or []
-        if len(names) >= len(waiting):
-            job.payload = {**job.payload, "others": names[:MAX_OTHERS]}
+        # keeps the length of its list; a photo that just got a location (`details.look_near`)
+        # gets into a list waiting with the old ones.
+        waiting = [str(other) for other in job.payload.get("others") or []]
+        size = min(MAX_OTHERS, max(len(names), len(waiting)))
+        job.payload = {**job.payload, "others": list(dict.fromkeys([*names, *waiting]))[:size]}
         await db.commit()
     return run
 

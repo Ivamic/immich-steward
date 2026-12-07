@@ -739,6 +739,10 @@ export interface WorkersOverview {
 	pause: Pause;
 	/** Absent: an older core. */
 	clock?: ServerClock | null;
+	/** What the looks after locations saved or undone did in the last 24 hours (D-298): photos
+	 * without a location looked at, comparisons of details queued, when the last one finished;
+	 * null when none (absent: an older core). */
+	after_location?: { at: string; neighbors: number; queued: number } | null;
 }
 
 /** Paused background runs, for the whole installation: of every module, or of these. */

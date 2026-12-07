@@ -343,11 +343,27 @@ async def run_view_groups(ctx: JobContext) -> dict[str, Any]:
     return result
 
 
+async def run_after_location(ctx: JobContext) -> dict[str, Any]:
+    """The photos near the ones whose location was just set or undone
+    (`details.look_after_location`); the rest of a long list in the next job."""
+    account_id = ctx.job.account_id
+    if account_id is None:
+        raise JobError("account_not_found")
+    ids = [UUID(i) for i in ctx.job.payload.get("asset_ids") or []]
+    result = await details.look_after_location(ctx.db, ctx.settings, ids, on_progress=ctx.report)
+    left = result.pop("left")
+    if left:
+        photos = list(await ctx.db.scalars(select(Asset).where(Asset.id.in_(left))))
+        await details.after_location(ctx.db, photos)
+    return result
+
+
 HANDLERS: dict[str, JobHandler] = {
     SYNC: run_sync,
     ROTATE: run_rotate,
     SIMILAR_HINTS: run_similar_hints,
     view_groups.JOB_KIND: run_view_groups,
+    details.AFTER_LOCATION: run_after_location,
 }
 
 
@@ -548,6 +564,26 @@ class JobRunner:
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), timeout=IDLE_POLL_S)
 
+    async def schedule(self) -> None:
+        """What is due once a minute. Each step on its own: one that fails (logged) neither
+        keeps the others from running nor brings them back every couple of seconds."""
+        steps = (
+            self.schedule_syncs,
+            self.schedule_modules,
+            self.schedule_similar_hints,
+            self.schedule_view_groups,
+            self.forget_old_workers,
+            self.check_updates,
+            self.remask,
+            self.back_up,
+            self.close_idle_locked,
+        )
+        for step in steps:
+            try:
+                await step()
+            except Exception:
+                log.exception("scheduled step %s failed", step.__name__)
+
     async def run_forever(self, stop: asyncio.Event) -> None:
         recovered = False
         next_schedule = 0.0
@@ -561,15 +597,7 @@ class JobRunner:
                     # Only after the recovery: it queues again the jobs left running.
                     user_jobs = asyncio.create_task(self.run_user_jobs(stop))
                 if loop.time() >= next_schedule:
-                    await self.schedule_syncs()
-                    await self.schedule_modules()
-                    await self.schedule_similar_hints()
-                    await self.schedule_view_groups()
-                    await self.forget_old_workers()
-                    await self.check_updates()
-                    await self.remask()
-                    await self.back_up()
-                    await self.close_idle_locked()
+                    await self.schedule()
                     next_schedule = loop.time() + SCHEDULE_EVERY_S
                 if await self.run_once(user=False):
                     continue

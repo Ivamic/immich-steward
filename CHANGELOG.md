@@ -7,6 +7,19 @@ between releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Matching details: photos with nothing left to compare with** no longer stay among the
+  errors for good. A photo whose comparison had failed (e.g. when the GPU of its worker stopped),
+  and whose similar photos were all compared since, was queued by neither **Run again** nor the
+  background pass; now it is noted as looked at and leaves the errors.
+
+### Security
+
+- Dependencies were checked before the release (pip-audit, pnpm audit): `filelock`, used by the
+  worker's models, was updated to 4.3.3 (30 advisories, all needing another local account with
+  access to the lock directory; none reachable in the worker).
+
 ## [0.17.0] - 2026-12-06
 
 The filters of the gallery in a panel of their own.

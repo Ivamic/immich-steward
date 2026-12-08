@@ -2,6 +2,7 @@
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
 	import { ApiError, getMe, logout, whenSignedOut } from '#lib/api.js';
+	import AccountMenu from '#lib/AccountMenu.svelte';
 	import HeaderMenu from '#lib/HeaderMenu.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -133,28 +134,22 @@
 		<span class="tagline">{m.app_tagline()}</span>
 	{/if}
 	<div class="st-header__end">
+		<!-- In the order of the mockup (D-303): the mode, the locked folder, the language, the theme,
+		     About, the account. -->
 		{#if session.user}
 			<UpdateBadge />
-			<span class="st-header__wide">
-				<LockedButton onunlock={() => (locked.asking = true)} />
-			</span>
-			<span class="st-header__user st-header__wide">{session.user.name}</span>
-			<button
-				type="button"
-				class="st-btn st-btn--ghost st-btn--sm st-header__wide"
-				onclick={signOut}
-			>
-				<Icon name="log-out" size={14} />
-				{m.auth_sign_out()}
-			</button>
-		{/if}
-		{#if session.user}
 			<div class="st-header__wide">
 				<ModeSwitcher />
 			</div>
+			<span class="st-header__wide">
+				<LockedButton onunlock={() => (locked.asking = true)} />
+			</span>
 		{/if}
 		<div class="st-header__wide">
 			<LanguageSwitcher />
+		</div>
+		<div class="st-header__wide">
+			<ThemeSwitcher />
 		</div>
 		<Tooltip text={m.about_heading()} below>
 			<a
@@ -166,9 +161,11 @@
 				<Icon name="info" size={16} />
 			</a>
 		</Tooltip>
-		<div class="st-header__wide">
-			<ThemeSwitcher />
-		</div>
+		{#if session.user}
+			<span class="st-header__wide">
+				<AccountMenu name={session.user.name} onsignout={signOut} />
+			</span>
+		{/if}
 		{#if session.user}
 			<HeaderMenu
 				{pages}

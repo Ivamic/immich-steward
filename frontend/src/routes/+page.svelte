@@ -77,6 +77,8 @@
 	let timeline = $state<HTMLElement>();
 	let filterHeight = $state(0);
 	let bars = $state<HTMLElement>();
+	// The gallery beside its filter panel: the bar of the chosen photos floats over its middle.
+	let gallery = $state<HTMLElement>();
 	let options = $state<FilterOptions>(NO_OPTIONS);
 	const nearbyMinutes = $derived(options.nearby_minutes);
 	let counts = $state<ShowCounts | null>(null);
@@ -406,7 +408,7 @@
 
 <div class="gallery">
 	{#if !phone.current}<FilterPanel {...panelProps} />{/if}
-	<div class="main">
+	<div class="main" bind:this={gallery}>
 		<div class="bars" bind:this={bars} bind:offsetHeight={filterHeight}>
 			<div class="view">
 				{#if phone.current}<FilterSheet {...panelProps} {total} />{/if}
@@ -557,17 +559,24 @@
 {/if}
 
 {#if selection.size}
-	<SelectionBar {selection} albumId={filter.album} onlocation={() => (locationOpen = true)}>
-		<button
-			type="button"
-			class="st-btn st-btn--ghost st-btn--sm"
-			title={m.photo_no_sign_mark_hint()}
-			disabled={marking}
-			onclick={markChosen}
-		>
-			<Icon name="eye-off" size={14} />
-			{m.groups_photos_trash()}
-		</button>
+	<SelectionBar
+		{selection}
+		albumId={filter.album}
+		area={gallery}
+		onlocation={() => (locationOpen = true)}
+	>
+		{#snippet work()}
+			<button
+				type="button"
+				class="st-btn st-btn--ghost st-btn--sm"
+				title={m.photo_no_sign_mark_hint()}
+				disabled={marking}
+				onclick={markChosen}
+			>
+				<Icon name="eye-off" size={14} />
+				{m.groups_photos_trash()}
+			</button>
+		{/snippet}
 	</SelectionBar>
 {/if}
 {#if locationOpen}

@@ -52,15 +52,6 @@
 	gap: var(--space-1);
 	margin-inline-start: auto;
 }
-.st-header__user {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-2);
-	padding-inline: var(--space-2);
-	font-size: var(--text-sm);
-	color: var(--color-text-muted);
-	white-space: nowrap;
-}
 /* What does not fit a narrow header goes into its menu (HeaderMenu): first the account, the
    language and the theme, on a phone the pages too. Signed out there is no menu: nothing hides. */
 .st-headmenu {

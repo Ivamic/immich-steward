@@ -1,8 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- Actions on the photos chosen in the gallery (D-149), in a bar at the bottom of the window:
-     their own location first (a location for all of them, the map opens; skip; "not applicable"),
-     then putting them into an album (D-233), turning them in Immich (videos are left as they are),
-     then the actions of the page. -->
+<!-- Actions on the photos chosen in the gallery (D-149), in a bar floating at the bottom, over the
+     middle of the gallery (D-303). In the mode "work": their own location first (a location for all
+     of them, the map opens; skip; "location not applicable"; `work` of the page), then putting
+     them into an album (D-233), turning them in Immich (videos are left as they are), then the
+     actions of the page and "⋯". In the mode "view" an album is the main action; turning and the
+     rest are under "⋯". -->
 <script lang="ts">
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
 	import { takeOutOfAlbum } from '#lib/albums/albums.js';
@@ -22,12 +24,15 @@
 	import type { Snippet } from 'svelte';
 	import { bulkNotices } from './bulk.svelte.js';
 	import { galleryChanged, type Selection } from './selection.svelte.js';
+	import { mode } from '#lib/mode.svelte.js';
 
 	let {
 		selection,
 		onlocation,
 		albumId = null,
 		rotation = true,
+		area,
+		work,
 		children
 	}: {
 		selection: Selection;
@@ -36,6 +41,11 @@
 		albumId?: string | null;
 		/** The buttons that turn the photos; off where the page turns them its own way. */
 		rotation?: boolean;
+		/** The bar floats over the middle of this (the gallery beside its filter panel); none: the
+		 * window. */
+		area?: HTMLElement;
+		/** Actions of the page on the photos' own location, after "location not applicable". */
+		work?: Snippet;
 		/** Actions of the page, in a group of their own at the end. */
 		children?: Snippet;
 	} = $props();
@@ -56,6 +66,35 @@
 	});
 	let error = $state<string | null>(null);
 	const photos = $derived(selection.size - selection.videos);
+	const viewing = $derived(mode.viewing);
+	// "⋯": the rest of the actions, in a list over the bar.
+	let more = $state(false);
+	let moreRoot: HTMLElement | undefined = $state();
+	const hasMore = $derived((viewing && rotation) || !!shownAlbum);
+
+	// How far the middle of the area is from the middle of the window, as it moves (the panel beside
+	// it folded, the window resized). The bar stays as wide as the window lets it and moves by that.
+	let shift = $state(0);
+	$effect(() => {
+		const element = area;
+		if (!element) return;
+		const place = () => {
+			const box = element.getBoundingClientRect();
+			shift = Math.round(box.left + box.width / 2 - document.documentElement.clientWidth / 2);
+		};
+		place();
+		const observer = new ResizeObserver(place);
+		observer.observe(element);
+		window.addEventListener('resize', place);
+		return () => {
+			observer.disconnect();
+			window.removeEventListener('resize', place);
+		};
+	});
+
+	function closeMore(event: PointerEvent) {
+		if (more && moreRoot && !moreRoot.contains(event.target as Node)) more = false;
+	}
 
 	async function rotate(turn: 90 | 180 | 270) {
 		await act(async () => {
@@ -72,6 +111,12 @@
 
 	/** A: the chosen photos into an album, unless a field or a window has the keys. */
 	function onkeydown(event: KeyboardEvent) {
+		if (more && event.key === 'Escape') {
+			event.preventDefault();
+			event.stopPropagation();
+			more = false;
+			return;
+		}
 		if (event.ctrlKey || event.metaKey || event.altKey || picking || busy) return;
 		if ((event.target as HTMLElement).closest('input, textarea, select, dialog')) return;
 		if (document.querySelector('dialog[open]')) return;
@@ -110,9 +155,67 @@
 	}
 </script>
 
-<svelte:window {onkeydown} />
+<svelte:window {onkeydown} onpointerdown={closeMore} />
 
-<div class="bar" role="toolbar" aria-label={m.selection_actions()}>
+{#snippet album(primary: boolean)}
+	<Tooltip text={m.album_add()} keys="A">
+		<button
+			type="button"
+			class="st-btn st-btn--sm"
+			class:st-btn--primary={primary}
+			class:st-btn--ghost={!primary}
+			disabled={busy}
+			onclick={() => (picking = true)}
+		>
+			<Icon name="folder-plus" size={14} />
+			{m.album_add()}
+		</button>
+	</Tooltip>
+{/snippet}
+
+{#snippet turns()}
+	<span class="turns" title={photos ? undefined : m.selection_rotate_videos_only()}>
+		<Tooltip text={m.photo_turn_left()}>
+			<button
+				type="button"
+				class="st-iconbtn st-iconbtn--sm"
+				aria-label={m.photo_turn_left()}
+				disabled={busy || !photos}
+				onclick={() => rotate(270)}
+			>
+				<Icon name="rotate-ccw" />
+			</button>
+		</Tooltip>
+		<Tooltip text={m.photo_turn_right()}>
+			<button
+				type="button"
+				class="st-iconbtn st-iconbtn--sm"
+				aria-label={m.photo_turn_right()}
+				disabled={busy || !photos}
+				onclick={() => rotate(90)}
+			>
+				<Icon name="rotate-cw" />
+			</button>
+		</Tooltip>
+		<Tooltip text={m.selection_turn_180()}>
+			<button
+				type="button"
+				class="st-btn st-btn--ghost st-btn--sm"
+				aria-label={m.selection_turn_180()}
+				disabled={busy || !photos}
+				onclick={() => rotate(180)}>180°</button
+			>
+		</Tooltip>
+	</span>
+{/snippet}
+
+<div
+	class="bar"
+	role="toolbar"
+	aria-label={m.selection_actions()}
+	style:translate={shift ? `${shift}px 0` : undefined}
+	style:--shift="{Math.abs(shift)}px"
+>
 	<Tooltip text={m.selection_clear()} keys="Esc">
 		<button
 			type="button"
@@ -132,101 +235,85 @@
 			>{/if}
 	</span>
 
-	<span class="group">
-		<button
-			type="button"
-			class="st-btn st-btn--primary st-btn--sm"
-			disabled={busy}
-			onclick={onlocation}
-		>
-			<Icon name="map-pin" size={14} />
-			{m.selection_location()}
-		</button>
-		<button
-			type="button"
-			class="st-btn st-btn--ghost st-btn--sm"
-			disabled={busy}
-			onclick={() => review('skipped')}
-		>
-			<Icon name="skip-forward" size={14} />
-			{m.photo_skip()}
-		</button>
-		<button
-			type="button"
-			class="st-btn st-btn--ghost st-btn--sm"
-			disabled={busy}
-			onclick={() => review('not_applicable')}
-		>
-			<Icon name="ban" size={14} />
-			{m.photo_not_applicable()}
-		</button>
-	</span>
-
-	<span class="group">
-		<Tooltip text={m.album_add()} keys="A">
+	{#if viewing}
+		<span class="group">{@render album(true)}</span>
+	{:else}
+		<span class="group">
+			<button
+				type="button"
+				class="st-btn st-btn--primary st-btn--sm"
+				disabled={busy}
+				onclick={onlocation}
+			>
+				<Icon name="map-pin" size={14} />
+				{m.selection_location()}
+			</button>
 			<button
 				type="button"
 				class="st-btn st-btn--ghost st-btn--sm"
 				disabled={busy}
-				onclick={() => (picking = true)}
+				onclick={() => review('skipped')}
 			>
-				<Icon name="folder-plus" size={14} />
-				{m.album_add()}
+				<Icon name="skip-forward" size={14} />
+				{m.photo_skip()}
 			</button>
-		</Tooltip>
-		{#if shownAlbum && albums}
 			<button
 				type="button"
 				class="st-btn st-btn--ghost st-btn--sm"
-				disabled={busy || !albums.allowed.remove}
-				title={albums.allowed.remove
-					? undefined
-					: m.album_cannot_remove({ permission: albums.permissions.remove })}
-				onclick={() => shownAlbum && takeOut(shownAlbum)}
+				disabled={busy}
+				onclick={() => review('not_applicable')}
 			>
-				<Icon name="minus" size={14} />
-				{m.album_remove({ album: shownAlbum.name })}
+				<Icon name="ban" size={14} />
+				{m.photo_not_applicable()}
 			</button>
-		{/if}
-	</span>
-
-	{#if rotation}<span class="group" title={photos ? undefined : m.selection_rotate_videos_only()}>
-			<Tooltip text={m.photo_turn_left()}>
-				<button
-					type="button"
-					class="st-iconbtn st-iconbtn--sm"
-					aria-label={m.photo_turn_left()}
-					disabled={busy || !photos}
-					onclick={() => rotate(270)}
-				>
-					<Icon name="rotate-ccw" />
-				</button>
-			</Tooltip>
-			<Tooltip text={m.photo_turn_right()}>
-				<button
-					type="button"
-					class="st-iconbtn st-iconbtn--sm"
-					aria-label={m.photo_turn_right()}
-					disabled={busy || !photos}
-					onclick={() => rotate(90)}
-				>
-					<Icon name="rotate-cw" />
-				</button>
-			</Tooltip>
-			<Tooltip text={m.selection_turn_180()}>
-				<button
-					type="button"
-					class="st-btn st-btn--ghost st-btn--sm"
-					aria-label={m.selection_turn_180()}
-					disabled={busy || !photos}
-					onclick={() => rotate(180)}>180°</button
-				>
-			</Tooltip>
-		</span>{/if}
+			{@render work?.()}
+		</span>
+		<span class="group">{@render album(false)}</span>
+		{#if rotation}<span class="group">{@render turns()}</span>{/if}
+	{/if}
 
 	<!-- Actions of the page: what the photos are to other photos, to their group. -->
 	{#if children}
 		<span class="group">{@render children()}</span>
+	{/if}
+	{#if hasMore}
+		<span class="group more" bind:this={moreRoot}>
+			<Tooltip text={m.selection_more()}>
+				<button
+					type="button"
+					class="st-iconbtn st-iconbtn--sm"
+					aria-label={m.selection_more()}
+					aria-haspopup="menu"
+					aria-expanded={more}
+					onclick={() => (more = !more)}
+				>
+					<Icon name="ellipsis" />
+				</button>
+			</Tooltip>
+			{#if more}
+				<div class="more-list" role="menu" aria-label={m.selection_more()}>
+					{#if viewing && rotation}{@render turns()}{/if}
+					{#if shownAlbum && albums}
+						<button
+							type="button"
+							role="menuitem"
+							class="st-btn st-btn--ghost st-btn--sm"
+							disabled={busy || !albums.allowed.remove}
+							title={albums.allowed.remove
+								? undefined
+								: m.album_cannot_remove({ permission: albums.permissions.remove })}
+							onclick={() => {
+								more = false;
+								if (shownAlbum) takeOut(shownAlbum);
+							}}
+						>
+							<Icon name="minus" size={14} />
+							{m.album_remove({ album: shownAlbum.name })}
+						</button>
+					{/if}
+				</div>
+			{/if}
+		</span>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
@@ -251,7 +338,8 @@
 		justify-content: center;
 		gap: var(--space-2) var(--space-3);
 		width: fit-content;
-		max-width: calc(100vw - 2rem);
+		/* Within the window, also when moved over the middle of the gallery. */
+		max-width: calc(100vw - 2rem - 2 * var(--shift, 0px));
 		margin-inline: auto;
 		padding: var(--space-2) var(--space-3);
 		border: var(--border-width) solid var(--color-border);
@@ -259,6 +347,29 @@
 		background: var(--color-surface);
 		box-shadow: var(--shadow-lg);
 		font-size: var(--text-sm);
+	}
+	.more {
+		position: relative;
+	}
+	.more-list {
+		position: absolute;
+		right: 0;
+		bottom: calc(100% + var(--space-3));
+		display: flex;
+		flex-direction: column;
+		align-items: stretch;
+		gap: var(--space-1);
+		min-width: max-content;
+		padding: var(--space-2);
+		border: var(--border-width) solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-lg);
+	}
+	.turns {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
 	}
 	.count {
 		display: inline-flex;

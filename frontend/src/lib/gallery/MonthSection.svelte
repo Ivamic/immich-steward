@@ -148,19 +148,24 @@
 	{#if near && items}
 		<div class="days">
 			{#each days as { day, items: dayItems } (day)}
-				{@const allChosen = dayItems.every((item) => selection.has(item.id))}
+				{@const chosenOfDay = dayItems.filter((item) => selection.has(item.id)).length}
+				{@const allChosen = chosenOfDay === dayItems.length}
 				<div class="day">
 					<h3>
 						<button
 							type="button"
 							class="day-check"
 							class:choosing={selection.size > 0}
-							aria-pressed={allChosen}
+							aria-pressed={allChosen ? 'true' : chosenOfDay ? 'mixed' : 'false'}
 							aria-label={m.select_day({ day: dayTitle(day) })}
 							title={m.select_day_hint()}
 							onclick={() => selection.setAll(dayItems, !allChosen)}
 						>
-							<Icon name="check" size={12} strokeWidth={3} />
+							<Icon
+								name={chosenOfDay && !allChosen ? 'minus' : 'check'}
+								size={12}
+								strokeWidth={3}
+							/>
 						</button>
 						{dayTitle(day)} <span class="count">{dayItems.length}</span>
 					</h3>
@@ -271,6 +276,7 @@
 		gap: 12px;
 	}
 	.day h3 {
+		position: relative;
 		display: flex;
 		align-items: center;
 		gap: var(--space-2);
@@ -283,8 +289,12 @@
 	.day h3 .count {
 		font-size: var(--text-xs);
 	}
-	/* Chooses the whole day: on hovering the day, and always while photos are chosen. */
+	/* Chooses the whole day (D-303): in the margin left of the heading, so that the date and the tiles
+	   keep one edge; on hovering the day, and always while photos are chosen. Some of the day
+	   chosen: "–"; all of it: ✓, and a click unchooses them. */
 	.day-check {
+		position: absolute;
+		left: calc(-20px - var(--space-1));
 		display: grid;
 		place-items: center;
 		width: 20px;
@@ -308,6 +318,17 @@
 		border-color: var(--color-accent);
 		background: var(--color-accent);
 		color: var(--gray-0);
+	}
+	.day-check[aria-pressed='mixed'] {
+		border-color: var(--color-accent);
+		background: var(--color-accent-subtle, var(--color-surface));
+		color: var(--color-accent);
+	}
+	/* A phone has no margin to spare: the circle stands before the date. */
+	@media (max-width: 40rem) {
+		.day-check {
+			position: static;
+		}
 	}
 	.grid {
 		display: grid;

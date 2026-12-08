@@ -9,6 +9,13 @@ between releases.
 
 ### Changed
 
+- **Choosing and the actions on the chosen photos:** the circle that chooses a whole day stands in
+  the margin left of the date and shows when only part of the day is chosen. The bar of actions
+  stands in the middle of the gallery, not of the window. In the mode "Work" it opens with the
+  location actions (set a location, skip, not applicable, no sign of a place), then the album,
+  then the turns; in the mode "View" the album comes first and the rest sits under "⋯".
+- **The header:** the account is a circle with the first letter and the name, with sign out in
+  its menu; the buttons follow in the order mode, locked folder, language, theme, about.
 - **The gallery stays at the photo you look at** when it is laid out again: a new size, shape or fit
   of the tiles, the filter panel folded or unfolded, a narrower or wider window. The scrubber on
   the right sets off the year you are in, and measures its marks once the gallery has settled

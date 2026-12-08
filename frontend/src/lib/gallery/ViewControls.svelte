@@ -19,22 +19,12 @@
 	let {
 		view,
 		stacked = false,
-		stacks,
-		onstacks,
 		onchange
 	}: {
 		view: View;
 		stacked?: boolean;
-		/** Immich stacks as one photo or every photo (D-312); left out where the gallery does not
-		 * join them (the mode "Work"). */
-		stacks?: 'one' | 'all';
-		onstacks?: (stacks: 'one' | 'all') => void;
 		onchange: (change: Partial<View>) => void;
 	} = $props();
-	const stackWays = [
-		['one', m.gallery_view_stacks_one, m.gallery_view_stacks_one_hint],
-		['all', m.gallery_view_stacks_all, m.gallery_view_stacks_all_hint]
-	] as const;
 
 	const shapes = [
 		['square', m.gallery_view_square],
@@ -107,22 +97,6 @@
 			{/each}
 		</div>
 	</div>
-	{#if stacks && onstacks}
-		<div class="field">
-			{#if stacked}<span class="name" aria-hidden="true">{m.gallery_view_stacks()}</span>{/if}
-			<div class="st-seg" role="radiogroup" aria-label={m.gallery_view_stacks()}>
-				{#each stackWays as [value, label, hint] (value)}
-					<button
-						type="button"
-						role="radio"
-						aria-checked={stacks === value}
-						title={hint()}
-						onclick={() => onstacks(value)}>{label()}</button
-					>
-				{/each}
-			</div>
-		</div>
-	{/if}
 </div>
 
 <style>

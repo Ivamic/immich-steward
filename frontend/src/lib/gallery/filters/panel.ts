@@ -176,10 +176,8 @@ export function entryHint(entry: Entry, context: PanelContext): string {
 				animals: m.filter_animals_hint,
 				vehicles: m.filter_vehicles_hint,
 				little_background: m.filter_little_background_hint,
-				stacked: () =>
-					context.stacksReadable === false
-						? `${m.filter_stacked_hint()} ${m.filter_stacked_no_permission()}`
-						: m.filter_stacked_hint(),
+				// Why it finds nothing without the permission: the mark beside it says.
+				stacked: m.filter_stacked_hint,
 				failed: m.filter_failed_hint
 			}[entry.key]();
 	}
@@ -220,6 +218,11 @@ export function isOn(entry: Entry, filter: GalleryFilter, mode: FilterMode): boo
 	}
 }
 
+/** In "view", a stack shown by all its photos rather than as one (D-312): the check box "Stack as
+ * one photo" under the filter of the Immich stacks, off. "Work" never joins a stack. */
+export const stacksApart = (filter: GalleryFilter, mode: FilterMode): boolean =>
+	filter.stacks !== defaultFilterOf(mode).stacks;
+
 /** How many filters of the section are on ("what to do" counts once). */
 export function sectionCount(section: SectionId, filter: GalleryFilter, mode: FilterMode): number {
 	const entries = ENTRIES.filter((e) => e.section === section && offered(e, mode));
@@ -227,7 +230,8 @@ export function sectionCount(section: SectionId, filter: GalleryFilter, mode: Fi
 	const shown =
 		entries.some((e) => e.kind === 'show') &&
 		filter.show.join() !== defaultFilterOf(mode).show.join();
-	return on + (shown ? 1 : 0);
+	const apart = section === 'which' && stacksApart(filter, mode);
+	return on + (shown ? 1 : 0) + (apart ? 1 : 0);
 }
 
 /** The filter with the filters of the section back to the defaults of the mode (like a reset of
@@ -250,6 +254,7 @@ export function resetSection(
 		else if (entry.key === 'album') next = { ...next, album: null };
 		else next = { ...next, date_from: null, date_to: null };
 	}
+	if (section === 'which') next = { ...next, stacks: defaults.stacks };
 	return next;
 }
 
@@ -348,6 +353,13 @@ export function chips(filter: GalleryFilter, mode: FilterMode, names: ChipNames)
 		} else {
 			result.push(whichChip(entry.key, filter, names));
 		}
+	}
+	if (stacksApart(filter, mode)) {
+		result.push({
+			id: 'stacks',
+			label: m.filter_stacks_apart(),
+			clear: (f) => ({ ...f, stacks: defaults.stacks })
+		});
 	}
 	return result;
 }

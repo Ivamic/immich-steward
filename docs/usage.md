@@ -72,11 +72,12 @@ filtered, the default) and **only** (show only these photos).
   shows as one (the Russian Immich calls them "группы"; they are not the groups of Steward). The
   stacks are read at every sync; the API key needs the permission `stack.read`: a key the app made
   gets it when you sign in with your password again, to a key you made yourself add it in Immich
-  (Account Settings → API Keys). Without it the hint of the filter says so and no photo is in a
-  stack.
+  (Account Settings → API Keys). Without it a warning mark stands beside the filter: point at
+  it or press it to read why the filter finds nothing and what to do; no photo is in a stack.
   In the mode **View** a stack is one tile, as in Immich: its primary photo (or the first one the
-  filter keeps) with the count of its photos in the corner. **View → Immich stacks** switches
-  between **As one** and **Every photo**. In the mode **Work** every photo of a stack is its own
+  filter keeps) with the count of its photos in the corner. Under the filter, **Stack as one
+  photo** is on by default; off, every photo of a stack has its own tile, and a chip says so.
+  In the mode **Work** every photo of a stack is its own
   tile with the stack mark, because each one has its own location to check.
 - **Place** (View): all photos, only those with a location, or only those without one.
 - **Service**: **Archive** and **Locked folder** (the latter while the

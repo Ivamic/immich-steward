@@ -105,6 +105,8 @@
 
 	let query = $state('');
 	let field = $state<HTMLInputElement>();
+	// Why the filter of the Immich stacks finds nothing, unfolded under it.
+	let stacksWhy = $state(false);
 	const context = $derived({
 		nearbyMinutes: options.nearby_minutes,
 		stacksReadable: options.stacks_readable
@@ -279,12 +281,45 @@
 					{entryLabel(entry)}
 				</span>
 			</Tooltip>
+			{#if entry.key === 'stacked' && context.stacksReadable === false}
+				<!-- The key may not read the stacks: the filter finds nothing, and says why. -->
+				<Tooltip text={m.filter_stacked_no_permission()}>
+					<button
+						type="button"
+						class="st-iconbtn st-iconbtn--sm warn"
+						aria-label={m.filter_stacked_problem()}
+						aria-expanded={stacksWhy}
+						onclick={() => (stacksWhy = !stacksWhy)}
+					>
+						<Icon name="triangle-alert" size={14} />
+					</button>
+				</Tooltip>
+			{/if}
 			<PresenceSwitch
 				{value}
 				label={entryLabel(entry)}
 				onchange={(next) => onchange(setPresence(filter, entry, next))}
 			/>
 		</div>
+		{#if entry.key === 'stacked' && mode === 'view' && context.stacksReadable !== false && filter.marks.stacked !== 'without'}
+			<!-- "View" shows a stack as one photo, as Immich does; off, every photo of it (D-312). -->
+			<div class="more">
+				<label class="st-check st-check--sm">
+					<input
+						type="checkbox"
+						checked={filter.stacks === 'one'}
+						onchange={(e) => set({ stacks: e.currentTarget.checked ? 'one' : 'all' })}
+					/>
+					<span class="name">{m.filter_stacks_one()}</span>
+				</label>
+			</div>
+		{/if}
+		{#if entry.key === 'stacked' && context.stacksReadable === false && stacksWhy}
+			<p class="why" role="note">
+				{m.filter_stacked_no_permission()}
+				{m.filter_stacked_no_permission_how()}
+			</p>
+		{/if}
 		{#if entry.key === 'failed' && filter.marks.failed !== 'with'}
 			<div class="more">
 				<select
@@ -850,6 +885,17 @@
 		font-family: var(--font-mono);
 		font-size: var(--text-xs);
 		font-variant-numeric: tabular-nums;
+	}
+	.warn {
+		color: var(--color-warning);
+	}
+	.why {
+		margin: 0;
+		padding: var(--space-1-5) var(--space-2);
+		border-radius: var(--radius-sm);
+		background: var(--color-warning-subtle);
+		color: var(--color-warning-text);
+		font-size: var(--text-xs);
 	}
 	.more {
 		display: flex;

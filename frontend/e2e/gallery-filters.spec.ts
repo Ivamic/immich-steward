@@ -25,6 +25,27 @@ async function openSection(page: Page, title: string) {
 	if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
 }
 
+test('without the permission, the stacks filter bears a mark that says why', async ({ page }) => {
+	const why = panel(page).getByRole('button', { name: 'Why this filter finds nothing' });
+	// The key may read the stacks: no mark.
+	await openSection(page, 'Which photos');
+	await expect(presence(page, 'Immich stacks', 'only')).toBeVisible();
+	await expect(why).toHaveCount(0);
+
+	// A key without stack.read.
+	await page.unrouteAll();
+	await fakeCore(page, photos, { stacksReadable: false });
+	await page.reload();
+	await openSection(page, 'Which photos');
+	await expect(why).toBeVisible();
+	const note = panel(page).getByRole('note').filter({ hasText: 'stack.read' });
+	await expect(note).toHaveCount(0);
+	await why.click();
+	await expect(note).toContainText('sign in again with your Immich password');
+	await why.click();
+	await expect(note).toHaveCount(0);
+});
+
 test('a filter goes into the address and the chips', async ({ page }) => {
 	await presence(page, 'People', 'only').click();
 	await expect(page).toHaveURL(/people=only/);

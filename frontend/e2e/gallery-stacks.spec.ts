@@ -29,7 +29,7 @@ test('Work shows every photo of a stack, each marked', async ({ page }) => {
 		await tile.scrollIntoViewIfNeeded();
 		await expect(tile.getByRole('img', { name: 'In an Immich stack' })).toBeVisible();
 	}
-	await expect(page.getByRole('radiogroup', { name: 'Immich stacks' })).toHaveCount(0);
+	await expect(page.getByRole('checkbox', { name: 'Stack as one photo' })).toHaveCount(0);
 });
 
 test('View shows a stack as one photo with its count, or every photo', async ({ page }) => {
@@ -43,17 +43,27 @@ test('View shows a stack as one photo with its count, or every photo', async ({ 
 	await expect(tile.getByRole('img', { name: 'Immich stack of 2 photos' })).toBeVisible();
 	await expect(page.locator(`[data-asset="${other.id}"]`)).toHaveCount(0);
 
-	await page
-		.getByRole('radiogroup', { name: 'Immich stacks' })
-		.getByRole('radio', { name: 'Every photo' })
-		.click();
+	// The check box under the filter of the stacks, on by default; off, a filter like any other.
+	const panel = page.getByRole('complementary', { name: 'Filters' });
+	const unfold = page.getByRole('button', { name: 'Unfold the filters' });
+	if (await unfold.isVisible()) await unfold.click();
+	const which = panel.getByRole('button', { name: 'Which photos' }).first();
+	if ((await which.getAttribute('aria-expanded')) === 'false') await which.click();
+	const one = panel.getByRole('checkbox', { name: 'Stack as one photo' });
+	await expect(one).toBeChecked();
+	await one.uncheck();
 	await expect(page.locator(`[data-asset="${other.id}"]`)).toHaveCount(1);
 	await expect(tile.getByRole('img', { name: 'In an Immich stack' })).toBeVisible();
-	await expect(page).not.toHaveURL(/stacks=one/);
+	await expect(page).toHaveURL(/stacks=all/);
+	const chip = page.getByRole('button', { name: 'Remove this filter: Immich stacks: every photo' });
+	await expect(chip).toBeVisible();
 
-	// The address keeps the choice.
+	// The address keeps the choice; the chip takes it away.
 	await page.reload();
 	await expect(page.locator(`[data-asset="${other.id}"]`)).toHaveCount(1);
+	await chip.click();
+	await expect(page.locator(`[data-asset="${other.id}"]`)).toHaveCount(0);
+	await expect(page).not.toHaveURL(/stacks=/);
 });
 
 test('the card shows the photos of its stack and opens them', async ({ page }) => {

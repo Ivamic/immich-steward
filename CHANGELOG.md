@@ -19,8 +19,9 @@ Live Photos that move, and downloading.
   card of a photo downloads its original too, from a button beside "Open in Immich" or with
   Shift + D.
 - **An Immich stack as one photo:** in the mode "View" a stack is one tile, its primary photo
-  (or the first one the filter keeps) with the count of its photos, as Immich shows it; "View"
-  also offers "Every photo". In "Work" every photo of a stack is there, marked, never joined.
+  (or the first one the filter keeps) with the count of its photos, as Immich shows it; the
+  check box "Stack as one photo" under the filter "Immich stacks", on by default, shows every
+  photo when off. In "Work" every photo of a stack is there, marked, never joined.
   The card of a photo in a stack shows its photos (in "View" in a column beside the photo, in
   "Work" in a row under it; those with a location bear a pin), and when the open photo has a
   location it offers to save it for the photos of the stack that have none.
@@ -33,6 +34,7 @@ Live Photos that move, and downloading.
 - **Filter "Immich stacks"** in "Which photos" (without / with / only): the photos Immich keeps
   together in a stack. Every sync reads the stacks of Immich; the API key needs the optional
   permission `stack.read`, which a key made by the app gets at the next sign-in with the password.
+  Without it a warning mark beside the filter tells why it finds nothing and what to do.
 
 ### Changed
 

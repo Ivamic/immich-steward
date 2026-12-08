@@ -186,7 +186,11 @@ const PIXEL = Buffer.from(
 );
 
 /** Answers the requests of the app to the core from the library; what it does not know is 404. */
-export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
+export async function fakeCore(
+	page: Page,
+	photos: FakePhoto[] = library(),
+	{ stacksReadable = true }: { stacksReadable?: boolean } = {}
+) {
 	const settings: Record<string, unknown> = { ...SETTINGS };
 	const json = (route: Route, body: unknown, status = 200) =>
 		route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
@@ -231,7 +235,7 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 				years: [{ year: 2024, count: photos.length }],
 				failed_modules: [],
 				nearby_minutes: 15,
-				stacks_readable: true
+				stacks_readable: stacksReadable
 			});
 		}
 		if (path === '/api/assets/months') {

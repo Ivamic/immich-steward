@@ -127,7 +127,7 @@
 	const period = $derived(periodLabel(filter));
 	const on = $derived(chips(filter, mode.current, chipNames(options, period)));
 	const oldest = $derived(filter.order === 'oldest');
-	const query = $derived(filterToUrl(filter));
+	const query = $derived(filterToUrl(filter, mode.current));
 	const total = $derived(months?.reduce((sum, b) => sum + b.count, 0) ?? null);
 	// Nothing left to do, rather than nothing matching a narrowed filter.
 	const allDone = $derived(!mode.viewing && query === filterToUrl(defaultFilter));
@@ -159,7 +159,7 @@
 		if (now === seenMode) return;
 		seenMode = now;
 		const at = untrack(() => topPhoto() ?? lastTop);
-		const next = filterToUrl(defaultFilterOf(now));
+		const next = filterToUrl(defaultFilterOf(now), now);
 		goto(resolve(`/${at ? atPhoto(next, at) : next}`), { replace: true, reset: false });
 	});
 
@@ -384,7 +384,7 @@
 	/** A new filter: the gallery stays at the photo on screen (D-288), unless it was at the top. */
 	function changeFilter(next: GalleryFilter) {
 		const at = window.scrollY > 0 ? (topPhoto() ?? lastTop) : null;
-		const query = filterToUrl(next);
+		const query = filterToUrl(next, mode.current);
 		goto(resolve(`/${at ? atPhoto(query, at) : query}`), { replace: true, reset: false });
 	}
 
@@ -450,8 +450,6 @@
 				{:else}
 					<ViewControls
 						view={accountSettings.values}
-						stacks={mode.viewing ? filter.stacks : undefined}
-						onstacks={(stacks) => changeFilter({ ...filter, stacks })}
 						onchange={(change) => accountSettings.change(change)}
 					/>
 				{/if}
@@ -553,8 +551,6 @@
 		<ViewControls
 			view={accountSettings.values}
 			stacked
-			stacks={mode.viewing ? filter.stacks : undefined}
-			onstacks={(stacks) => changeFilter({ ...filter, stacks })}
 			onchange={(change) => accountSettings.change(change)}
 		/>
 	</BottomSheet>

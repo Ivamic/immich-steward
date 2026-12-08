@@ -109,8 +109,8 @@ export function filterFromUrl(
 	// Kept in a fixed order, so that equal filters give equal URLs.
 	const show = SHOW_CATEGORIES.filter((category) => params.getAll('show').includes(category));
 	const filter = fromUrl(params, show.length ? show : defaultFilterOf(mode).show);
-	// An address without a filter is the mode's own gallery: its way with stacks too.
-	if (!show.length && !params.get('stacks')) filter.stacks = defaultFilterOf(mode).stacks;
+	// "View" shows a stack as one photo unless the address says every photo (D-312).
+	filter.stacks = params.get('stacks') === 'all' ? 'all' : defaultFilterOf(mode).stacks;
 	return forMode(filter, mode);
 }
 
@@ -160,7 +160,14 @@ export const atPhoto = (query: FilterQuery, id: string): FilterQuery =>
 	`${query}${query.length > 1 ? '&' : ''}at=${encodeURIComponent(id)}`;
 
 /** URL query for the page: the same as the API query (`show` is always explicit). */
-export const filterToUrl = (filter: GalleryFilter): FilterQuery => `?${filterParams(filter)}`;
+/** The address of the gallery with this filter. Of the stacks it says only what differs from the
+ * mode: "every photo" in "view" (the core is asked `stacks=one` for the opposite). */
+export function filterToUrl(filter: GalleryFilter, mode: FilterMode = 'work'): FilterQuery {
+	const params = filterParams(filter);
+	params.delete('stacks');
+	if (mode === 'view' && filter.stacks === 'all') params.set('stacks', 'all');
+	return `?${params}`;
+}
 
 /** The gallery at a photo with the whole library shown ("Show in the timeline", like Immich): the
  * archive and the locked folder taken in when the photo is there. */
@@ -186,5 +193,6 @@ export function activeFilters(filter: GalleryFilter, mode: FilterMode = 'work'):
 	const cameras = filter.cameras.length ? 1 : 0;
 	const orientations = filter.orientations.length ? 1 : 0;
 	const period = filter.date_from || filter.date_to ? 1 : 0;
-	return changed + marks + shown + cameras + orientations + period;
+	const stacks = filter.stacks !== defaults.stacks ? 1 : 0;
+	return changed + marks + shown + cameras + orientations + period + stacks;
 }

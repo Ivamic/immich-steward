@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { MARKS, NO_ALBUM, type GalleryFilter } from '#lib/api.js';
-import { defaultFilter, filterFromUrl, filterToUrl, viewFilter } from '../filter.js';
+import { activeFilters, defaultFilter, filterFromUrl, filterToUrl, viewFilter } from '../filter.js';
 import {
 	chips,
 	ENTRIES,
@@ -206,5 +206,25 @@ describe('the filter panel (D-289)', () => {
 		// "Cars" is only in what it is.
 		expect(search('cars', 'work', context).map((e) => e.key)).toEqual(['vehicles']);
 		expect(search('geoclip', 'view', context)).toEqual([]);
+	});
+});
+
+describe('a stack as one photo (D-312)', () => {
+	const apart: GalleryFilter = { ...viewFilter, stacks: 'all' };
+
+	it('off in "view", is a filter: counted, a chip, reset with "Which photos"', () => {
+		expect(activeFilters(viewFilter, 'view')).toBe(0);
+		expect(activeFilters(apart, 'view')).toBe(1);
+		expect(sectionCount('which', apart, 'view')).toBe(1);
+		const chip = chips(apart, 'view', names).find((c) => c.id === 'stacks')!;
+		expect(chip.label).toBe('Immich stacks: every photo');
+		expect(chip.clear(apart).stacks).toBe('one');
+		expect(resetSection('which', apart, 'view').stacks).toBe('one');
+	});
+
+	it('"work" never joins a stack, so it is never a filter there', () => {
+		expect(activeFilters(defaultFilter, 'work')).toBe(0);
+		expect(sectionCount('which', defaultFilter, 'work')).toBe(0);
+		expect(chips(defaultFilter, 'work', names).some((c) => c.id === 'stacks')).toBe(false);
 	});
 });

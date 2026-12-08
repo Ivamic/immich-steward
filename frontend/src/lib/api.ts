@@ -908,6 +908,10 @@ export interface AccountSettings {
 	filter_sections: string[];
 	/** Sets of filters saved: a name and the gallery address with them. */
 	filter_sets: FilterSet[];
+	/** How the gallery shows its photos (D-301): a step of size 0-4, the shape, the fit. */
+	gallery_tile_size: number;
+	gallery_tile_shape: 'square' | '4:3';
+	gallery_tile_fit: 'cover' | 'contain';
 }
 
 export const DETAILS_MODULE = 'details';

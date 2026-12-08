@@ -24,6 +24,9 @@ DEFAULTS = {
     "filter_folded_view": True,
     "filter_sections": ["todo", "hints", "content"],
     "filter_sets": [],
+    "gallery_tile_size": 3,
+    "gallery_tile_shape": "square",
+    "gallery_tile_fit": "cover",
 }
 
 
@@ -61,6 +64,20 @@ def test_the_filter_panel(signed_in: TestClient) -> None:
     assert signed_in.put("/api/settings", json={"filter_sets": sets}).json()["filter_sets"] == sets
     for bad in ({"name": "", "query": "?"}, {"name": "x", "query": "https://elsewhere"}):
         assert signed_in.put("/api/settings", json={"filter_sets": [bad]}).status_code == 422
+
+
+def test_the_view_of_the_gallery(signed_in: TestClient) -> None:
+    """The size, shape and fit of the tiles (D-301)."""
+    change = {"gallery_tile_size": 0, "gallery_tile_shape": "4:3", "gallery_tile_fit": "contain"}
+    assert signed_in.put("/api/settings", json=change).json() == DEFAULTS | change
+    assert signed_in.get("/api/settings").json() == DEFAULTS | change
+    for bad in (
+        {"gallery_tile_size": 5},
+        {"gallery_tile_size": -1},
+        {"gallery_tile_shape": "16:9"},
+        {"gallery_tile_fit": "stretch"},
+    ):
+        assert signed_in.put("/api/settings", json=bad).status_code == 422
 
 
 def test_signed_out_gets_nothing(client: TestClient) -> None:

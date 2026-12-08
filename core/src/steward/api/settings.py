@@ -13,6 +13,9 @@ router = APIRouter(prefix="/settings")
 
 # The sections of the filter panel of the gallery.
 FilterSection = Literal["sets", "todo", "hints", "content", "which", "place", "service"]
+# The shape of a tile of the gallery, and how the photo sits in it.
+TileShape = Literal["square", "4:3"]
+TileFit = Literal["cover", "contain"]
 
 
 class FilterSet(BaseModel):
@@ -46,6 +49,9 @@ class AccountSettings(BaseModel):
     filter_folded_view: bool
     filter_sections: list[FilterSection]
     filter_sets: list[FilterSet]
+    gallery_tile_size: int
+    gallery_tile_shape: TileShape
+    gallery_tile_fit: TileFit
 
 
 class AccountSettingsIn(BaseModel):
@@ -75,6 +81,9 @@ class AccountSettingsIn(BaseModel):
     filter_folded_view: bool | None = None
     filter_sections: list[FilterSection] | None = Field(default=None, max_length=8)
     filter_sets: list[FilterSet] | None = Field(default=None, max_length=50)
+    gallery_tile_size: int | None = Field(default=None, ge=0, le=4)
+    gallery_tile_shape: TileShape | None = None
+    gallery_tile_fit: TileFit | None = None
 
 
 @router.get("")

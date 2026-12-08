@@ -21,7 +21,7 @@
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
 	import { atPhoto, type FilterQuery } from './filter.js';
-	import { byDay, dayTitle, monthHeight, monthTitle, tileFor } from './month.js';
+	import { byDay, dayTitle, gridFor, monthHeight, monthTitle, type TileView } from './month.js';
 	import { bulkNotices, photoWork } from './bulk.svelte.js';
 	import { galleryChanges, type Selection } from './selection.svelte.js';
 	import PhotoTile from './PhotoTile.svelte';
@@ -33,6 +33,8 @@
 		bucket,
 		filter,
 		width,
+		view,
+		fit = 'cover',
 		query,
 		selection,
 		nearbyMinutes = 15,
@@ -46,6 +48,10 @@
 		bucket: MonthBucket;
 		filter: GalleryFilter;
 		width: number;
+		/** The size and shape of the tiles (D-301). */
+		view: TileView;
+		/** The photo fills its tile, cropped, or fits in it whole. */
+		fit?: 'cover' | 'contain';
 		query: FilterQuery;
 		/** For the tooltip of the "nearby" marker. */
 		nearbyMinutes?: number;
@@ -73,8 +79,8 @@
 
 	// Each day of the month is a group with its heading (`month.ts` sizes them the same way).
 	// A month without its days (an older core) counts as one day.
-	const estimatedHeight = $derived(monthHeight(bucket.days ?? [bucket.count], width));
-	const tile = $derived(tileFor(width));
+	const estimatedHeight = $derived(monthHeight(bucket.days ?? [bucket.count], width, view));
+	const grid = $derived(gridFor(width, view));
 	const title = $derived(monthTitle(bucket.month));
 	const days = $derived(items ? byDay(items) : []);
 	// A marker is drawn for the exception (D-299): "has a location" only where the photos with one
@@ -132,7 +138,12 @@
 	}
 </script>
 
-<section bind:this={section} data-month={bucket.month} style:--tile="{tile}px">
+<section
+	bind:this={section}
+	data-month={bucket.month}
+	style:--columns={grid.columns}
+	style:--tile-aspect={view.shape === '4:3' ? '4 / 3' : '1'}
+>
 	<h2>{title} <span class="count">{bucket.count}</span></h2>
 	{#if near && items}
 		<div class="days">
@@ -158,7 +169,8 @@
 							{@const work = photoWork(item.id)}
 							<PhotoTile
 								{item}
-								side={tile}
+								side={grid.tile}
+								{fit}
 								href={resolve(`/photo/[id]${query}`, { id: item.id })}
 								chosen={selection.has(item.id)}
 								choosing={selection.size > 0}
@@ -252,7 +264,7 @@
 		color: var(--color-text-muted);
 		font-variant-numeric: tabular-nums;
 	}
-	/* Sizes kept in sync with `month.ts` (DAY_HEAD, DAY_GAP, TILE, GAP). */
+	/* Sizes kept in sync with `month.ts` (DAY_HEAD, DAY_GAP, GAP, `gridFor`). */
 	.days {
 		display: flex;
 		flex-direction: column;
@@ -299,7 +311,7 @@
 	}
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, var(--tile));
+		grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
 		gap: 4px;
 	}
 	/* Over the picture of a photo being saved with others or turned. */

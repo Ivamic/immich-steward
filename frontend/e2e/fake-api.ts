@@ -70,7 +70,10 @@ const SETTINGS = {
 	filter_folded_work: false,
 	filter_folded_view: true,
 	filter_sections: ['todo', 'hints', 'content'],
-	filter_sets: []
+	filter_sets: [],
+	gallery_tile_size: 3,
+	gallery_tile_shape: 'square',
+	gallery_tile_fit: 'cover'
 };
 
 /** The photos the filter of the address keeps: the type, the cameras, people, orientation. */

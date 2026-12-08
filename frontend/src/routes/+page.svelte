@@ -56,6 +56,9 @@
 	import { SvelteMap } from 'svelte/reactivity';
 	import TileTooltip from '#lib/gallery/TileTooltip.svelte';
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
+	import ViewControls from '#lib/gallery/ViewControls.svelte';
+	import BottomSheet from '#lib/ui/BottomSheet.svelte';
+	import { TILE_SIZES, type TileView } from '#lib/gallery/month.js';
 
 	// How long to wait for the photo to return to, and where to put it on the screen.
 	// How long a month is waited for (a large one takes a while on a small server).
@@ -80,6 +83,13 @@
 	// The tile the mouse rests on, for its tooltip.
 	let tip = $state<{ item: AssetItem; anchor: DOMRect } | null>(null);
 	accountSettings.load();
+	// How the gallery shows its photos (D-301), a personal setting kept as it is changed.
+	const view = $derived<TileView>({
+		size: accountSettings.values.gallery_tile_size,
+		shape: accountSettings.values.gallery_tile_shape
+	});
+	// The sheet with the view on a phone.
+	let viewSheet = $state(false);
 	// `?at=<photo>` of the last navigation, until the timeline is scrolled to it.
 	let pendingAt = $state<string | null>(null);
 	// Photos chosen for an action on all of them (D-149), and the photos of the loaded months, in
@@ -358,6 +368,23 @@
 						{#if !phone.current}{oldest ? m.gallery_order_oldest() : m.gallery_order_newest()}{/if}
 					</button>
 				</Tooltip>
+				{#if phone.current}
+					<button
+						type="button"
+						class="st-btn st-btn--ghost st-btn--sm view-button"
+						aria-label={m.gallery_view()}
+						title={m.gallery_view()}
+						aria-haspopup="dialog"
+						onclick={() => (viewSheet = true)}
+					>
+						<Icon name="layout-grid" size={16} />
+					</button>
+				{:else}
+					<ViewControls
+						view={accountSettings.values}
+						onchange={(change) => accountSettings.change(change)}
+					/>
+				{/if}
 			</div>
 			<ActiveFilters
 				{filter}
@@ -374,9 +401,9 @@
 		{:else if months === null}
 			<div class="loading" aria-busy="true" aria-label={m.status_loading()}>
 				<Skeleton width="8rem" height="1rem" />
-				<div class="skeleton-grid">
+				<div class="skeleton-grid" style:--tile="{TILE_SIZES[view.size] ?? 160}px">
 					{#each { length: 18 }, i (i)}
-						<Skeleton width="160px" height="160px" radius="2px" />
+						<Skeleton width="100%" height="var(--tile)" radius="2px" />
 					{/each}
 				</div>
 			</div>
@@ -421,6 +448,8 @@
 								{bucket}
 								{filter}
 								{width}
+								{view}
+								fit={accountSettings.values.gallery_tile_fit}
 								{query}
 								{selection}
 								{nearbyMinutes}
@@ -447,6 +476,16 @@
 
 {#if tip && !peek}
 	<TileTooltip item={tip.item} anchor={tip.anchor} onclose={() => (tip = null)} />
+{/if}
+
+{#if viewSheet}
+	<BottomSheet label={m.gallery_view()} onclose={() => (viewSheet = false)}>
+		<ViewControls
+			view={accountSettings.values}
+			stacked
+			onchange={(change) => accountSettings.change(change)}
+		/>
+	</BottomSheet>
 {/if}
 
 {#if peek}
@@ -533,7 +572,7 @@
 	}
 	.skeleton-grid {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, 160px);
+		grid-template-columns: repeat(auto-fill, var(--tile, 160px));
 		gap: 4px;
 	}
 	.error {
@@ -557,7 +596,8 @@
 		.view {
 			flex-wrap: nowrap;
 		}
-		.order {
+		.order,
+		.view-button {
 			min-width: 44px;
 			min-height: 44px;
 			justify-content: center;

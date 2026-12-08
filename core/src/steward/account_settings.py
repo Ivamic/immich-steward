@@ -67,6 +67,11 @@ DEFAULTS: dict[str, Any] = {
     # Sets of filters the account saved (D-289): each {"name", "query"}, the query the address
     # of the gallery with its filters.
     "filter_sets": [],
+    # How the gallery shows its photos (D-301): the size of a tile, a step from 0 (smallest) to 4;
+    # its shape, square or 4:3; the photo filling the tile, cropped, or fitting in it whole.
+    "gallery_tile_size": 3,
+    "gallery_tile_shape": "square",
+    "gallery_tile_fit": "cover",
 }
 # Settings whose change rebuilds the groups.
 GROUP_RULE = (

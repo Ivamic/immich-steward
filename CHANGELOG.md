@@ -9,14 +9,19 @@ between releases.
 
 ### Changed
 
+- **The view of the gallery:** a slider of five steps sets the size of the tiles, which now fill
+  the row; the tiles are square or 4:3; the photo fills its tile, cropped, or fits in it whole.
+  Kept in the personal settings. On a phone the view opens in a sheet from the button beside the
+  order, and the steps are six to two columns (three, as before, by default).
 - **One photo tile everywhere:** the gallery, the page of a group, the candidates, the turned
   photos, a folder and the photos marked for the trash show a photo the same way. The kind of
   media is told by the edge of the tile instead of an icon: a video by a dark strip along the
-  bottom with ▶ and its length, a Live Photo by a thin white frame inside, a panorama or a 360°
-  photo by dark sides. Each corner has one job: the check top left, a problem top right, the hints
-  bottom left (strongest first, up to three, then "+N"), a state bottom right. A marker is drawn
-  only for the exception: "has a location" shows only where photos with and without one are mixed.
-  A small tile keeps the strongest hint alone, in the shape its module has on the map.
+  bottom with ▶ and its length, a Live Photo by a thin white frame inside, a panorama by dark
+  sides, a 360° photo by dark sides with "360°" on the right one. Each corner has one job: the
+  check top left, a problem top right, the hints bottom left (strongest first, up to three, then
+  "+N"), a state bottom right. A marker is drawn only for the exception: "has a location" shows
+  only where photos with and without one are mixed. A small tile keeps the strongest hint alone,
+  in the shape its module has on the map.
 - **Thumbnails of the gallery load in order of need:** those on screen first, at most eight at a
   time; a thumbnail scrolled past before its turn is never asked for, one under way is dropped,
   and the server no longer asks Immich for a thumbnail nobody waits for. After a quick scroll the

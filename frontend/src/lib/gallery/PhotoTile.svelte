@@ -2,7 +2,8 @@
 <!--
   A photo in a grid, the same wherever there is one (D-299). The kind of media is told by the
   edge of the tile, not by an icon: a video by a dark strip along the bottom with ▶ and its
-  length, a Live Photo by a thin white frame inside, a panorama or a 360° photo by dark sides.
+  length, a Live Photo by a thin white frame inside, a panorama by dark sides, a 360° photo by
+  dark sides with "360°" on the right one.
   The edge belongs to the tile, not to the picture, so it stays put whether the picture fills
   the tile or fits in it.
 
@@ -156,6 +157,9 @@
 				{#if kind === 'video'}
 					<Icon name="play" size={compact ? 7 : 10} strokeWidth={0} />
 					{#if !compact && length}<span class="length">{length}</span>{/if}
+				{:else if kind === 'spherical' && !compact}
+					<!-- A tab on the right side, between the corners: tells it from a panorama. -->
+					<span class="tab" aria-hidden="true">360°</span>
 				{/if}
 			</span>
 		{/if}
@@ -316,6 +320,19 @@
 	.spherical .edge {
 		inset: 0;
 		border-inline: 4px solid var(--edge-dark);
+	}
+	.spherical .tab {
+		position: absolute;
+		top: 50%;
+		right: -4px;
+		padding: 2px 4px 2px 5px;
+		border-radius: 4px 0 0 4px;
+		background: var(--edge-dark);
+		color: var(--gray-0);
+		font-family: var(--font-mono);
+		font-size: 10px;
+		line-height: 1;
+		transform: translateY(-50%);
 	}
 	.compact.panorama .edge,
 	.compact.spherical .edge {

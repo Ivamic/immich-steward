@@ -33,6 +33,8 @@ test('a video, a Live Photo, a panorama and a 360° photo are told by the edge',
 		await expect(tile).toHaveAttribute('data-media', kind);
 		await expect(tile.getByRole('img', { name: label[kind], exact: true })).toBeVisible();
 	}
+	const sphere = page.locator(`[data-asset="${photos[kinds.spherical].id}"]`);
+	await expect(sphere.getByRole('img', { name: label.spherical })).toHaveText('360°');
 	const plain = photos.findIndex((p) => p.type === 'IMAGE' && !p.live && p.width / p.height < 2);
 	const tile = page.locator(`[data-asset="${photos[plain].id}"]`);
 	await expect(tile).toHaveAttribute('data-media', 'photo');

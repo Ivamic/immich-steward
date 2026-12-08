@@ -80,6 +80,7 @@
 	import CopyButton from '#lib/ui/CopyButton.svelte';
 	import { tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
+	import { LIVE_PATH } from '#lib/gallery/mediaIcons.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -240,6 +241,13 @@
 	// A video plays in the card. It is not turned: Immich cannot save that, and the card alone
 	// gains nothing from it.
 	const playable = $derived(asset?.type === 'VIDEO');
+	// A Live Photo: its moving part plays over the photo, from its button (D-311).
+	const live = $derived(asset?.live === true && asset.type === 'IMAGE');
+	let moving = $state(false);
+	$effect(() => {
+		void id;
+		moving = false;
+	});
 	// A 360 degree photo is shown as a sphere (D-305), unless the user chose to see it flat (kept
 	// by the browser) or the sphere could not be drawn.
 	const FLAT_KEY = 'steward.sphere-flat';
@@ -876,6 +884,18 @@
 									alt={asset?.file_name ?? ''}
 								/>
 							{/key}
+							{#if moving && turn === 0}
+								<video
+									class="motion"
+									src={videoUrl(id)}
+									autoplay
+									muted
+									playsinline
+									aria-hidden="true"
+									onended={() => (moving = false)}
+									onerror={() => (moving = false)}
+								></video>
+							{/if}
 							{#if shownPart}
 								<span
 									class="part"
@@ -915,6 +935,21 @@
 							</div>
 						{/if}
 						<div class="st-glass group">
+							{#if live && turn === 0}
+								<Tooltip text={m.photo_play_live()}>
+									<button
+										type="button"
+										class="st-iconbtn st-iconbtn--sm"
+										aria-label={m.photo_play_live()}
+										aria-pressed={moving}
+										onclick={() => (moving = !moving)}
+									>
+										<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+											<path fill="currentColor" d={LIVE_PATH} />
+										</svg>
+									</button>
+								</Tooltip>
+							{/if}
 							{#if spherical && !sphereFailed}
 								{@const label = sphereFlat ? m.photo_as_sphere() : m.photo_as_flat()}
 								<Tooltip text={label}>
@@ -1803,6 +1838,15 @@
 		max-height: 17rem;
 		/* Only opacity: cheap, and the next key can interrupt it. */
 		animation: st-fade var(--motion-photo-swap) var(--ease-out);
+	}
+	/* The moving part of a Live Photo, over the photo while it plays. */
+	.motion {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+		background: var(--color-stage);
 	}
 	/* A 360 degree photo: a wide window into the sphere, the flat preview under it until drawn. */
 	.sphere-stage {

@@ -9,6 +9,11 @@ between releases.
 
 ### Added
 
+- **Download and Open in Immich** for the chosen photos: one photo comes as its original file,
+  several as one ZIP made by Immich (the API key needs `asset.download`; without it the button
+  says so). In the mode "View" they stand beside "Add to album", in "Work" under "⋯".
+- **Live Photos move:** the card plays the moving part from a button with the Live mark, and
+  pressing and holding one in the gallery plays it once, muted.
 - **360° photos as a sphere:** the card shows a 360° photo as a sphere to look around in (drag,
   wheel, two fingers), full size too; a button shows it flat instead, and the browser remembers
   the choice. Pressing and holding one in the gallery turns it slowly. The viewer (Photo Sphere

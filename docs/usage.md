@@ -104,6 +104,7 @@ the bottom shows how many photos they leave and goes back to them.
 - **Press and hold** a photo (mouse or finger) to see it large over the gallery, without opening
   its card; let go to close it. A video plays at once, in a loop and muted; **Settings → Gallery**
   turns its sound on (a browser may still start it muted). A 360° photo turns slowly as a sphere.
+  A Live Photo plays its moving part once, muted.
 - **Rest the mouse** on a photo to see its file name, when it was taken (with the day of the
   week), the camera and the size. **Settings → Gallery** turns this off; then only the file name
   is shown.
@@ -151,6 +152,11 @@ what they are to other photos (**No sign of a place**):
   the notice says how many were left out. The API key needs the `asset.edit` permissions.
 - **Add to album** (key **A**) puts the chosen photos into an album of Immich, an existing one or
   a new one. See [Albums](#albums).
+- **Download** saves the originals: one photo as its file, several in one ZIP made by Immich.
+  The API key needs the permission `asset.download`; without it the button is off and says so.
+  **Open in Immich** opens the chosen photo in Immich, in a new tab (only when one is chosen).
+  In the mode **View** both stand beside **Add to album**; in the mode **Work** they are under
+  **⋯**.
 - **Take out of "…"** appears when the gallery shows one album (its filter is on, e.g. from the
   **Albums** page) and you may change it: it takes the chosen photos out of that album. They stay
   in the library; **Undo** in the notice puts them back.
@@ -415,6 +421,9 @@ A 360° photo is shown as a sphere: drag it to look around, zoom with the wheel 
 full size (**Z**) is a sphere over the whole screen. The button with a picture beside **Enlarge**
 shows it flat, as the file is, and the one with a globe as a sphere again; the browser remembers
 the choice. Pressing and holding a 360° photo in the gallery turns it slowly, once in 40 seconds.
+
+A Live Photo has a button with its mark (a dashed circle around ▶) beside **Enlarge**: it plays
+the moving part of the photo, muted, over the photo, which comes back when it ends.
 
 The details below the photo show when it was taken, the camera, its albums, its
 [group](#groups) with a link, whether it is marked as showing no sign of a place (by you or by the

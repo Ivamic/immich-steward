@@ -3,13 +3,18 @@
      middle of the gallery (D-303). In the mode "work": their own location first (a location for all
      of them, the map opens; skip; "location not applicable"; `work` of the page), then putting
      them into an album (D-233), turning them in Immich (videos are left as they are), then the
-     actions of the page and "⋯". In the mode "view" an album is the main action; turning and the
-     rest are under "⋯". -->
+     actions of the page and "⋯". In the mode "view" an album is the main action, then downloading
+     the originals and opening the photo in Immich (D-311); turning and the rest are under "⋯",
+     where in the mode "work" downloading and opening in Immich are too. -->
 <script lang="ts">
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
 	import { takeOutOfAlbum } from '#lib/albums/albums.js';
 	import {
+		askDownload,
 		getAlbums,
+		getDownloadAllowed,
+		inImmichUrl,
+		originalUrl,
 		rotateSelection,
 		setSelectionReview,
 		type Album,
@@ -70,7 +75,50 @@
 	// "⋯": the rest of the actions, in a list over the bar.
 	let more = $state(false);
 	let moreRoot: HTMLElement | undefined = $state();
-	const hasMore = $derived((viewing && rotation) || !!shownAlbum);
+	const hasMore = $derived(!viewing || rotation || !!shownAlbum);
+
+	// Whether the key may download originals: asked once, when the bar first shows.
+	let downloadable = $state<{ allowed: boolean; permission: string } | null>(null);
+	$effect(() => {
+		getDownloadAllowed()
+			.then((answer) => (downloadable = answer))
+			.catch(() => (downloadable = null));
+	});
+	const downloadTitle = $derived(
+		downloadable && !downloadable.allowed
+			? m.selection_download_not_allowed({ permission: downloadable.permission })
+			: m.selection_download_hint()
+	);
+
+	/** Saved by the browser itself: a link followed, nothing held in the page. */
+	function save(url: string) {
+		const link = document.createElement('a');
+		link.href = url;
+		link.download = '';
+		document.body.append(link);
+		link.click();
+		link.remove();
+	}
+
+	async function download() {
+		more = false;
+		const ids = selection.ids;
+		if (ids.length === 1) return save(originalUrl(ids[0]));
+		busy = true;
+		error = null;
+		try {
+			save((await askDownload(ids)).url);
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			busy = false;
+		}
+	}
+
+	function openInImmich() {
+		more = false;
+		if (selection.size === 1) window.open(inImmichUrl(selection.ids[0]), '_blank', 'noopener');
+	}
 
 	// How far the middle of the area is from the middle of the window, as it moves (the panel beside
 	// it folded, the window resized). The bar stays as wide as the window lets it and moves by that.
@@ -173,6 +221,33 @@
 	</Tooltip>
 {/snippet}
 
+{#snippet outward(inMenu: boolean)}
+	<Tooltip text={downloadTitle}>
+		<button
+			type="button"
+			role={inMenu ? 'menuitem' : undefined}
+			class="st-btn st-btn--ghost st-btn--sm"
+			disabled={busy || !downloadable?.allowed}
+			onclick={download}
+		>
+			<Icon name="download" size={14} />
+			{m.selection_download()}
+		</button>
+	</Tooltip>
+	<Tooltip text={selection.size === 1 ? m.photo_open_in_immich() : m.selection_open_one()}>
+		<button
+			type="button"
+			role={inMenu ? 'menuitem' : undefined}
+			class="st-btn st-btn--ghost st-btn--sm"
+			disabled={selection.size !== 1}
+			onclick={openInImmich}
+		>
+			<Icon name="external-link" size={14} />
+			{m.photo_open_in_immich()}
+		</button>
+	</Tooltip>
+{/snippet}
+
 {#snippet turns()}
 	<span class="turns" title={photos ? undefined : m.selection_rotate_videos_only()}>
 		<Tooltip text={m.photo_turn_left()}>
@@ -236,7 +311,7 @@
 	</span>
 
 	{#if viewing}
-		<span class="group">{@render album(true)}</span>
+		<span class="group">{@render album(true)}{@render outward(false)}</span>
 	{:else}
 		<span class="group">
 			<button
@@ -293,6 +368,7 @@
 			{#if more}
 				<div class="more-list" role="menu" aria-label={m.selection_more()}>
 					{#if viewing && rotation}{@render turns()}{/if}
+					{#if !viewing}{@render outward(true)}{/if}
 					{#if shownAlbum && albums}
 						<button
 							type="button"

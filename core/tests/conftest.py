@@ -78,6 +78,8 @@ class FakeImmich:
     thumbnails_unreachable: bool = False
     # Asset id -> HTTP status Immich answers for playing its video.
     video_status: dict[str, int] = field(default_factory=dict)
+    # The asset ids of every archive asked for, in order.
+    archive_requests: list[list[str]] = field(default_factory=list)
     # Asset id -> content of its original file / preview (real images, for cutting parts).
     originals: dict[str, bytes] = field(default_factory=dict)
     previews: dict[str, bytes] = field(default_factory=dict)
@@ -450,6 +452,16 @@ class FakeImmich:
             return self._upsert_tags(json.loads(request.content)["tags"])
         if len(parts) == 5 and parts[2] == "tags" and parts[4] == "assets":
             return self._tag_assets(request, parts[3])
+        if path == "/api/download/archive" and request.method == "POST":
+            if "asset.download" not in self.permissions and "all" not in self.permissions:
+                return _json({"message": "Missing required permission: asset.download"}, 403)
+            asked = json.loads(request.content)["assetIds"]
+            self.archive_requests.append(asked)
+            if any(i not in self.assets for i in asked):
+                return _json({"message": "Not found"}, 400)
+            return httpx2.Response(
+                200, content=archive_bytes(asked), headers={"content-type": "application/zip"}
+            )
         if path.startswith("/api/assets/") and path.endswith("/original"):
             if "asset.download" not in self.permissions:
                 return _json({"message": "Missing required permission: asset.download"}, 403)
@@ -517,6 +529,11 @@ class FakeImmich:
         return ImmichClient(
             base_url, api_key, session_token=session_token, transport=self.transport
         )
+
+
+def archive_bytes(asset_ids: list[str]) -> bytes:
+    """What the fake Immich sends as the ZIP of these assets."""
+    return b"zip:" + ",".join(asset_ids).encode()
 
 
 def video_bytes(asset_id: str) -> bytes:

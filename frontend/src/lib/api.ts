@@ -302,6 +302,16 @@ export const thumbnailUrl = (
 
 /** The video as Immich plays it, through the app; the browser seeks with byte ranges. */
 export const videoUrl = (id: string) => `/api/assets/${id}/video`;
+/** The original file of a photo, saved by the browser under its name (D-311). */
+export const originalUrl = (id: string) => `/api/downloads/original/${id}`;
+/** The photo in the web app of Immich (a redirect). */
+export const inImmichUrl = (id: string) => `/api/assets/${id}/in-immich`;
+/** Whether the key may download originals (`asset.download`). */
+export const getDownloadAllowed = () =>
+	request<{ allowed: boolean; permission: string }>('GET', '/api/downloads/allowed');
+/** The link to one ZIP of these photos, for a short while. */
+export const askDownload = (ids: string[]) =>
+	request<{ url: string }>('POST', '/api/downloads', { ids });
 
 export const getMonths = (filter: GalleryFilter) =>
 	request<MonthBucket[]>('GET', `/api/assets/months${filterQuery(filter)}`);
@@ -348,6 +358,8 @@ export interface AssetDetail {
 	little_background?: boolean;
 	/** A 360 degree photo: the card shows it as a sphere (D-305). Absent: an older core. */
 	spherical?: boolean;
+	/** A Live Photo: its moving part plays from `videoUrl` (D-311). */
+	live?: boolean;
 	id: string;
 	type: string;
 	file_name: string;

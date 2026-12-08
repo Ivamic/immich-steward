@@ -376,6 +376,8 @@ class AssetDetail(BaseModel):
     height: int | None
     # A 360 degree photo (equirectangular projection): the card shows it as a sphere.
     spherical: bool = False
+    # A Live Photo: its moving part plays from `/assets/{id}/video` (D-311).
+    live: bool = False
     latitude: float | None
     longitude: float | None
     city: str | None
@@ -866,6 +868,7 @@ async def _detail(
         width=asset.width,
         height=asset.height,
         spherical=is_spherical(asset),
+        live=asset.live_video_id is not None,
         latitude=asset.latitude,
         longitude=asset.longitude,
         city=asset.city,
@@ -930,6 +933,7 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         width=asset.width,
         height=asset.height,
         spherical=is_spherical(asset),
+        live=asset.live_video_id is not None,
         latitude=asset.latitude,
         longitude=asset.longitude,
         city=asset.city,
@@ -1360,9 +1364,11 @@ async def video(
     box: SecretBoxDep,
     range_: Annotated[str | None, Header(alias="range")] = None,
 ) -> StreamingResponse:
-    """The video as Immich plays it, streamed; the browser seeks with byte ranges."""
+    """The video as Immich plays it, streamed; the browser seeks with byte ranges. For a Live
+    Photo, its moving part (a hidden video of Immich, D-311)."""
     asset = await _readable_asset(db, account, asset_id)
-    if asset.type != "VIDEO":
+    played = asset.immich_id if asset.type == "VIDEO" else asset.live_video_id
+    if played is None:
         raise ApiError(422, "not_a_video")
     streamer: VideoStreamer | None = request.app.state.videos
     if streamer is None:
@@ -1373,7 +1379,7 @@ async def video(
     await db.commit()
     try:
         stream = await streamer.open(
-            box.decrypt(account.api_key_encrypted), asset.immich_id, range_, session_token=session
+            box.decrypt(account.api_key_encrypted), played, range_, session_token=session
         )
     except ImmichError as exc:
         raise _api_error(exc) from exc

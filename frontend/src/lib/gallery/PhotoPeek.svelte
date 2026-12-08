@@ -2,7 +2,8 @@
 <!-- The large preview of a long press on a tile: over the gallery, until the pointer is let go
      (or Esc). The thumbnail, already loaded, stands in until the preview arrives. A video plays at
      once, in a loop: muted, or with its sound when so set and the browser lets it. A 360 degree
-     photo turns slowly as a sphere (D-305); flat, as it is, if the sphere cannot be shown. -->
+     photo turns slowly as a sphere (D-305); flat, as it is, if the sphere cannot be shown. A Live
+     Photo plays its moving part once, muted, then stays still (D-311). -->
 <script lang="ts">
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import { thumbnailUrl, videoUrl, type AssetItem, type Turn } from '#lib/api.js';
@@ -40,6 +41,9 @@
 			video.play().catch(() => {});
 		});
 	});
+	// A Live Photo moves once: shown while it plays, over the still photo.
+	let moving = $state(false);
+	const live = $derived(item.live === true && item.type === 'IMAGE' && turn === 0);
 	// A 360 degree photo is shown as a sphere, unless that failed.
 	let flat = $state(false);
 	const sphere = $derived(item.spherical === true && item.type === 'IMAGE' && !flat);
@@ -95,6 +99,19 @@
 					alt={item.file_name}
 					onload={() => (loaded = true)}
 				/>
+				{#if live}
+					<video
+						class="large motion"
+						class:loaded={moving}
+						src={videoUrl(item.id)}
+						autoplay
+						muted
+						playsinline
+						aria-hidden="true"
+						onplaying={() => (moving = true)}
+						onended={() => (moving = false)}
+					></video>
+				{/if}
 				{#if sphere}
 					<SphereView
 						src={thumbnailUrl(item.id, 'preview', 0, item.version)}

@@ -26,6 +26,7 @@ from steward.api import (
     assets,
     auth,
     backups,
+    downloads,
     groups,
     health,
     library,
@@ -150,6 +151,7 @@ def create_app(
     app.include_router(groups.router, prefix="/api")
     app.include_router(assets.router, prefix="/api")
     app.include_router(albums.router, prefix="/api")
+    app.include_router(downloads.router, prefix="/api")
     app.include_router(partners.router, prefix="/api")
     app.include_router(maps.router, prefix="/api")
     app.include_router(street.router, prefix="/api")

@@ -172,6 +172,14 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 			Object.assign(settings, route.request().postDataJSON());
 			return json(route, settings);
 		}
+		// Downloading (D-311): a ZIP of several photos through a ticket. The browser saves the files
+		// itself, past these routes: the tests look at the address it saves from.
+		if (path === '/api/downloads/allowed')
+			return json(route, { allowed: true, permission: 'asset.download' });
+		if (path === '/api/downloads' && method === 'POST') {
+			const { ids } = route.request().postDataJSON() as { ids: string[] };
+			return json(route, { url: `/api/downloads/ticket-${ids.length}` });
+		}
 		if (path === '/api/locked') {
 			return json(route, {
 				connected: false,

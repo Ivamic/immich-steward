@@ -9,9 +9,8 @@
 // observer of each tile to drop it a screen away: the drag along the scrubber stuttered, both
 // cost more than they saved (`bench/scroll.bench.ts`, D-306).
 import type { Action } from 'svelte/action';
-import { queuedThumbnail } from './thumbnailQueued.js';
 
-const lazyThumbnail: Action<HTMLImageElement, string> = (img, initial) => {
+export const thumbnail: Action<HTMLImageElement, string> = (img, initial) => {
 	let url = initial;
 	const drawn = () => img.classList.add('loaded');
 	img.addEventListener('load', drawn);
@@ -34,54 +33,3 @@ const lazyThumbnail: Action<HTMLImageElement, string> = (img, initial) => {
 		}
 	};
 };
-
-// TEMPORARY, for comparing on staging (D-306); removed before the release. `?thumbs=queue` loads
-// the thumbnails as the first 0.18 builds did, `?thumbs=0.17` as 0.17 did (lazy, never dropped),
-// `?thumbs=new` goes back to the above; the choice is kept by the browser.
-
-/** As 0.17: the browser's lazy loading alone. */
-const plainThumbnail: Action<HTMLImageElement, string> = (img, initial) => {
-	const drawn = () => img.classList.add('loaded');
-	img.addEventListener('load', drawn);
-	img.loading = 'lazy';
-	img.decoding = 'async';
-	img.src = initial;
-	return {
-		update(next) {
-			if (img.getAttribute('src') === next) return;
-			img.classList.remove('loaded');
-			img.src = next;
-		},
-		destroy() {
-			img.removeEventListener('load', drawn);
-		}
-	};
-};
-
-type Mode = 'new' | 'queue' | '0.17';
-const KEY = 'steward.thumbs';
-
-function chosenMode(): Mode {
-	try {
-		const asked = new URL(location.href).searchParams.get('thumbs');
-		if (asked === 'new' || asked === 'queue' || asked === '0.17') {
-			if (asked === 'new') localStorage.removeItem(KEY);
-			else localStorage.setItem(KEY, asked);
-		}
-		const kept = localStorage.getItem(KEY);
-		return kept === 'queue' || kept === '0.17' ? kept : 'new';
-	} catch {
-		return 'new';
-	}
-}
-
-/** The way thumbnails load now (see `chosenMode`). */
-export const thumbnailMode: Mode = typeof window === 'undefined' ? 'new' : chosenMode();
-if (thumbnailMode !== 'new') console.info(`Thumbnails load as in mode "${thumbnailMode}"`);
-
-export const thumbnail: Action<HTMLImageElement, string> =
-	thumbnailMode === 'queue'
-		? queuedThumbnail
-		: thumbnailMode === '0.17'
-			? plainThumbnail
-			: lazyThumbnail;

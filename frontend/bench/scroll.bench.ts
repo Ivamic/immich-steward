@@ -4,7 +4,7 @@
 // a scroll by the wheel, jumps and a drag along the scrubber. Prints the frames longer than 50 ms,
 // the long tasks and their total, and (BENCH_PROFILE=1) where the time of the main thread went, by
 // function: with BENCH_NO_MINIFY=1 under their own names, with BENCH_DRAG_ONLY=1 for the drag
-// alone. BENCH_THUMBS chooses how thumbnails load (`thumbnail.ts`, for comparing).
+// alone.
 import { test, type CDPSession, type Page } from '@playwright/test';
 import { fakeCore, type FakePhoto } from '../e2e/fake-api';
 
@@ -157,10 +157,6 @@ test('the gallery scrolls smoothly through a large library', async ({ page }) =>
 	const photos = bigLibrary();
 	await fakeCore(page, photos);
 	await slowThumbnails(page);
-	if (process.env.BENCH_THUMBS) {
-		const mode = process.env.BENCH_THUMBS;
-		await page.addInitScript((mode) => localStorage.setItem('steward.thumbs', mode), mode);
-	}
 	await page.goto('/');
 	await page.locator('[data-asset] img').first().waitFor();
 	await page.waitForTimeout(1500);

@@ -597,8 +597,10 @@
 		align-items: flex-start;
 		margin: calc(var(--space-6) * -1) calc(var(--space-6) * -1) 0;
 	}
+	/* The room the panel leaves (basis 0): taken from its content, the width of the thumbnails as
+	   Immich sends them asked for several screens and squeezed the panel to a strip. */
 	.main {
-		flex: 1 1 auto;
+		flex: 1 1 0;
 		min-width: 0;
 		padding-inline: var(--space-6);
 	}

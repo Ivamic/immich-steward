@@ -657,6 +657,8 @@
 		   page began to scroll. */
 		top: calc(var(--header-height) + var(--border-width));
 		align-self: start;
+		/* Its own width, whatever the gallery beside it holds. */
+		flex-shrink: 0;
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-1);

@@ -22,6 +22,22 @@ async function firstRow(page: Page) {
 	};
 }
 
+test('the filter panel keeps its width beside thumbnails of their real size', async ({ page }) => {
+	// The gallery took its width from its content: thumbnails as large as Immich sends them
+	// asked for several screens, and the panel was squeezed to a strip.
+	await fakeCore(page, photos);
+	for (const width of [1920, 1280]) {
+		await page.setViewportSize({ width, height: 900 });
+		await page.goto('/');
+		await expect(page.locator('[data-asset] img').first()).toBeVisible();
+		await expect
+			.poll(() => page.locator('.panel').evaluate((e) => e.getBoundingClientRect().width))
+			.toBe(304);
+		const gallery = await page.locator('.main').evaluate((e) => e.getBoundingClientRect().right);
+		expect(gallery).toBeLessThanOrEqual(width);
+	}
+});
+
 test.describe('on a wide screen', () => {
 	test.use({ viewport: { width: 1280, height: 900 } });
 

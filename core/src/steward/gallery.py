@@ -81,12 +81,16 @@ MARKS = (
     "animals",
     "vehicles",
     "stacked",
+    "spherical",
+    "live",
     "failed",
 )
 # The confident hints of a photo without a location; "hinted" is any of them.
 HINT_MARKS = ("geoclip_confident", "similar_confident", "details_confirmed", "nearby")
 # The marks of what the module `objects` found in the photo (D-248) and their groups.
 GROUP_MARKS = {"people": "person", "animals": "animal", "vehicles": "vehicle"}
+# The projection Immich gives a 360 degree photo.
+EQUIRECTANGULAR = "EQUIRECTANGULAR"
 # `album_id` value: photos in no album of the account.
 NO_ALBUM = "none"
 Orientation = Literal["landscape", "portrait", "square"]
@@ -173,6 +177,13 @@ class GalleryFilter:
         if name == "stacked":
             # In an Immich stack, as the last sync read them (`sync.sync_stacks`).
             return Asset.stack_id.is_not(None)
+        if name == "spherical":
+            # A 360 degree photo, as its mark on the tile says (`api.assets.is_spherical`); never
+            # NULL, so that "without" keeps the photos without a projection.
+            return func.upper(func.coalesce(Asset.projection, "")) == EQUIRECTANGULAR
+        if name == "live":
+            # A Live Photo: Immich keeps its moving part as a hidden video.
+            return Asset.live_video_id.is_not(None)
         if name == "failed":
             module = None if self.failed_module == ANY_MODULE else self.failed_module
             return latest_run_failed(module, self.failure)

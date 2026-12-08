@@ -29,6 +29,7 @@
 	import PresenceSwitch from '#lib/ui/PresenceSwitch.svelte';
 	import SearchSelect from '#lib/ui/SearchSelect.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
+	import { LIVE_PATH, SPHERICAL_PATH } from '#lib/gallery/mediaIcons.js';
 	import { defaultFilterOf, placeOf, PLACES, type FilterMode } from '../filter.js';
 	import {
 		isShown,
@@ -277,6 +278,11 @@
 						<span class="dot" style:background={entry.color}></span>
 					{:else if entry.key === 'locked_folder'}
 						<Icon name="lock" size={12} />
+					{:else if entry.key === 'spherical' || entry.key === 'live'}
+						<!-- The mark the tiles of these photos bear. -->
+						<svg class="media" viewBox="0 0 24 24" aria-hidden="true">
+							<path d={entry.key === 'live' ? LIVE_PATH : SPHERICAL_PATH} />
+						</svg>
 					{/if}
 					{entryLabel(entry)}
 				</span>
@@ -866,6 +872,12 @@
 		align-items: center;
 		gap: var(--space-1-5);
 		font-size: var(--text-sm);
+	}
+	.media {
+		flex-shrink: 0;
+		width: 14px;
+		height: 14px;
+		fill: currentColor;
 	}
 	.dot {
 		flex-shrink: 0;

@@ -143,6 +143,8 @@ export const MARKS = [
 	'vehicles',
 	'little_background',
 	'stacked',
+	'spherical',
+	'live',
 	'failed'
 ] as const;
 export type Mark = (typeof MARKS)[number];

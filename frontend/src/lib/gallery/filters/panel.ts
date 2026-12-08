@@ -89,6 +89,8 @@ export const ENTRIES: readonly Entry[] = [
 	{ kind: 'which', key: 'album', section: 'which' },
 	{ kind: 'which', key: 'period', section: 'which' },
 	{ kind: 'mark', key: 'stacked', section: 'which' },
+	{ kind: 'mark', key: 'spherical', section: 'which' },
+	{ kind: 'mark', key: 'live', section: 'which' },
 	{ kind: 'place', key: 'place', section: 'place' },
 	{ kind: 'inclusion', key: 'archived', section: 'service' },
 	{ kind: 'inclusion', key: 'locked_folder', section: 'service' },
@@ -124,6 +126,8 @@ const MARK_LABEL: Record<Mark, () => string> = {
 	vehicles: m.filter_vehicles,
 	little_background: m.filter_little_background,
 	stacked: m.filter_stacked,
+	spherical: m.filter_spherical,
+	live: m.filter_live,
 	failed: m.filter_failed
 };
 
@@ -178,6 +182,8 @@ export function entryHint(entry: Entry, context: PanelContext): string {
 				little_background: m.filter_little_background_hint,
 				// Why it finds nothing without the permission: the mark beside it says.
 				stacked: m.filter_stacked_hint,
+				spherical: m.filter_spherical_hint,
+				live: m.filter_live_hint,
 				failed: m.filter_failed_hint
 			}[entry.key]();
 	}

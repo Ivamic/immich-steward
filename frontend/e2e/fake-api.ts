@@ -86,7 +86,8 @@ const SETTINGS = {
 	gallery_tile_fit: 'cover'
 };
 
-/** The photos the filter of the address keeps: the type, the cameras, people, the stacks,
+/** The photos the filter of the address keeps: the type, the cameras, people, the stacks, 360°
+ * and Live Photos,
  * orientation; with `stacks=one` a stack only by its primary, or the first other photo kept. */
 function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 	const kept = matching(photos, params);
@@ -103,6 +104,8 @@ function matching(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 	const cameras = params.getAll('camera');
 	const people = params.get('people');
 	const stacked = params.get('stacked');
+	const spherical = params.get('spherical');
+	const live = params.get('live');
 	const orientations = params.getAll('orientation');
 	return photos.filter(
 		(p) =>
@@ -112,6 +115,10 @@ function matching(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 			(people !== 'without' || !p.people) &&
 			(stacked !== 'only' || p.stacked) &&
 			(stacked !== 'without' || !p.stacked) &&
+			(spherical !== 'only' || p.spherical) &&
+			(spherical !== 'without' || !p.spherical) &&
+			(live !== 'only' || p.live) &&
+			(live !== 'without' || !p.live) &&
 			(!orientations.length ||
 				orientations.includes(p.width >= p.height ? 'landscape' : 'portrait'))
 	);

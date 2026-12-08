@@ -25,6 +25,23 @@ async function openSection(page: Page, title: string) {
 	if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
 }
 
+test('360° and Live Photos: kept alone or left out, in "Which photos"', async ({ page }) => {
+	await openSection(page, 'Which photos');
+	for (const [name, param, kept] of [
+		['360°', 'spherical', photos.filter((p) => p.spherical).length],
+		['Live Photo', 'live', photos.filter((p) => p.live).length]
+	] as const) {
+		await presence(page, name, 'only').click();
+		await expect(page).toHaveURL(new RegExp(`${param}=only`));
+		await expect(page.getByText(`${kept} photos and videos`)).toBeVisible();
+		await presence(page, name, 'without').click();
+		await expect(page.getByText(`${photos.length - kept} photos and videos`)).toBeVisible();
+		await expect(page.getByText(`${name}: without`)).toBeVisible();
+		await page.getByRole('button', { name: `Remove this filter: ${name}: without` }).click();
+		await expect(page).not.toHaveURL(new RegExp(`${param}=`));
+	}
+});
+
 test('without the permission, the stacks filter bears a mark that says why', async ({ page }) => {
 	const why = panel(page).getByRole('button', { name: 'Why this filter finds nothing' });
 	// The key may read the stacks: no mark.

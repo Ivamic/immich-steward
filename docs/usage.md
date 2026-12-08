@@ -79,6 +79,8 @@ filtered, the default) and **only** (show only these photos).
   photo** is on by default; off, every photo of a stack has its own tile, and a chip says so.
   In the mode **Work** every photo of a stack is its own
   tile with the stack mark, because each one has its own location to check.
+  **360°** and **Live Photo** (*without / with / only*): the 360° photos and the Live Photos, with
+  the marks their tiles bear; on the map too.
 - **Place** (View): all photos, only those with a location, or only those without one.
 - **Service**: **Archive** and **Locked folder** (the latter while the
   [locked folder](#the-locked-folder) is open): without them, with the other photos, or only

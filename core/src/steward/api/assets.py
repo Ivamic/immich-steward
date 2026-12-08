@@ -43,6 +43,7 @@ from steward.deps import (
 from steward.errors import ApiError
 from steward.gallery import (
     ANY_MODULE,
+    EQUIRECTANGULAR,
     Bounds,
     GalleryFilter,
     NearbyLevel,
@@ -145,6 +146,8 @@ async def gallery_filter(
     animals: PresenceParam = "false",
     vehicles: PresenceParam = "false",
     stacked: PresenceParam = "false",
+    spherical: PresenceParam = "false",
+    live: PresenceParam = "false",
     failed: PresenceParam = "false",
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
@@ -162,6 +165,8 @@ async def gallery_filter(
         "animals": animals,
         "vehicles": vehicles,
         "stacked": stacked,
+        "spherical": spherical,
+        "live": live,
         # A module named alone: its failed runs only, as older links say.
         "failed": "only" if failed_module and failed == "false" else failed,
     }
@@ -207,11 +212,20 @@ def map_filter(
     animals: PresenceParam = "false",
     vehicles: PresenceParam = "false",
     stacked: PresenceParam = "false",
+    spherical: PresenceParam = "false",
+    live: PresenceParam = "false",
 ) -> GalleryFilter:
     """The filters of the gallery that mean something for photos with a location (D-207, D-289):
     what to show, the hints and the failed runs are about photos without one, the little
     background about the groups."""
-    given = {"people": people, "animals": animals, "vehicles": vehicles, "stacked": stacked}
+    given = {
+        "people": people,
+        "animals": animals,
+        "vehicles": vehicles,
+        "stacked": stacked,
+        "spherical": spherical,
+        "live": live,
+    }
     return GalleryFilter(
         type=type,
         cameras=frozenset(camera or ()),
@@ -245,10 +259,6 @@ class MonthBucket(BaseModel):
     count: int
     # Photos of each day of the month that has any, newest first (the groups of the gallery).
     days: list[int]
-
-
-# The projection Immich gives a 360 degree photo.
-EQUIRECTANGULAR = "EQUIRECTANGULAR"
 
 
 def is_spherical(asset: Asset) -> bool:

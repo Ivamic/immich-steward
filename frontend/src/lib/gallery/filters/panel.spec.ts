@@ -61,6 +61,8 @@ describe('the filter panel (D-289)', () => {
 			'album',
 			'period',
 			'stacked',
+			'spherical',
+			'live',
 			'archived',
 			'locked_folder'
 		]);

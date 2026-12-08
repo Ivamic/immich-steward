@@ -292,6 +292,35 @@ def test_orientation_media_and_the_counts_of_what_to_do(
     assert (landscape["all"], landscape["with"]) == (2, 1)
 
 
+def test_the_filters_of_360_degree_and_live_photos(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    """ "360°" and "Live Photo" keep those photos alone or leave them out, in the gallery and on
+    the map, as their marks on the tiles say."""
+    fake_immich.add_asset(width=4000, height=3000)
+    fake_immich.add_asset(livePhotoVideoId=str(uuid.uuid4()))
+    fake_immich.add_asset(exif={"projectionType": "EQUIRECTANGULAR"})
+    fake_immich.add_asset(exif={"projectionType": "equirectangular"})
+    fake_immich.add_asset(type="VIDEO", duration="0:00:05.000000")
+    sync(signed_in)
+    every = ["todo", "with", "skipped", "not_applicable"]
+
+    def found(**marks: str) -> int:
+        return sum(months(signed_in, show=every, **marks).values())
+
+    assert (found(spherical="only"), found(spherical="without")) == (2, 3)
+    assert (found(live="only"), found(live="without")) == (1, 4)
+    assert found(spherical="only", live="only") == 0
+    assert found(spherical="false", live="false") == 5
+    kept = month(signed_in, "2024-05", show=every, spherical="only")
+    assert [item["spherical"] for item in kept] == [True, True]
+    assert [item["live"] for item in month(signed_in, "2024-05", show=every, live="only")] == [True]
+    world = {"south": -90, "west": -180, "north": 90, "east": 180, "zoom": 2}
+    for mark in ("spherical", "live"):
+        answer = signed_in.get("/api/assets/map/cells", params={**world, mark: "only"})
+        assert answer.status_code == 200
+
+
 def test_immich_stacks(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     """Every sync reads the Immich stacks whole; the filter keeps the stacked photos alone or
     leaves them out. Without stack.read no photo is in a stack, and the options say so."""

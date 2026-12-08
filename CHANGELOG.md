@@ -35,6 +35,8 @@ Live Photos that move, and downloading.
   together in a stack. Every sync reads the stacks of Immich; the API key needs the optional
   permission `stack.read`, which a key made by the app gets at the next sign-in with the password.
   Without it a warning mark beside the filter tells why it finds nothing and what to do.
+- **Filters "360°" and "Live Photo"** in "Which photos" (without / with / only), in the gallery
+  and on the map, each with the mark its photos bear on the tiles.
 
 ### Changed
 

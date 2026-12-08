@@ -76,7 +76,7 @@ from steward.immich import (
     ImmichUnreachableError,
 )
 from steward.immich.compat import EDIT_PERMISSIONS
-from steward.immich.thumbnails import ThumbnailFetcher, ThumbnailSize
+from steward.immich.thumbnails import CLIENT_GONE, Abandoned, ThumbnailFetcher, ThumbnailSize
 from steward.immich.videos import VideoStreamer
 from steward.models import (
     Account,
@@ -1340,6 +1340,8 @@ async def video(
         raise ApiError(502, "immich_unreachable")
     # A partner's video plays with the account's own key, as its thumbnail (D-269).
     session = await locked.image_session(db, box, asset) if asset.account_id == account.id else None
+    # Not held while the video plays (D-299).
+    await db.commit()
     try:
         stream = await streamer.open(
             box.decrypt(account.api_key_encrypted), asset.immich_id, range_, session_token=session
@@ -1383,6 +1385,9 @@ async def thumbnail(
     elif if_none_match == etag:
         return Response(status_code=304, headers=headers)
 
+    # The connection to the database goes back to the pool while Immich is waited for: a quick
+    # scroll asks for dozens of thumbnails, and they held up the rest of the app (D-299).
+    await db.commit()
     fetcher: ThumbnailFetcher = request.app.state.thumbnails
     try:
         image = await fetcher.fetch(
@@ -1391,7 +1396,10 @@ async def thumbnail(
             size,
             asset.is_edited,
             session_token=session,
+            gone=request.is_disconnected,
         )
+    except Abandoned:
+        return Response(status_code=CLIENT_GONE)
     except ImmichError as exc:
         if (
             exc.status == 400

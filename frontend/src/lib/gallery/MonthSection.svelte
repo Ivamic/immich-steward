@@ -27,6 +27,7 @@
 	import { galleryChanges, type Selection } from './selection.svelte.js';
 	import { hoverTip } from './hoverTip.js';
 	import { longpress } from './longpress.js';
+	import { thumbnail } from './thumbnail.js';
 
 	const NEAR_VIEWPORT = '1500px';
 
@@ -78,13 +79,6 @@
 	const tile = $derived(tileFor(width));
 	const title = $derived(monthTitle(bucket.month));
 	const days = $derived(items ? byDay(items) : []);
-
-	/** Shows the thumbnail once loaded; it may already be loaded (cache) when this runs. */
-	function fadeIn(img: HTMLImageElement) {
-		const show = () => img.classList.add('loaded');
-		if (img.complete) show();
-		else img.addEventListener('load', show, { once: true });
-	}
 
 	$effect(() => {
 		const observer = new IntersectionObserver(
@@ -170,12 +164,12 @@
 									use:longpress={() => onpeek(item)}
 									onclick={(e) => onclick(e, item)}
 								>
+									<!-- Fetched through the queue: on screen first, dropped when scrolled
+									     past (D-299). -->
 									<img
-										src={thumbnailUrl(item.id, 'thumbnail', 0, item.version)}
+										use:thumbnail={thumbnailUrl(item.id, 'thumbnail', 0, item.version)}
 										alt={item.file_name}
-										loading="lazy"
 										decoding="async"
-										use:fadeIn
 										onload={() => bulkNotices.drawn(item.id)}
 									/>
 									{#if item.type === 'VIDEO'}

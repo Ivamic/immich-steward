@@ -9,6 +9,13 @@ between releases.
 
 ### Changed
 
+- **Thumbnails of the gallery load in order of need:** those on screen first, at most eight at a
+  time; a thumbnail scrolled past before its turn is never asked for, one under way is dropped,
+  and the server no longer asks Immich for a thumbnail nobody waits for. After a quick scroll the
+  screen fills about five times sooner (measured with a fake Immich answering in 60 ms).
+- **Thumbnails, album covers and videos no longer hold a connection to the database** while
+  Immich is asked: a quick scroll took all of them, and the rest of the app (the gallery, the
+  workers) waited.
 - **A location saved or undone** now brings the photos like it up to date at once, in the
   background, and the request no longer waits for that. The badge and the filter "similar with a
   location" of those photos change right away instead of after the daily pass, and their

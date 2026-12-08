@@ -5,6 +5,8 @@ A gallery page requests dozens of images at once; the pool keeps connections ali
 the number of parallel requests, so that the app does not overload Immich.
 """
 
+import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 from uuid import UUID
@@ -31,6 +33,13 @@ ThumbnailSize = Literal["thumbnail", "preview", "fullsize"]
 
 MAX_PARALLEL_REQUESTS = 8
 TIMEOUT_S = 30.0
+# The status of the answer to an asker that is gone (as nginx logs it): nobody reads it.
+CLIENT_GONE = 499
+
+
+class Abandoned(Exception):
+    """The one who asked no longer waits (the browser scrolled past the thumbnail): Immich is not
+    asked, and the place in the queue goes to the next request."""
 
 
 @dataclass(frozen=True)
@@ -50,6 +59,9 @@ class ThumbnailFetcher:
                 max_keepalive_connections=MAX_PARALLEL_REQUESTS,
             ),
         )
+        # The queue for the pool, in order of asking: a request let in checks that its asker
+        # still waits before it takes one of the places.
+        self._slots = asyncio.Semaphore(MAX_PARALLEL_REQUESTS)
 
     async def aclose(self) -> None:
         await self._http.aclose()
@@ -62,18 +74,33 @@ class ThumbnailFetcher:
         edited: bool = False,
         *,
         session_token: str | None = None,
+        gone: Callable[[], Awaitable[bool]] | None = None,
     ) -> Image:
         """The image as Immich shows it: with the edits of the photo when `edited` (from Immich's
-        `isEdited`). A locked photo is got with the session of the open folder."""
+        `isEdited`). A locked photo is got with the session of the open folder. `gone`: whether
+        the asker stopped waiting, asked when the request's turn comes (`Abandoned`)."""
         auth = auth_headers(api_key, session_token)
         try:
-            return await self._fetch(auth, asset_id, size, edited or size != "fullsize")
+            return await self._fetch(auth, asset_id, size, edited or size != "fullsize", gone)
         except ImmichPermissionError:
             if size != "fullsize":
                 raise
-            return await self._fetch(auth, asset_id, "preview", edited=True)
+            return await self._fetch(auth, asset_id, "preview", True, gone)
 
     async def _fetch(
+        self,
+        auth: dict[str, str],
+        asset_id: UUID,
+        size: ThumbnailSize,
+        edited: bool,
+        gone: Callable[[], Awaitable[bool]] | None,
+    ) -> Image:
+        async with self._slots:
+            if gone is not None and await gone():
+                raise Abandoned
+            return await self._get(auth, asset_id, size, edited)
+
+    async def _get(
         self, auth: dict[str, str], asset_id: UUID, size: ThumbnailSize, edited: bool
     ) -> Image:
         path = f"/assets/{asset_id}/thumbnail"

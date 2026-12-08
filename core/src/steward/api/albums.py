@@ -20,7 +20,7 @@ from steward.deps import CurrentAccount, DbDep, ImmichFactoryDep, SecretBoxDep, 
 from steward.errors import ApiError
 from steward.immich import ImmichClient, ImmichError
 from steward.immich.compat import ALBUM_PERMISSIONS, has_permission
-from steward.immich.thumbnails import ThumbnailFetcher
+from steward.immich.thumbnails import CLIENT_GONE, Abandoned, ThumbnailFetcher
 from steward.models import Account, Album, Asset, AssetAlbum
 from steward.sync import sync_albums
 
@@ -256,11 +256,18 @@ async def cover(
     headers = {"ETag": etag, "Cache-Control": IMAGE_CACHE_CONTROL}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)
+    # As the thumbnails of photos (D-299): not holding the database while Immich is waited for.
+    await db.commit()
     fetcher: ThumbnailFetcher = request.app.state.thumbnails
     try:
         image = await fetcher.fetch(
-            box.decrypt(account.api_key_encrypted), album.thumbnail_immich_id, "thumbnail"
+            box.decrypt(account.api_key_encrypted),
+            album.thumbnail_immich_id,
+            "thumbnail",
+            gone=request.is_disconnected,
         )
+    except Abandoned:
+        return Response(status_code=CLIENT_GONE)
     except ImmichError as exc:
         raise _api_error(exc) from exc
     return Response(content=image.content, media_type=image.media_type, headers=headers)

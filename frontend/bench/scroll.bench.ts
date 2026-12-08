@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // How smooth the gallery scrolls (`pnpm exec playwright test --config playwright.bench.config.ts
 // scroll`; not run in CI): a large library, thumbnails of a real size coming after `SERVE_MS`,
-// a scroll by the wheel and jumps. Prints the frames longer than 50 ms, the long tasks and their
-// total, and (BENCH_PROFILE=1) where the time of the main thread went, by function.
+// a scroll by the wheel, jumps and a drag along the scrubber. Prints the frames longer than 50 ms,
+// the long tasks and their total, and (BENCH_PROFILE=1) where the time of the main thread went, by
+// function: with BENCH_NO_MINIFY=1 under their own names, with BENCH_DRAG_ONLY=1 for the drag
+// alone. BENCH_THUMBS chooses how thumbnails load (`thumbnail.ts`, for comparing).
 import { test, type CDPSession, type Page } from '@playwright/test';
 import { fakeCore, type FakePhoto } from '../e2e/fake-api';
 
@@ -10,6 +12,8 @@ const SERVE_MS = Number(process.env.BENCH_SERVE_MS ?? 40);
 const PROFILE = process.env.BENCH_PROFILE === '1';
 const YEARS = Number(process.env.BENCH_YEARS ?? 5);
 const PER_DAY = Number(process.env.BENCH_PER_DAY ?? 6);
+// Only the drag along the scrubber (for its profile alone).
+const DRAG_ONLY = process.env.BENCH_DRAG_ONLY === '1';
 
 function bigLibrary(): FakePhoto[] {
 	const photos: FakePhoto[] = [];
@@ -153,30 +157,78 @@ test('the gallery scrolls smoothly through a large library', async ({ page }) =>
 	const photos = bigLibrary();
 	await fakeCore(page, photos);
 	await slowThumbnails(page);
+	if (process.env.BENCH_THUMBS) {
+		const mode = process.env.BENCH_THUMBS;
+		await page.addInitScript((mode) => localStorage.setItem('steward.thumbs', mode), mode);
+	}
 	await page.goto('/');
 	await page.locator('[data-asset] img').first().waitFor();
 	await page.waitForTimeout(1500);
 	const cdp = await page.context().newCDPSession(page);
-	if (PROFILE) {
+	if (PROFILE && !DRAG_ONLY) {
 		await cdp.send('Profiler.enable');
 		await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
 		await cdp.send('Profiler.start');
 	}
 	await page.mouse.move(800, 500);
 	const wheel = await measure(page, async () => {
+		if (DRAG_ONLY) return;
 		for (let i = 0; i < 120; i++) {
 			await page.mouse.wheel(0, 240);
 			await page.waitForTimeout(16);
 		}
 	});
 	const jumps = await measure(page, async () => {
+		if (DRAG_ONLY) return;
 		for (let i = 1; i <= 6; i++) {
 			await page.evaluate((i) => window.scrollTo(0, (document.body.scrollHeight * i) / 7), i);
 			await page.waitForTimeout(300);
 		}
 	});
+	// Held on the scrubber and moved up and down, looking where to let go.
+	const bar = (await page.locator('.scrubber').boundingBox())!;
+	const x = bar.x + bar.width / 2;
+	if (PROFILE && DRAG_ONLY) {
+		await cdp.send('Profiler.enable');
+		await cdp.send('Profiler.setSamplingInterval', { interval: 200 });
+		await cdp.send('Profiler.start');
+	}
+	const drag = await measure(page, async () => {
+		await page.mouse.move(x, bar.y + 10);
+		await page.mouse.down();
+		for (const [from, to] of [
+			[0.02, 0.6],
+			[0.6, 0.3],
+			[0.3, 0.9],
+			[0.9, 0.5]
+		]) {
+			for (let i = 0; i <= 120; i++) {
+				const at = from + ((to - from) * i) / 120;
+				await page.mouse.move(x, bar.y + bar.height * at);
+				await page.waitForTimeout(16);
+			}
+		}
+		await page.mouse.up();
+	});
 	console.log(`photos ${photos.length}, thumbnails after ${SERVE_MS} ms`);
+	console.log(
+		'DOM',
+		await page.evaluate(() => {
+			const tiles = document.querySelectorAll('[data-asset]').length;
+			const all = document.querySelectorAll('*').length;
+			const months = document.querySelectorAll('[data-month]').length;
+			const cell = document.querySelector('[data-asset]')?.closest('.st-tile-cell');
+			return JSON.stringify({
+				tiles,
+				all,
+				months,
+				perTile: cell?.querySelectorAll('*').length,
+				cell: cell?.outerHTML.slice(0, 1500)
+			});
+		})
+	);
 	console.log('WHEEL', JSON.stringify(wheel));
 	console.log('JUMPS', JSON.stringify(jumps));
+	console.log('DRAGS', JSON.stringify(drag));
 	if (PROFILE) console.log('TOP\n' + (await topFunctions(cdp)).join('\n'));
 });

@@ -25,6 +25,8 @@ export default defineConfig({
 			adapter: adapter({ fallback: 'index.html' })
 		})
 	],
+	// Readable names in the profiles of the benchmarks (`bench/scroll.bench.ts`).
+	build: { minify: process.env.BENCH_NO_MINIFY ? false : undefined },
 	server: {
 		proxy: { '/api': coreUrl }
 	},

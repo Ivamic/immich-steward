@@ -1,9 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { getLocale } from '#lib/paraglide/runtime.js';
 
+// A formatter is slow to make, and a month of the gallery asks for one for each of its days: one
+// of each kind is kept per language.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatter(kind: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+	const key = `${getLocale()} ${kind}`;
+	let made = formatters.get(key);
+	if (!made) {
+		made = new Intl.DateTimeFormat(getLocale(), options);
+		formatters.set(key, made);
+	}
+	return made;
+}
+
 /** "August 2019", "Август 2019 г.": only the first letter is raised (not "2019 Г."). */
 export function monthTitle(month: string): string {
-	const text = new Intl.DateTimeFormat(getLocale(), { month: 'long', year: 'numeric' }).format(
+	const text = formatter('month', { month: 'long', year: 'numeric' }).format(
 		new Date(`${month}-01T00:00:00`)
 	);
 	return text.charAt(0).toLocaleUpperCase(getLocale()) + text.slice(1);
@@ -12,7 +25,7 @@ export function monthTitle(month: string): string {
 /** When a photo was taken, by the camera clock: "Sun, 12 May 2024, 14:37". The time has no zone
  * (D-045), so it is read and shown as local time, unchanged. */
 export function takenTitle(localTakenAt: string): string {
-	return new Intl.DateTimeFormat(getLocale(), {
+	return formatter('taken', {
 		weekday: 'short',
 		day: 'numeric',
 		month: 'long',
@@ -25,7 +38,7 @@ export function takenTitle(localTakenAt: string): string {
 /** "Sun, 12 May 2024": the heading of a day inside its month, with the year always (the month's
  * heading has scrolled away when a day of another year is on screen). */
 export function dayTitle(day: string): string {
-	const text = new Intl.DateTimeFormat(getLocale(), {
+	const text = formatter('day', {
 		weekday: 'short',
 		day: 'numeric',
 		month: 'long',

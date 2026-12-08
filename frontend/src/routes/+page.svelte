@@ -142,8 +142,10 @@
 		const remember = () => {
 			cancelAnimationFrame(frame);
 			frame = requestAnimationFrame(() => {
-				lastTop = topPhoto() ?? lastTop;
-				if (performance.now() >= heldUntil) held = holdNow() ?? held;
+				// One look for both: the first photo in view.
+				const now = holdNow();
+				lastTop = now?.id ?? lastTop;
+				if (performance.now() >= heldUntil) held = now ?? held;
 			});
 		};
 		window.addEventListener('scroll', remember, { passive: true });

@@ -26,9 +26,21 @@
 	let scrollRatio = $state(0);
 	let hover = $state<{ y: number; month: string } | null>(null);
 	let dragging = false;
+	// Measured while dragging: the marks stay where they are under the pointer, and the page is not
+	// laid out again for them while it scrolls.
+	let measureAfterDrag = false;
+	// Where the timeline starts on the page and the bar on the screen, as last measured: read on
+	// every scroll and move of the pointer, they would make the browser lay the page out each time.
+	let base = 0;
+	let barTop = 0;
 
 	function measure() {
-		const base = timeline.offsetTop;
+		if (dragging) {
+			measureAfterDrag = true;
+			return;
+		}
+		base = timeline.offsetTop;
+		barTop = bar?.getBoundingClientRect().top ?? 0;
 		segments = [...timeline.querySelectorAll<HTMLElement>('[data-month]')].map((el) => ({
 			month: el.dataset.month ?? '',
 			top: el.offsetTop - base,
@@ -39,7 +51,7 @@
 	}
 
 	function updateScroll() {
-		const position = window.scrollY - timeline.offsetTop + window.innerHeight * 0.2;
+		const position = window.scrollY - base + window.innerHeight * 0.2;
 		scrollRatio = Math.min(1, Math.max(0, position / total));
 	}
 
@@ -53,25 +65,37 @@
 
 	function segmentAt(clientY: number): Segment | undefined {
 		if (!bar) return undefined;
-		const px = ((clientY - bar.getBoundingClientRect().top) / barHeight) * total;
+		const px = ((clientY - barTop) / barHeight) * total;
 		return segments.findLast((s) => s.top <= px) ?? segments[0];
 	}
 
 	function scrollToPointer(clientY: number) {
 		if (!bar) return;
-		const ratio = Math.min(1, Math.max(0, (clientY - bar.getBoundingClientRect().top) / barHeight));
-		window.scrollTo({ top: timeline.offsetTop + ratio * total - window.innerHeight * 0.2 });
+		const ratio = Math.min(1, Math.max(0, (clientY - barTop) / barHeight));
+		window.scrollTo({ top: base + ratio * total - window.innerHeight * 0.2 });
 	}
 
 	function onpointermove(event: PointerEvent) {
 		const segment = segmentAt(event.clientY);
 		if (segment && bar) {
-			hover = { y: event.clientY - bar.getBoundingClientRect().top, month: segment.month };
+			hover = { y: event.clientY - barTop, month: segment.month };
 		}
 		if (dragging) scrollToPointer(event.clientY);
 	}
 
+	function stopDragging() {
+		dragging = false;
+		if (measureAfterDrag) {
+			measureAfterDrag = false;
+			measure();
+		}
+	}
+
+	/** Read once a gesture: the bar does not move under the pointer. */
+	const placeBar = () => (barTop = bar?.getBoundingClientRect().top ?? barTop);
+
 	function onpointerdown(event: PointerEvent) {
+		placeBar();
 		dragging = true;
 		bar?.setPointerCapture(event.pointerId);
 		scrollToPointer(event.clientY);
@@ -90,6 +114,8 @@
 		// Month heights change when their photos load; re-measure on any size change.
 		const observer = new ResizeObserver(measureSoon);
 		observer.observe(timeline);
+		// What is above the timeline (the filter bar) changes where it starts.
+		if (timeline.parentElement) observer.observe(timeline.parentElement);
 		window.addEventListener('scroll', updateScroll, { passive: true });
 		window.addEventListener('resize', measureSoon);
 		return () => {
@@ -114,7 +140,9 @@
 	style:top="calc(var(--header-height) + {top}px + var(--space-2))"
 	{onpointermove}
 	{onpointerdown}
-	onpointerup={() => (dragging = false)}
+	onpointerup={stopDragging}
+	onpointercancel={stopDragging}
+	onpointerenter={placeBar}
 	onpointerleave={() => (hover = null)}
 >
 	{#each marks.dots as y (y)}

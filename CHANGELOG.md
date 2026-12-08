@@ -50,9 +50,9 @@ between releases.
   only where photos with and without one are mixed. A small tile keeps the strongest hint alone,
   in the shape its module has on the map.
 - **Thumbnails of the gallery load as the browser needs them:** only those near the screen are
-  asked for, and one still loading when scrolled more than a screen away is dropped, so the
-  server no longer asks Immich for a thumbnail nobody waits for. Scrolling and jumping through a
-  large library no longer stalls the page.
+  asked for, and one still loading when its month leaves the page is dropped, so the server no
+  longer asks Immich for a thumbnail nobody waits for. Scrolling, jumping and dragging along the
+  scrubber through a large library are as smooth as in 0.17.
 - **Thumbnails, album covers and videos no longer hold a connection to the database** while
   Immich is asked: a quick scroll took all of them, and the rest of the app (the gallery, the
   workers) waited.

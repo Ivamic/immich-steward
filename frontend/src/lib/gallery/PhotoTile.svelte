@@ -84,7 +84,8 @@
 		ondrawn?: () => void;
 		/** Top right. */
 		problem?: Snippet;
-		/** Bottom right. */
+		/** Bottom right. Left out where there is nothing to show: a grid of thousands of tiles makes
+		 * no empty corner then. */
 		state?: Snippet;
 		/** Over the tile, outside its link: work in progress on the photo, a button of the page. */
 		overlay?: Snippet;
@@ -231,7 +232,6 @@
 			<span class="corner bottom-end">{@render state()}</span>
 		{/if}
 		{@render children?.()}
-		<span class="frame" aria-hidden="true"></span>
 	</a>
 	{@render overlay?.()}
 	{#if oncheck}
@@ -439,19 +439,21 @@
 		stroke-width: 6;
 	}
 
-	/* On top of the edge and the markers: the focus ring and the frame of a chosen photo. */
-	.frame {
+	/* On top of the edge and the markers: the focus ring and the frame of a chosen photo. Drawn
+	   by the tile itself, not by an element of its own: thousands of them slowed the gallery. */
+	.tile::after {
+		content: '';
 		position: absolute;
 		inset: 0;
 		border-radius: inherit;
 		pointer-events: none;
 	}
-	.tile:focus-visible .frame {
+	.tile:focus-visible::after {
 		box-shadow:
 			inset 0 0 0 3px var(--color-focus),
 			inset 0 0 0 5px var(--color-bg);
 	}
-	.chosen .frame {
+	.chosen .tile::after {
 		box-shadow: inset 0 0 0 3px var(--color-accent);
 	}
 	.compact :global(.st-tile-check) {

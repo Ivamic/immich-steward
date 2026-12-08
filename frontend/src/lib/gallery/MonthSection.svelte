@@ -172,6 +172,30 @@
 					<div class="grid">
 						{#each dayItems as item (item.id)}
 							{@const work = photoWork(item.id)}
+							{@const marked = item.locked || (item.has_location && locationIsRare)}
+							<!-- Bottom right, on the tiles that have something to show there. -->
+							{#snippet marks()}
+								{#if item.locked}
+									<span
+										class="st-tile-marker locked"
+										role="img"
+										aria-label={m.locked_photo()}
+										title={m.locked_photo()}
+									>
+										<Icon name="lock" size={14} strokeWidth={2.25} />
+									</span>
+								{/if}
+								{#if item.has_location && locationIsRare}
+									<span
+										class="st-tile-marker location"
+										role="img"
+										aria-label={m.asset_has_location()}
+										title={m.asset_has_location()}
+									>
+										<Icon name="map-pin" size={14} strokeWidth={2.25} />
+									</span>
+								{/if}
+							{/snippet}
 							<PhotoTile
 								{item}
 								side={grid.tile}
@@ -188,29 +212,8 @@
 								oncheck={(e) => onpick(item, e.shiftKey)}
 								onpeek={() => onpeek(item)}
 								ondrawn={() => bulkNotices.drawn(item.id)}
+								state={marked ? marks : undefined}
 							>
-								{#snippet state()}
-									{#if item.locked}
-										<span
-											class="st-tile-marker locked"
-											role="img"
-											aria-label={m.locked_photo()}
-											title={m.locked_photo()}
-										>
-											<Icon name="lock" size={14} strokeWidth={2.25} />
-										</span>
-									{/if}
-									{#if item.has_location && locationIsRare}
-										<span
-											class="st-tile-marker location"
-											role="img"
-											aria-label={m.asset_has_location()}
-											title={m.asset_has_location()}
-										>
-											<Icon name="map-pin" size={14} strokeWidth={2.25} />
-										</span>
-									{/if}
-								{/snippet}
 								{#snippet overlay()}
 									{#if work}
 										<!-- Saved with others or being turned: shown on the photo itself. -->

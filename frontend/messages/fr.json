@@ -411,7 +411,7 @@
 	"gallery_view_stacks_one_hint": "Une pile comme une seule photo, comme Immich la montre",
 	"gallery_view_stacks_all": "Chaque photo",
 	"gallery_view_stacks_all_hint": "Chaque photo d’une pile, chacune marquée",
-	"photo_stack": "Pile Immich · {count} photos",
+	"photo_stack": "Pile Immich · {count} photos",
 	"photo_stack_primary": "Montrée en premier dans Immich",
 	"photo_stack_place": "Enregistrer ce lieu pour {count} autres photos de la pile",
 	"photo_stack_place_hint": "Celles sans lieu ; les autres gardent le leur",

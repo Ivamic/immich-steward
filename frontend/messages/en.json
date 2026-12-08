@@ -411,7 +411,7 @@
 	"gallery_view_stacks_one_hint": "A stack as one photo, as Immich shows it",
 	"gallery_view_stacks_all": "Every photo",
 	"gallery_view_stacks_all_hint": "Every photo of a stack, each marked",
-	"photo_stack": "Immich stack · {count} photos",
+	"photo_stack": "Immich stack · {count} photos",
 	"photo_stack_primary": "Shown first in Immich",
 	"photo_stack_place": "Save this place for {count} more photos of the stack",
 	"photo_stack_place_hint": "Those without a location; the others keep theirs",

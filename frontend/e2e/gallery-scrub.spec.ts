@@ -49,43 +49,51 @@ function monthsAsked(page: Page): string[] {
 	return asked;
 }
 
+/** Holds the pointer on the scrubber and moves it from `from` to `to` (parts of its height) in
+ * `steps`. The clock of the page stands still meanwhile (see beforeEach): however long a busy
+ * machine takes between the moves, no pause of the drag reads as a stop. */
+async function drag(page: Page, from: number, to: number, steps: number) {
+	const bar = (await page.locator('.scrubber').boundingBox())!;
+	const x = bar.x + bar.width / 2;
+	await page.mouse.move(x, bar.y + bar.height * from);
+	await page.mouse.down();
+	for (let i = 1; i <= steps; i++) {
+		await page.mouse.move(x, bar.y + bar.height * (from + ((to - from) * i) / steps));
+	}
+}
+
+/** The drag held still longer than the pause that means a stop (SETTLE_MS, 150 ms). */
+const pause = (page: Page) => page.clock.runFor(200);
+
 test.beforeEach(async ({ page }) => {
+	await page.clock.install({ time: new Date('2025-01-01T12:00:00') });
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await fakeCore(page, years());
 	await page.goto('/');
 	await expect(page.locator('[data-asset]').first()).toBeVisible();
+	// The time of the page goes on only when a test says so.
+	await page.clock.pauseAt(new Date('2025-01-01T12:01:00'));
 });
 
 test('the months a fast drag flies by are not fetched; where it stops, they are', async ({
 	page
 }) => {
 	const asked = monthsAsked(page);
-	const bar = (await page.locator('.scrubber').boundingBox())!;
-	const x = bar.x + bar.width / 2;
-	await page.mouse.move(x, bar.y + 5);
-	await page.mouse.down();
-	for (let i = 1; i <= 20; i++) {
-		await page.mouse.move(x, bar.y + (bar.height * 0.9 * i) / 20);
-	}
+	await drag(page, 0.01, 0.9, 20);
+	await pause(page);
 	// Still held, still: the drag has stopped.
 	await tilesInView(page);
 	await page.mouse.up();
-	// Four years down, a few months at the end, not all on the way. A busy machine may hold a
-	// move longer than the pause that means a stop, and the months there are fetched then: a
-	// couple at most of the 36 on the way.
+	// Four years down, a few months at the end only, not all on the way.
 	expect(asked.length).toBeGreaterThan(0);
 	expect(asked.length).toBeLessThan(12);
-	expect(asked.at(-1)! < '2022').toBe(true);
-	expect(asked.filter((month) => month >= '2022').length).toBeLessThanOrEqual(3);
+	expect(asked.every((month) => month < '2022')).toBe(true);
 });
 
 test('a pause while still held shows the months there', async ({ page }) => {
-	const bar = (await page.locator('.scrubber').boundingBox())!;
-	const x = bar.x + bar.width / 2;
-	await page.mouse.move(x, bar.y + 5);
-	await page.mouse.down();
-	for (let i = 1; i <= 10; i++) await page.mouse.move(x, bar.y + (bar.height * 0.5 * i) / 10);
+	await drag(page, 0.01, 0.5, 10);
 	const asked = monthsAsked(page);
+	await pause(page);
 	// Held, not moving: the months where it stopped come.
 	await tilesInView(page);
 	expect(asked.length).toBeGreaterThan(0);

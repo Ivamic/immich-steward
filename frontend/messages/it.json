@@ -411,7 +411,7 @@
 	"gallery_view_stacks_one_hint": "Una pila come una sola foto, come la mostra Immich",
 	"gallery_view_stacks_all": "Ogni foto",
 	"gallery_view_stacks_all_hint": "Ogni foto di una pila, ognuna segnata",
-	"photo_stack": "Pila Immich · {count} foto",
+	"photo_stack": "Pila Immich · {count} foto",
 	"photo_stack_primary": "Mostrata per prima in Immich",
 	"photo_stack_place": "Salva questo luogo anche per altre {count} foto della pila",
 	"photo_stack_place_hint": "Quelle senza luogo; le altre tengono il loro",

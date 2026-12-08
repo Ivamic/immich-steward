@@ -1080,7 +1080,7 @@
 							</a>
 						{/each}
 					</div>
-					{#if asset?.latitude != null && stackUnplaced.length && partner === null}
+					{#if !looking && asset?.latitude != null && stackUnplaced.length && partner === null}
 						<button
 							type="button"
 							class="st-btn st-btn--sm"
@@ -2026,8 +2026,14 @@
 		background: oklch(0.2 0 0 / 0.72);
 		color: var(--gray-0);
 	}
+	/* A long label wraps rather than runs out of the column. */
 	.stack .st-btn {
 		align-self: flex-start;
+		max-width: 100%;
+		height: auto;
+		padding-block: var(--space-1);
+		white-space: normal;
+		text-align: left;
 	}
 	/* Looking at the library: a column beside the photo, not a row under it, so that the photo
 	   keeps its height. */
@@ -2051,13 +2057,6 @@
 		width: 100%;
 		height: auto;
 		aspect-ratio: 1;
-	}
-	.card.view .stack .st-btn {
-		align-self: stretch;
-		height: auto;
-		margin-inline: 4px;
-		white-space: normal;
-		text-align: left;
 	}
 	.stack-saved {
 		margin: 0;

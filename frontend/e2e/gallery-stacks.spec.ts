@@ -5,6 +5,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { fakeCore, library, type FakePhoto } from './fake-api.js';
 
+// The count and its word do not part: a no-break space between them.
+const STACK_OF_TWO = 'Immich stack · 2 photos';
+
 function stackOf(photos: FakePhoto[]) {
 	const primary = photos.find((p) => p.primary)!;
 	const other = photos.find((p) => p.stack === primary.stack && !p.primary)!;
@@ -59,7 +62,7 @@ test('the card shows the photos of its stack and opens them', async ({ page }) =
 	await fakeCore(page, photos);
 	await page.goto(`/photo/${other.id}`);
 
-	const stack = page.getByRole('region', { name: 'Immich stack · 2 photos' });
+	const stack = page.getByRole('region', { name: STACK_OF_TWO });
 	await expect(stack.getByRole('link')).toHaveCount(2);
 	await expect(stack.locator('a[aria-current="page"]')).toHaveAttribute(
 		'href',
@@ -94,15 +97,30 @@ test('the card offers its place to the photos of the stack without one', async (
 	await expect(save).toHaveCount(0);
 	// Now both photos of the stack have a location, and their thumbnails say so.
 	await expect(
-		page.getByRole('region', { name: 'Immich stack · 2 photos' }).getByRole('img', {
+		page.getByRole('region', { name: STACK_OF_TWO }).getByRole('img', {
 			name: 'Has a location'
 		})
 	).toHaveCount(2);
 
 	// A photo without a place has nothing to offer.
 	await page.goto(`/photo/${other.id}`);
-	await expect(page.getByRole('region', { name: 'Immich stack · 2 photos' })).toBeVisible();
+	await expect(page.getByRole('region', { name: STACK_OF_TWO })).toBeVisible();
 	await page.goto(`/photo/${photos.find((p) => p.stack && !p.location && p !== other)!.id}`);
 	await expect(page.getByRole('region', { name: /Immich stack/ })).toBeVisible();
 	await expect(page.getByRole('button', { name: /Save this place/ })).toHaveCount(0);
+});
+
+test('in View the stack is shown, but its place is not offered: that is the work', async ({
+	page
+}) => {
+	const photos = library();
+	const { primary } = stackOf(photos);
+	primary.location = { lat: 48.85, lon: 2.35 };
+	await fakeCore(page, photos);
+	await page.goto(`/photo/${primary.id}`);
+	const save = page.getByRole('button', { name: /Save this place/ });
+	await expect(save).toBeVisible();
+	await page.getByRole('radio', { name: 'View' }).click();
+	await expect(page.getByRole('region', { name: STACK_OF_TWO })).toBeVisible();
+	await expect(save).toHaveCount(0);
 });

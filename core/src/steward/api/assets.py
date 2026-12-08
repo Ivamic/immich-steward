@@ -142,6 +142,7 @@ async def gallery_filter(
     people: PresenceParam = "false",
     animals: PresenceParam = "false",
     vehicles: PresenceParam = "false",
+    stacked: PresenceParam = "false",
     failed: PresenceParam = "false",
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
@@ -157,6 +158,7 @@ async def gallery_filter(
         "people": people,
         "animals": animals,
         "vehicles": vehicles,
+        "stacked": stacked,
         # A module named alone: its failed runs only, as older links say.
         "failed": "only" if failed_module and failed == "false" else failed,
     }
@@ -200,11 +202,12 @@ def map_filter(
     people: PresenceParam = "false",
     animals: PresenceParam = "false",
     vehicles: PresenceParam = "false",
+    stacked: PresenceParam = "false",
 ) -> GalleryFilter:
     """The filters of the gallery that mean something for photos with a location (D-207, D-289):
     what to show, the hints and the failed runs are about photos without one, the little
     background about the groups."""
-    given = {"people": people, "animals": animals, "vehicles": vehicles}
+    given = {"people": people, "animals": animals, "vehicles": vehicles, "stacked": stacked}
     return GalleryFilter(
         type=type,
         cameras=frozenset(camera or ()),
@@ -575,6 +578,8 @@ class FilterOptions(BaseModel):
     failed_modules: list[str]
     # How close in time a located photo makes another one "nearby" (the `nearby` filter).
     nearby_minutes: float
+    # The key may read the Immich stacks (stack.read): the filter "Immich stacks" means something.
+    stacks_readable: bool
 
 
 @router.get("/months")
@@ -742,6 +747,7 @@ async def filter_options(
         years=[YearOption(**row) for row in await year_options(db, account)],
         failed_modules=list(REMOTE_MODULES),
         nearby_minutes=settings.time_neighbors_nearby_minutes,
+        stacks_readable=account.stacks_readable,
     )
 
 

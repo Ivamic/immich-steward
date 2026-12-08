@@ -37,6 +37,18 @@ test('a filter goes into the address and the chips', async ({ page }) => {
 	await expect(page).not.toHaveURL(/people=/);
 });
 
+test('the Immich stacks: kept alone or left out, in "Which photos"', async ({ page }) => {
+	await openSection(page, 'Which photos');
+	await presence(page, 'Immich stacks', 'only').click();
+	await expect(page).toHaveURL(/stacked=only/);
+	const stacked = photos.filter((p) => p.stacked).length;
+	await expect(page.getByText(`${stacked} photos and videos`)).toBeVisible();
+	await presence(page, 'Immich stacks', 'without').click();
+	await expect(page).toHaveURL(/stacked=without/);
+	await expect(page.getByText(`${photos.length - stacked} photos and videos`)).toBeVisible();
+	await expect(page.getByText('Immich stacks: without')).toBeVisible();
+});
+
 test('a section resets alone', async ({ page }) => {
 	await presence(page, 'People', 'without').click();
 	await openSection(page, 'Which photos');

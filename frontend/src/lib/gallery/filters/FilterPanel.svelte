@@ -105,7 +105,10 @@
 
 	let query = $state('');
 	let field = $state<HTMLInputElement>();
-	const context = $derived({ nearbyMinutes: options.nearby_minutes });
+	const context = $derived({
+		nearbyMinutes: options.nearby_minutes,
+		stacksReadable: options.stacks_readable
+	});
 	const sections = $derived(SECTIONS[mode]);
 	const found = $derived(search(query, mode, context));
 	const number = $derived(new Intl.NumberFormat(getLocale()));

@@ -118,6 +118,8 @@ class FakeImmich:
     album_changes: int = 0
     # Users who share their photos with the user (partner sharing), as GET /partners lists them.
     partners: list[dict[str, Any]] = field(default_factory=list)
+    # Stacks of the user's photos: asset ids, the primary first (as POST /stacks makes them).
+    stacks: list[list[str]] = field(default_factory=list)
 
     def add_asset(self, **fields: Any) -> str:
         """Adds an asset in the Immich API shape; returns its id."""
@@ -393,6 +395,19 @@ class FakeImmich:
                     "email": "test@example.com",
                     "isAdmin": self.user_is_admin,
                 }
+            )
+        if path == "/api/stacks":
+            if not self._allowed("stack.read"):
+                return _json({"message": "Missing required permission: stack.read"}, 403)
+            return _json(
+                [
+                    {
+                        "id": str(uuid.uuid5(uuid.NAMESPACE_OID, ids[0])),
+                        "primaryAssetId": ids[0],
+                        "assets": [self.assets[i] for i in ids],
+                    }
+                    for ids in self.stacks
+                ]
             )
         if path == "/api/partners":
             if request.url.params.get("direction") != "shared-with":

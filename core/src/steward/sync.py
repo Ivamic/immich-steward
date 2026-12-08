@@ -9,15 +9,15 @@ up by the next full sync.
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import Table, bindparam, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import embeddings, locked, worker_queue
-from steward.immich import ImmichClient
+from steward.immich import ImmichClient, ImmichPermissionError
 from steward.immich.models import ImmichAlbum, ImmichAsset
 from steward.models import Account, Album, Asset, AssetAlbum, LockedFolder
 
@@ -139,6 +139,7 @@ async def sync_account(
     if stats.removed:
         await worker_queue.drop_orphan_jobs(db, account.id)
 
+    await sync_stacks(db, client, account)
     stats.albums = await sync_albums(db, client, account, refresh_all=full)
     # Photos that got (or lost) a location in Immich join (or leave) the similar-photos search.
     await embeddings.refresh_located(db, account_id=account.id)
@@ -230,6 +231,48 @@ async def _upsert_assets(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     await db.execute(
         statement.on_conflict_do_update(index_elements=["account_id", "immich_id"], set_=updated)
     )
+
+
+async def sync_stacks(db: AsyncSession, client: ImmichClient, account: Account) -> None:
+    """Which photos Immich keeps in a stack, and the one it shows for each: all the stacks come in
+    one request, so every sync reads them whole (a stack made or taken apart does not always
+    change `updatedAt` of its photos). Without stack.read no photo is in a stack."""
+    try:
+        stacks = await client.stacks()
+    except ImmichPermissionError:
+        stacks = None
+    account.stacks_readable = stacks is not None
+    wanted: dict[UUID, tuple[UUID | None, bool]] = {
+        asset.id: (stack.id, asset.id == stack.primary_asset_id)
+        for stack in stacks or ()
+        for asset in stack.assets
+    }
+    known = await db.execute(
+        select(Asset.immich_id, Asset.stack_id, Asset.stack_primary).where(
+            Asset.account_id == account.id, Asset.stack_id.is_not(None)
+        )
+    )
+    now = {immich_id: (stack_id, primary) for immich_id, stack_id, primary in known}
+    changes = [
+        {"immich": immich_id, "stack": stack[0], "primary": stack[1]}
+        for immich_id, stack in wanted.items()
+        if now.get(immich_id) != stack
+    ] + [
+        {"immich": immich_id, "stack": None, "primary": False}
+        for immich_id in now
+        if immich_id not in wanted
+    ]
+    if not changes:
+        return
+    # Many rows, each by its own values: the Core table runs it as one executemany.
+    table = cast(Table, Asset.__table__)
+    statement = (
+        update(table)
+        .where(table.c.account_id == account.id, table.c.immich_id == bindparam("immich"))
+        .values(stack_id=bindparam("stack"), stack_primary=bindparam("primary"))
+    )
+    for chunk in _chunks(changes, 1000):
+        await db.execute(statement, chunk)
 
 
 async def sync_albums(

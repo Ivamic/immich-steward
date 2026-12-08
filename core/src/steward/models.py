@@ -76,6 +76,9 @@ class Account(Base):
     # Start times of the last successful syncs; incremental syncs continue from `synced_at`.
     synced_at: Mapped[datetime | None]
     full_synced_at: Mapped[datetime | None]
+    # The key may read the Immich stacks (the optional permission stack.read), as the last sync
+    # found; without it no photo is known to be in a stack.
+    stacks_readable: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
 
 
 class PartnerAccess(Base):
@@ -167,6 +170,10 @@ class Asset(Base):
     # How the photo is projected, as Immich reads it from its metadata: EQUIRECTANGULAR for a
     # 360 degree photo; None for a flat one.
     projection: Mapped[str | None] = mapped_column(String(32))
+    # The Immich stack the photo is in (`GET /stacks`, read by every sync), and whether it is the
+    # one Immich shows for the stack; None: in no stack, or the stacks cannot be read.
+    stack_id: Mapped[uuid.UUID | None]
+    stack_primary: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     latitude: Mapped[float | None] = mapped_column(Float)
     longitude: Mapped[float | None] = mapped_column(Float)
     city: Mapped[str | None]

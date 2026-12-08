@@ -80,6 +80,7 @@ MARKS = (
     "people",
     "animals",
     "vehicles",
+    "stacked",
     "failed",
 )
 # The confident hints of a photo without a location; "hinted" is any of them.
@@ -166,6 +167,9 @@ class GalleryFilter:
             return masks.little_background_sql(masks.shown_groups(self.personal))
         if name in GROUP_MARKS:
             return masks.has_group_sql(GROUP_MARKS[name])
+        if name == "stacked":
+            # In an Immich stack, as the last sync read them (`sync.sync_stacks`).
+            return Asset.stack_id.is_not(None)
         if name == "failed":
             module = None if self.failed_module == ANY_MODULE else self.failed_module
             return latest_run_failed(module, self.failure)

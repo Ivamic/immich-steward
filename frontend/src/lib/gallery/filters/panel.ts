@@ -60,6 +60,8 @@ export const sectionTitle = (section: SectionId): string =>
 /** What the hints are measured by, as the core says (`FilterOptions`). */
 export interface PanelContext {
 	nearbyMinutes: number;
+	/** The key may read the Immich stacks: else the filter of the stacks says what it lacks. */
+	stacksReadable?: boolean;
 }
 
 /** A filter of the panel: a mark, the archive or the locked folder ("without / with / only"), a
@@ -86,6 +88,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ kind: 'which', key: 'camera', section: 'which' },
 	{ kind: 'which', key: 'album', section: 'which' },
 	{ kind: 'which', key: 'period', section: 'which' },
+	{ kind: 'mark', key: 'stacked', section: 'which' },
 	{ kind: 'place', key: 'place', section: 'place' },
 	{ kind: 'inclusion', key: 'archived', section: 'service' },
 	{ kind: 'inclusion', key: 'locked_folder', section: 'service' },
@@ -120,6 +123,7 @@ const MARK_LABEL: Record<Mark, () => string> = {
 	animals: m.filter_animals,
 	vehicles: m.filter_vehicles,
 	little_background: m.filter_little_background,
+	stacked: m.filter_stacked,
 	failed: m.filter_failed
 };
 
@@ -172,6 +176,10 @@ export function entryHint(entry: Entry, context: PanelContext): string {
 				animals: m.filter_animals_hint,
 				vehicles: m.filter_vehicles_hint,
 				little_background: m.filter_little_background_hint,
+				stacked: () =>
+					context.stacksReadable === false
+						? `${m.filter_stacked_hint()} ${m.filter_stacked_no_permission()}`
+						: m.filter_stacked_hint(),
 				failed: m.filter_failed_hint
 			}[entry.key]();
 	}

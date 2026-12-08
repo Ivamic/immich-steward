@@ -142,6 +142,7 @@ export const MARKS = [
 	'animals',
 	'vehicles',
 	'little_background',
+	'stacked',
 	'failed'
 ] as const;
 export type Mark = (typeof MARKS)[number];
@@ -172,7 +173,8 @@ export interface GalleryFilter {
 	/** The marks filtered by: GeoCLIP places the photo confidently, a confidently similar
 	 * located photo, enough shared details with one, a located one close in time (all four of
 	 * photos without a location); people, animals, vehicles in the photo (the module `objects`,
-	 * D-248), next to no background; the latest run of `failed_module` failed. */
+	 * D-248), next to no background; in an Immich stack; the latest run of `failed_module`
+	 * failed. */
 	marks: Record<Mark, Presence>;
 	/** The module whose failed runs "failed" is about (ANY_MODULE: any)... */
 	failed_module: string;
@@ -241,6 +243,8 @@ export interface FilterOptions {
 	failed_modules: string[];
 	/** How close in time a located photo makes another one "nearby". */
 	nearby_minutes: number;
+	/** The key may read the Immich stacks (stack.read); without it no photo is in one. */
+	stacks_readable?: boolean;
 }
 
 /** `failed_module` of the gallery filter: the latest run of any module failed. */

@@ -68,6 +68,12 @@ filtered, the default) and **only** (show only these photos).
   year, a year of your library, or any dates). Their lists open beside the panel; long lists have
   a search field on top: type any part of the name, in any case and without accents ("zab" finds
   "Žabljak"). The arrows, Enter and Esc work as in any list.
+  **Immich stacks** (*without / with / only*): the photos Immich keeps together in a stack and
+  shows as one (the Russian Immich calls them "группы"; they are not the groups of Steward). The
+  stacks are read at every sync; the API key needs the permission `stack.read`: a key the app made
+  gets it when you sign in with your password again, to a key you made yourself add it in Immich
+  (Account Settings → API Keys). Without it the hint of the filter says so and no photo is in a
+  stack.
 - **Place** (View): all photos, only those with a location, or only those without one.
 - **Service**: **Archive** and **Locked folder** (the latter while the
   [locked folder](#the-locked-folder) is open): without them, with the other photos, or only

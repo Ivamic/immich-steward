@@ -7,6 +7,12 @@ between releases.
 
 ## [Unreleased]
 
+### Added
+
+- **Filter "Immich stacks"** in "Which photos" (without / with / only): the photos Immich keeps
+  together in a stack. Every sync reads the stacks of Immich; the API key needs the optional
+  permission `stack.read`, which a key made by the app gets at the next sign-in with the password.
+
 ### Changed
 
 - **Choosing and the actions on the chosen photos:** the circle that chooses a whole day stands in

@@ -286,6 +286,51 @@ def test_orientation_media_and_the_counts_of_what_to_do(
     assert (landscape["all"], landscape["with"]) == (2, 1)
 
 
+def test_immich_stacks(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    """Every sync reads the Immich stacks whole; the filter keeps the stacked photos alone or
+    leaves them out. Without stack.read no photo is in a stack, and the options say so."""
+    raw, jpeg, other, alone = (fake_immich.add_asset() for _ in range(4))
+    every = ["todo", "with", "skipped", "not_applicable"]
+
+    def found(stacked: str) -> int:
+        return sum(months(signed_in, show=every, stacked=stacked).values())
+
+    def readable() -> bool:
+        return bool(signed_in.get("/api/assets/filter-options").json()["stacks_readable"])
+
+    async def stacked(db: Any) -> set[tuple[str, bool]]:
+        rows = await db.execute(
+            select(Asset.immich_id, Asset.stack_primary).where(Asset.stack_id.is_not(None))
+        )
+        return {(str(immich_id), primary) for immich_id, primary in rows}
+
+    fake_immich.stacks = [[jpeg, raw, other]]
+    sync(signed_in)
+    assert not readable()
+    assert found("only") == 0
+    assert db_call(signed_in, stacked) == set()
+
+    fake_immich.permissions = [*fake_immich.permissions, "stack.read"]
+    sync(signed_in)
+    assert readable()
+    assert db_call(signed_in, stacked) == {(jpeg, True), (raw, False), (other, False)}
+    assert (found("only"), found("without"), found("false")) == (3, 1, 4)
+    world = {"south": -90, "west": -180, "north": 90, "east": 180, "zoom": 2, "stacked": "only"}
+    assert signed_in.get("/api/assets/map/cells", params=world).status_code == 200
+
+    # Taken apart and made anew, without a change of the photos themselves.
+    fake_immich.stacks = [[raw, jpeg]]
+    sync(signed_in)
+    assert db_call(signed_in, stacked) == {(raw, True), (jpeg, False)}
+    assert found("without") == 2
+
+    fake_immich.permissions = [p for p in fake_immich.permissions if p != "stack.read"]
+    sync(signed_in)
+    assert not readable()
+    assert found("only") == 0
+    del alone
+
+
 def test_years_and_the_owner_of_a_shared_album(
     signed_in: TestClient, fake_immich: FakeImmich, library: dict[str, str]
 ) -> None:

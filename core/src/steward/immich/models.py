@@ -105,6 +105,18 @@ class ImmichAsset(ImmichModel):
     live_photo_video_id: UUID | None = None
 
 
+class StackAsset(ImmichModel):
+    id: UUID
+
+
+class ImmichStack(ImmichModel):
+    """A stack of photos as `GET /stacks` lists it: Immich shows the primary one for all."""
+
+    id: UUID
+    primary_asset_id: UUID
+    assets: list[StackAsset]
+
+
 class SearchPage(BaseModel):
     items: list[ImmichAsset]
     next_page: int | None

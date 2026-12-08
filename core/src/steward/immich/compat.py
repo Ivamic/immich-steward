@@ -31,8 +31,16 @@ ALBUM_PERMISSIONS = {
 }
 # Who shares their photos with the user: their photos with a location become suggestions (D-269).
 PARTNER_PERMISSION = "partner.read"
+# Which photos are stacked in Immich: the gallery can filter by it.
+STACK_PERMISSION = "stack.read"
 OPTIONAL_PERMISSIONS = frozenset(
-    {"asset.download", PARTNER_PERMISSION, *EDIT_PERMISSIONS, *ALBUM_PERMISSIONS.values()}
+    {
+        "asset.download",
+        PARTNER_PERMISSION,
+        STACK_PERMISSION,
+        *EDIT_PERMISSIONS,
+        *ALBUM_PERMISSIONS.values(),
+    }
 )
 
 # Immich lets a key be created with every permission at once.

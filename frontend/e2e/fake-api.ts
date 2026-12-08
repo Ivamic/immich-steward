@@ -14,6 +14,8 @@ export interface FakePhoto {
 	height: number;
 	live?: boolean;
 	spherical?: boolean;
+	/** In an Immich stack. */
+	stacked?: boolean;
 	/** Other fields of the gallery item, such as the hints. */
 	fields?: Record<string, unknown>;
 }
@@ -22,7 +24,7 @@ const CAMERAS = ['Canon|EOS R6', 'Apple|iPhone 15'];
 
 /** Three months of photos, one a day at noon, newest first: every third one with people, every
  * tenth a video and as many Live Photos and panoramas, every fifteenth a 360° photo, the cameras
- * taking turns. */
+ * taking turns; every eighth in an Immich stack. */
 export function library(): FakePhoto[] {
 	const photos: FakePhoto[] = [];
 	for (const [month, days] of [
@@ -41,7 +43,8 @@ export function library(): FakePhoto[] {
 				width: n % 10 === 6 ? 6000 : n % 15 === 7 ? 6000 : n % 4 === 0 ? 3000 : 4000,
 				height: n % 10 === 6 ? 2000 : n % 15 === 7 ? 3000 : n % 4 === 0 ? 4000 : 3000,
 				live: n % 10 === 4,
-				spherical: n % 15 === 7
+				spherical: n % 15 === 7,
+				stacked: n % 8 === 5
 			});
 		}
 	}
@@ -76,11 +79,13 @@ const SETTINGS = {
 	gallery_tile_fit: 'cover'
 };
 
-/** The photos the filter of the address keeps: the type, the cameras, people, orientation. */
+/** The photos the filter of the address keeps: the type, the cameras, people, the stacks,
+ * orientation. */
 function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 	const type = params.get('type');
 	const cameras = params.getAll('camera');
 	const people = params.get('people');
+	const stacked = params.get('stacked');
 	const orientations = params.getAll('orientation');
 	return photos.filter(
 		(p) =>
@@ -88,6 +93,8 @@ function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 			(!cameras.length || cameras.includes(p.camera)) &&
 			(people !== 'only' || p.people) &&
 			(people !== 'without' || !p.people) &&
+			(stacked !== 'only' || p.stacked) &&
+			(stacked !== 'without' || !p.stacked) &&
 			(!orientations.length ||
 				orientations.includes(p.width >= p.height ? 'landscape' : 'portrait'))
 	);
@@ -159,7 +166,8 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 				albums: [],
 				years: [{ year: 2024, count: photos.length }],
 				failed_modules: [],
-				nearby_minutes: 15
+				nearby_minutes: 15,
+				stacks_readable: true
 			});
 		}
 		if (path === '/api/assets/months') {

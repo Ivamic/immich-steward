@@ -60,6 +60,7 @@ describe('the filter panel (D-289)', () => {
 			'camera',
 			'album',
 			'period',
+			'stacked',
 			'archived',
 			'locked_folder'
 		]);

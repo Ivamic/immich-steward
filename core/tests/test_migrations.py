@@ -8,11 +8,11 @@ from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from conftest import ALEMBIC_INI
-from sqlalchemy import insert, text
+from sqlalchemy import column, insert, table, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward.db import create_engine
-from steward.models import Account, Asset, Job, ModuleRun
+from steward.models import Job, ModuleRun
 from steward.worker_queue import MODULE_JOB
 
 
@@ -48,27 +48,46 @@ def test_jobs_whose_photo_is_gone_are_dropped_on_upgrade(database: str) -> None:
     async def add() -> None:
         engine = create_engine(database)
         async with AsyncSession(engine) as db:
-            account = Account(
-                immich_user_id=uuid.uuid4(), name="A", email="a@example.com", api_key_encrypted="x"
+            # Tables of the columns 0042 has: the models have newer ones, with their defaults.
+            account_id, now = uuid.uuid4(), datetime.now(UTC)
+            accounts = table(
+                "account",
+                *(column(name) for name in ("id", "immich_user_id", "name", "email")),
+                *(column(name) for name in ("api_key_encrypted", "created_at", "last_login_at")),
             )
-            db.add(account)
-            await db.flush()
+            await db.execute(
+                insert(accounts).values(
+                    id=account_id,
+                    immich_user_id=uuid.uuid4(),
+                    name="A",
+                    email="a@example.com",
+                    api_key_encrypted="x",
+                    created_at=now,
+                    last_login_at=now,
+                )
+            )
             taken = datetime(2024, 5, 1, tzinfo=UTC)
-            # Only the columns of 0042: the model has newer ones.
-            asset_id = await db.scalar(
-                insert(Asset)
-                .values(
-                    account_id=account.id,
+            asset_id = uuid.uuid4()
+            assets = table(
+                "asset",
+                *(column(name) for name in ("id", "account_id", "immich_id", "type", "visibility")),
+                *(column(name) for name in ("is_trashed", "original_file_name", "file_created_at")),
+                *(column(name) for name in ("local_taken_at", "immich_updated_at", "synced_at")),
+            )
+            await db.execute(
+                insert(assets).values(
+                    id=asset_id,
+                    account_id=account_id,
                     immich_id=uuid.uuid4(),
                     type="IMAGE",
                     visibility="timeline",
+                    is_trashed=False,
                     original_file_name="a.jpg",
                     file_created_at=taken,
                     local_taken_at=taken.replace(tzinfo=None),
                     immich_updated_at=taken,
                     synced_at=taken,
                 )
-                .returning(Asset.id)
             )
             for module, status, with_run in [
                 ("geoclip", "queued", True),  # kept: its photo is there
@@ -78,7 +97,7 @@ def test_jobs_whose_photo_is_gone_are_dropped_on_upgrade(database: str) -> None:
             ]:
                 job = Job(
                     kind=MODULE_JOB,
-                    account_id=account.id,
+                    account_id=account_id,
                     module_id=module,
                     status=status,
                     payload={"asset_id": str(asset_id)},

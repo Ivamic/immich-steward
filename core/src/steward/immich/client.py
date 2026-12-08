@@ -17,6 +17,7 @@ from steward.immich.models import (
     ImmichAlbum,
     ImmichAsset,
     ImmichPartner,
+    ImmichStack,
     ImmichUser,
     LoginResult,
     SearchPage,
@@ -149,6 +150,11 @@ class ImmichClient:
         partner.read."""
         partners = await self._request("GET", "/partners", params={"direction": "shared-with"})
         return [ImmichPartner.model_validate(partner) for partner in partners]
+
+    async def stacks(self) -> list[ImmichStack]:
+        """Every stack of the user's photos, with the photos in it; needs stack.read."""
+        stacks = await self._request("GET", "/stacks")
+        return [ImmichStack.model_validate(stack) for stack in stacks]
 
     async def albums(self) -> list[ImmichAlbum]:
         """Albums owned by the user and albums shared with them (Immich 3.x lists both)."""

@@ -2,12 +2,27 @@
 <!--
   The photo in full size over the page. A click on the photo switches between "fit the screen"
   and actual size (scrollable); Esc, the close button or a click beside the photo closes it.
+  A 360 degree photo (`sphere`) fills the screen as a sphere to look around in instead (D-305).
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import SphereView from '#lib/SphereView.svelte';
 	import { tick } from 'svelte';
 
-	let { src, alt, onclose }: { src: string; alt: string; onclose: () => void } = $props();
+	let {
+		src,
+		alt,
+		sphere,
+		onclose
+	}: {
+		src: string;
+		alt: string;
+		/** Show the photo as a sphere: starting from this picture (the preview), then `src`. */
+		sphere?: string;
+		onclose: () => void;
+	} = $props();
+	// The sphere failed: the photo is shown flat.
+	let flat = $state(false);
 
 	let dialog: HTMLDialogElement;
 	let closeButton: HTMLButtonElement;
@@ -53,15 +68,19 @@
 		role="presentation"
 		onclick={(e) => e.target === e.currentTarget && onclose()}
 	>
-		{#if !loaded}<p class="loading">{m.photo_viewer_loading()}</p>{/if}
-		<button
-			type="button"
-			class="image"
-			title={actualSize ? m.photo_viewer_fit() : m.photo_viewer_actual()}
-			onclick={toggle}
-		>
-			<img {src} {alt} onload={() => (loaded = true)} />
-		</button>
+		{#if sphere && !flat}
+			<SphereView src={sphere} full={src} label={alt} onerror={() => (flat = true)} />
+		{:else}
+			{#if !loaded}<p class="loading">{m.photo_viewer_loading()}</p>{/if}
+			<button
+				type="button"
+				class="image"
+				title={actualSize ? m.photo_viewer_fit() : m.photo_viewer_actual()}
+				onclick={toggle}
+			>
+				<img {src} {alt} onload={() => (loaded = true)} />
+			</button>
+		{/if}
 	</div>
 	<button
 		bind:this={closeButton}
@@ -87,6 +106,7 @@
 		background: transparent;
 	}
 	.frame {
+		position: relative;
 		width: 100%;
 		height: 100%;
 		display: flex;

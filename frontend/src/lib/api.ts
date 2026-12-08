@@ -346,6 +346,8 @@ export interface AssetDetail {
 	objects?: Partial<Record<MaskGroup, { count: number; cover: number }>> | null;
 	/** People or animals cover most of the photo: next to no background to find a place on. */
 	little_background?: boolean;
+	/** A 360 degree photo: the card shows it as a sphere (D-305). Absent: an older core. */
+	spherical?: boolean;
 	id: string;
 	type: string;
 	file_name: string;

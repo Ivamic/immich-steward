@@ -29,8 +29,9 @@ Python packages (in `/app/venv`):
 | typing_extensions | PSF-2.0 |
 
 Web UI (bundled JavaScript in `/app/static`): Svelte and SvelteKit (MIT),
-[MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause), Paraglide JS (MIT)
-and their dependencies (MIT, ISC, BSD, Apache-2.0, MPL-2.0, BlueOak-1.0.0).
+[MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (BSD-3-Clause), Paraglide JS (MIT),
+[Photo Sphere Viewer](https://github.com/mistic100/Photo-Sphere-Viewer) and
+[three.js](https://github.com/mrdoob/three.js) (MIT) and their dependencies (MIT, ISC, BSD, Apache-2.0, MPL-2.0, BlueOak-1.0.0).
 
 Fonts and icons of the web UI (copied into the source, `frontend/src/lib/assets/fonts/` and
 `frontend/src/lib/ui/icons.ts`):

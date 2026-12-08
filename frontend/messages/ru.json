@@ -198,6 +198,8 @@
 	"error_rotate_not_supported": "Immich умеет поворачивать только фото, не видео.",
 	"error_rotate_in_progress": "Это фото уже поворачивается в фоне: дождитесь окончания, иначе повороты сложатся.",
 	"photo_zoom": "Увеличить",
+	"photo_as_flat": "Показать плоским",
+	"photo_as_sphere": "Показать как фото 360°",
 	"photo_viewer_loading": "Загрузка…",
 	"photo_viewer_fit": "Вписать в экран",
 	"photo_viewer_actual": "Реальный размер",

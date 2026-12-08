@@ -198,6 +198,8 @@
 	"error_rotate_not_supported": "Immich ne peut pivoter que les photos, pas les vidéos.",
 	"error_rotate_in_progress": "Cette photo est déjà en cours de rotation en arrière-plan : attendez la fin, sinon les rotations s’additionneraient.",
 	"photo_zoom": "Agrandir",
+	"photo_as_flat": "Afficher à plat",
+	"photo_as_sphere": "Afficher en photo 360°",
 	"photo_viewer_loading": "Chargement…",
 	"photo_viewer_fit": "Ajuster à l'écran",
 	"photo_viewer_actual": "Taille réelle",

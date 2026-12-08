@@ -247,6 +247,11 @@ class MonthBucket(BaseModel):
 EQUIRECTANGULAR = "EQUIRECTANGULAR"
 
 
+def is_spherical(asset: Asset) -> bool:
+    """A 360 degree photo: Immich read an equirectangular projection from its metadata."""
+    return (asset.projection or "").upper() == EQUIRECTANGULAR
+
+
 class AssetItem(BaseModel):
     id: UUID
     local_taken_at: datetime
@@ -301,7 +306,7 @@ class AssetItem(BaseModel):
             height=asset.height,
             duration_s=asset.duration_s,
             live=asset.live_video_id is not None,
-            spherical=(asset.projection or "").upper() == EQUIRECTANGULAR,
+            spherical=is_spherical(asset),
             camera_make=asset.camera_make,
             camera_model=asset.camera_model,
             version=asset.thumbhash,
@@ -369,6 +374,8 @@ class AssetDetail(BaseModel):
     lens_model: str | None
     width: int | None
     height: int | None
+    # A 360 degree photo (equirectangular projection): the card shows it as a sphere.
+    spherical: bool = False
     latitude: float | None
     longitude: float | None
     city: str | None
@@ -858,6 +865,7 @@ async def _detail(
         lens_model=asset.lens_model,
         width=asset.width,
         height=asset.height,
+        spherical=is_spherical(asset),
         latitude=asset.latitude,
         longitude=asset.longitude,
         city=asset.city,
@@ -921,6 +929,7 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         lens_model=asset.lens_model,
         width=asset.width,
         height=asset.height,
+        spherical=is_spherical(asset),
         latitude=asset.latitude,
         longitude=asset.longitude,
         city=asset.city,

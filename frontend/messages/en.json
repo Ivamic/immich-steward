@@ -198,6 +198,8 @@
 	"error_rotate_not_supported": "Immich can rotate only photos, not videos.",
 	"error_rotate_in_progress": "This photo is being turned in the background already: wait until it is through, or the turns would add up.",
 	"photo_zoom": "Enlarge",
+	"photo_as_flat": "See it flat",
+	"photo_as_sphere": "See it as a 360° photo",
 	"photo_viewer_loading": "Loading…",
 	"photo_viewer_fit": "Fit to screen",
 	"photo_viewer_actual": "Actual size",

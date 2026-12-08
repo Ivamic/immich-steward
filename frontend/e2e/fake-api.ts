@@ -125,8 +125,31 @@ function item(p: FakePhoto) {
 }
 
 // A grey square: what a tile shows.
+/** The photo as its card asks for it: the item and what the card adds, all empty. */
+function detail(p: FakePhoto) {
+	return {
+		...item(p),
+		taken_at: null,
+		time_zone: null,
+		lens_model: null,
+		latitude: null,
+		longitude: null,
+		city: null,
+		state: null,
+		country: null,
+		review_status: 'new',
+		albums: [],
+		location_history: [],
+		can_undo: false,
+		previous_id: null,
+		next_id: null
+	};
+}
+
+// A grey picture, 2:1 as a 360 degree one; a raster, as a sphere is drawn from one (not SVG).
 const PIXEL = Buffer.from(
-	'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#888"/></svg>'
+	'iVBORw0KGgoAAAANSUhEUgAAABAAAAAICAIAAAB/FOjAAAAAEUlEQVR4nGPoIBEwjGqghQYAOqzMAUEHmOUAAAAASUVORK5CYII=',
+	'base64'
 );
 
 /** Answers the requests of the app to the core from the library; what it does not know is 404. */
@@ -201,11 +224,11 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 			return json(route, items);
 		}
 		const thumbnail = path.match(/^\/api\/assets\/([^/]+)\/thumbnail$/);
-		if (thumbnail) return route.fulfill({ contentType: 'image/svg+xml', body: PIXEL });
+		if (thumbnail) return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
 		if (asset) {
 			const p = photos.find((photo) => photo.id === asset[1]);
-			return p ? json(route, item(p)) : json(route, { code: 'not_found' }, 404);
+			return p ? json(route, detail(p)) : json(route, { code: 'not_found' }, 404);
 		}
 		return json(route, { code: 'not_found' }, 404);
 	});

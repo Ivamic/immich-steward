@@ -1,11 +1,13 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- The large preview of a long press on a tile: over the gallery, until the pointer is let go
      (or Esc). The thumbnail, already loaded, stands in until the preview arrives. A video plays at
-     once, in a loop: muted, or with its sound when so set and the browser lets it. -->
+     once, in a loop: muted, or with its sound when so set and the browser lets it. A 360 degree
+     photo turns slowly as a sphere (D-305); flat, as it is, if the sphere cannot be shown. -->
 <script lang="ts">
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import { thumbnailUrl, videoUrl, type AssetItem, type Turn } from '#lib/api.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import SphereView from '#lib/SphereView.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { takenTitle } from './month.js';
 
@@ -38,8 +40,12 @@
 			video.play().catch(() => {});
 		});
 	});
-	// Width over height; 4:3 while unknown.
+	// A 360 degree photo is shown as a sphere, unless that failed.
+	let flat = $state(false);
+	const sphere = $derived(item.spherical === true && item.type === 'IMAGE' && !flat);
+	// Width over height; 4:3 while unknown; a sphere is looked at through a wide window.
 	const ratio = $derived.by(() => {
+		if (sphere) return 16 / 9;
 		const shown = item.width && item.height ? item.width / item.height : 4 / 3;
 		return turn === 90 || turn === 270 ? 1 / shown : shown;
 	});
@@ -89,6 +95,15 @@
 					alt={item.file_name}
 					onload={() => (loaded = true)}
 				/>
+				{#if sphere}
+					<SphereView
+						src={thumbnailUrl(item.id, 'preview', 0, item.version)}
+						label={item.file_name}
+						spin
+						still
+						onerror={() => (flat = true)}
+					/>
+				{/if}
 			{/if}
 		</div>
 		<figcaption>

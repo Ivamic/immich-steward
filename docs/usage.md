@@ -103,7 +103,7 @@ the bottom shows how many photos they leave and goes back to them.
 - Click a photo to open its card. When you come back, the gallery opens at the same place.
 - **Press and hold** a photo (mouse or finger) to see it large over the gallery, without opening
   its card; let go to close it. A video plays at once, in a loop and muted; **Settings → Gallery**
-  turns its sound on (a browser may still start it muted).
+  turns its sound on (a browser may still start it muted). A 360° photo turns slowly as a sphere.
 - **Rest the mouse** on a photo to see its file name, when it was taken (with the day of the
   week), the camera and the size. **Settings → Gallery** turns this off; then only the file name
   is shown.
@@ -410,6 +410,11 @@ side: the modules started after that get it rotated. The rotation is kept only i
 you press **Save rotation in Immich** (photos only: a video has no rotation buttons); **Undo rotation** turns it back.
 Saving the rotation needs the API key permissions `asset.edit.get`, `asset.edit.create` and
 `asset.edit.delete`; keys created by Steward 0.3.0 and later have them.
+
+A 360° photo is shown as a sphere: drag it to look around, zoom with the wheel or two fingers;
+full size (**Z**) is a sphere over the whole screen. The button with a picture beside **Enlarge**
+shows it flat, as the file is, and the one with a globe as a sphere again; the browser remembers
+the choice. Pressing and holding a 360° photo in the gallery turns it slowly, once in 40 seconds.
 
 The details below the photo show when it was taken, the camera, its albums, its
 [group](#groups) with a link, whether it is marked as showing no sign of a place (by you or by the

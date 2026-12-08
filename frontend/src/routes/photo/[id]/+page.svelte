@@ -56,6 +56,7 @@
 	import GeocoderSearch from '#lib/map/GeocoderSearch.svelte';
 	import MapView from '#lib/map/MapView.svelte';
 	import PhotoViewer from '#lib/PhotoViewer.svelte';
+	import SphereView from '#lib/SphereView.svelte';
 	import { shortcutKey } from '#lib/keys.js';
 	import RegionPicker from '#lib/RegionPicker.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -236,6 +237,32 @@
 	// A video plays in the card. It is not turned: Immich cannot save that, and the card alone
 	// gains nothing from it.
 	const playable = $derived(asset?.type === 'VIDEO');
+	// A 360 degree photo is shown as a sphere (D-305), unless the user chose to see it flat (kept
+	// by the browser) or the sphere could not be drawn.
+	const FLAT_KEY = 'steward.sphere-flat';
+	let sphereFlat = $state(rememberedFlat());
+	let sphereFailed = $state(false);
+	const spherical = $derived(asset?.spherical === true && asset.type === 'IMAGE');
+	const asSphere = $derived(spherical && !sphereFlat && !sphereFailed);
+	function rememberedFlat(): boolean {
+		try {
+			return globalThis.localStorage?.getItem(FLAT_KEY) === '1';
+		} catch {
+			return false;
+		}
+	}
+	function setFlat(value: boolean) {
+		sphereFlat = value;
+		try {
+			globalThis.localStorage?.setItem(FLAT_KEY, value ? '1' : '0');
+		} catch {
+			// private mode: for this page only
+		}
+	}
+	$effect(() => {
+		void id;
+		sphereFailed = false;
+	});
 	// On a phone the details of the photo are folded under the map; elsewhere always shown.
 	let factsOpen = $state(false);
 	const listed = $derived(displayedModules(suggestions, revealed));
@@ -818,6 +845,17 @@
 							src={videoUrl(id)}
 						></video>
 					{/key}
+				{:else if asSphere}
+					<div class="sphere-stage">
+						<img src={thumbnailUrl(id, 'preview', 0, version)} alt="" />
+						{#key id}
+							<SphereView
+								src={thumbnailUrl(id, 'preview', 0, version)}
+								label={asset?.file_name ?? ''}
+								onerror={() => (sphereFailed = true)}
+							/>
+						{/key}
+					</div>
 				{:else}
 					<button
 						type="button"
@@ -872,6 +910,20 @@
 							</div>
 						{/if}
 						<div class="st-glass group">
+							{#if spherical && !sphereFailed}
+								{@const label = sphereFlat ? m.photo_as_sphere() : m.photo_as_flat()}
+								<Tooltip text={label}>
+									<button
+										type="button"
+										class="st-iconbtn st-iconbtn--sm"
+										aria-label={label}
+										aria-pressed={!sphereFlat}
+										onclick={() => setFlat(!sphereFlat)}
+									>
+										<Icon name={sphereFlat ? 'globe' : 'image'} />
+									</button>
+								</Tooltip>
+							{/if}
 							<Tooltip text={m.photo_zoom()} keys="Z">
 								<button
 									type="button"
@@ -1408,6 +1460,7 @@
 	<PhotoViewer
 		src={thumbnailUrl(id, asset?.type === 'VIDEO' ? 'preview' : 'fullsize', turn, version)}
 		alt={asset?.file_name ?? ''}
+		sphere={asSphere ? thumbnailUrl(id, 'preview', 0, version) : undefined}
 		onclose={() => (viewerOpen = false)}
 	/>
 {/if}
@@ -1538,6 +1591,7 @@
 	}
 	/* As large as the card lets it be (the card fills the window under the toolbar). */
 	.card.view .zoom img,
+	.card.view .sphere-stage,
 	.card.view .player {
 		max-height: calc(100dvh - var(--header-height) - 9rem);
 	}
@@ -1657,6 +1711,7 @@
 			background: var(--color-surface);
 		}
 		.zoom img,
+		.sphere-stage,
 		.player {
 			max-height: 50vh;
 		}
@@ -1742,6 +1797,25 @@
 		max-height: 17rem;
 		/* Only opacity: cheap, and the next key can interrupt it. */
 		animation: st-fade var(--motion-photo-swap) var(--ease-out);
+	}
+	/* A 360 degree photo: a wide window into the sphere, the flat preview under it until drawn. */
+	.sphere-stage {
+		position: relative;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		max-height: 17rem;
+		margin: 0 auto;
+	}
+	.sphere-stage img {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.card.view .sphere-stage {
+		height: calc(100dvh - var(--header-height) - 9rem);
+		aspect-ratio: auto;
 	}
 	.player {
 		display: block;

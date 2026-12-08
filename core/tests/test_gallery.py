@@ -280,6 +280,12 @@ def test_orientation_media_and_the_counts_of_what_to_do(
         ("VIDEO", 62.5, False, False, 1920),
     }
 
+    # The card shows a 360 degree photo as a sphere.
+    sphere = next(i for i, item in items.items() if item["spherical"])
+    flat = next(i for i, item in items.items() if not item["spherical"])
+    assert signed_in.get(f"/api/assets/{sphere}").json()["spherical"] is True
+    assert signed_in.get(f"/api/assets/{flat}").json()["spherical"] is False
+
     counts = signed_in.get("/api/assets/counts", params={"show": "todo"}).json()
     assert counts == {"all": 5, "todo": 4, "with": 1, "skipped": 0, "not_applicable": 0}
     landscape = signed_in.get("/api/assets/counts", params={"orientation": "landscape"}).json()

@@ -198,6 +198,8 @@
 	"error_rotate_not_supported": "Immich può ruotare solo le foto, non i video.",
 	"error_rotate_in_progress": "Questa foto è già in rotazione in background: attendi che finisca, altrimenti le rotazioni si sommerebbero.",
 	"photo_zoom": "Ingrandisci",
+	"photo_as_flat": "Mostra piatta",
+	"photo_as_sphere": "Mostra come foto 360°",
 	"photo_viewer_loading": "Caricamento…",
 	"photo_viewer_fit": "Adatta allo schermo",
 	"photo_viewer_actual": "Dimensioni reali",

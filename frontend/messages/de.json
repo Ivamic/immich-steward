@@ -198,6 +198,8 @@
 	"error_rotate_not_supported": "Immich kann nur Fotos drehen, keine Videos.",
 	"error_rotate_in_progress": "Dieses Foto wird bereits im Hintergrund gedreht: Warte, bis es fertig ist, sonst addieren sich die Drehungen.",
 	"photo_zoom": "Vergrößern",
+	"photo_as_flat": "Flach anzeigen",
+	"photo_as_sphere": "Als 360°-Foto anzeigen",
 	"photo_viewer_loading": "Wird geladen…",
 	"photo_viewer_fit": "An Bildschirm anpassen",
 	"photo_viewer_actual": "Originalgröße",

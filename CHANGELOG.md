@@ -9,6 +9,10 @@ between releases.
 
 ### Added
 
+- **360° photos as a sphere:** the card shows a 360° photo as a sphere to look around in (drag,
+  wheel, two fingers), full size too; a button shows it flat instead, and the browser remembers
+  the choice. Pressing and holding one in the gallery turns it slowly. The viewer (Photo Sphere
+  Viewer with three.js, MIT) loads with the first 360° photo only.
 - **Filter "Immich stacks"** in "Which photos" (without / with / only): the photos Immich keeps
   together in a stack. Every sync reads the stacks of Immich; the API key needs the optional
   permission `stack.read`, which a key made by the app gets at the next sign-in with the password.

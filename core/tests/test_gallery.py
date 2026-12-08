@@ -337,6 +337,50 @@ def test_immich_stacks(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     del alone
 
 
+def test_a_stack_as_one_photo(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    """With the stacks as one photo (D-312) a stack is one tile: the photo Immich shows for it
+    when it is in the filter, otherwise the first that is, with how many it stands for; the
+    months count it once, the card goes from stack to stack and lists its photos."""
+    fake_immich.permissions = [*fake_immich.permissions, "stack.read"]
+    jpeg = fake_immich.add_asset(taken="2024-05-03T10:00:00", originalFileName="a.jpg")
+    raw = fake_immich.add_asset(taken="2024-05-03T10:00:00", originalFileName="a.dng")
+    other = fake_immich.add_asset(taken="2024-05-02T10:00:00", originalFileName="b.jpg")
+    alone = fake_immich.add_asset(taken="2024-05-01T10:00:00", originalFileName="c.jpg")
+    fake_immich.stacks = [[jpeg, raw, other]]
+    sync(signed_in)
+    every = ["todo", "with", "skipped", "not_applicable"]
+
+    assert months(signed_in, show=every) == {"2024-05": 4}
+    assert months(signed_in, show=every, stacks="one") == {"2024-05": 2}
+    tiles = month(signed_in, "2024-05", show=every, stacks="one")
+    assert [(t["file_name"], t["stack_count"]) for t in tiles] == [("a.jpg", 3), ("c.jpg", None)]
+    assert all(t["stacked"] for t in month(signed_in, "2024-05", show=every)[:3])
+    assert all(t["stack_count"] is None for t in month(signed_in, "2024-05", show=every))
+
+    # The photo Immich shows has a location, the others none: the stack stands in the work
+    # filter by the first of them that has none.
+    ids = {t["file_name"]: t["id"] for t in month(signed_in, "2024-05", show=every)}
+    placed = signed_in.put(
+        f"/api/assets/{ids['a.jpg']}/location", json={"latitude": 1.0, "longitude": 2.0}
+    )
+    assert placed.status_code == 200
+    todo = month(signed_in, "2024-05", show=["todo"], stacks="one")
+    assert [(t["file_name"], t["stack_count"]) for t in todo] == [("a.dng", 2), ("c.jpg", None)]
+
+    # The card: from the stack to the next photo, and the photos of the stack.
+    card = signed_in.get(f"/api/assets/{ids['a.jpg']}", params={"show": every, "stacks": "one"})
+    assert card.json()["next_id"] == ids["c.jpg"]
+    frames = card.json()["stack"]
+    assert [(f["file_name"], f["primary"], f["has_location"]) for f in frames] == [
+        ("a.jpg", True, True),
+        ("a.dng", False, False),
+        ("b.jpg", False, False),
+    ]
+    lonely = signed_in.get(f"/api/assets/{ids['c.jpg']}").json()
+    assert lonely["stack"] == []
+    del alone
+
+
 def test_years_and_the_owner_of_a_shared_album(
     signed_in: TestClient, fake_immich: FakeImmich, library: dict[str, str]
 ) -> None:

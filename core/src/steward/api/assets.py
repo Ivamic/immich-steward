@@ -52,6 +52,7 @@ from steward.gallery import (
     album_options,
     camera_options,
     details_confirmed_ids,
+    gallery_order,
     geoclip_confident_ids,
     heatmap_cells,
     heatmap_version,
@@ -65,6 +66,7 @@ from steward.gallery import (
     presence,
     show_counts,
     similar_confident_ids,
+    stack_counts,
     year_options,
 )
 from steward.images import TURNS, UnreadableImage, turned
@@ -147,6 +149,7 @@ async def gallery_filter(
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
     order: Literal["newest", "oldest"] = "newest",
+    stacks: Literal["all", "one"] = "all",
 ) -> GalleryFilter:
     given = {
         "hinted": hinted,
@@ -184,6 +187,7 @@ async def gallery_filter(
         failed_module=failed_module or ANY_MODULE,
         failure=failure if failed_module else None,
         oldest_first=order == "oldest",
+        stacks_one=stacks == "one",
     )
 
 
@@ -282,6 +286,10 @@ class AssetItem(BaseModel):
     version: str | None = None
     # In the Immich locked folder (shown only while it is open).
     locked: bool = False
+    # In an Immich stack (D-312); with the stacks shown as one photo, how many photos of the
+    # filter this one stands for (None: stacks shown photo by photo).
+    stacked: bool = False
+    stack_count: int | None = None
 
     @classmethod
     def of(
@@ -311,6 +319,7 @@ class AssetItem(BaseModel):
             camera_model=asset.camera_model,
             version=asset.thumbhash,
             locked=asset.visibility == "locked",
+            stacked=asset.stack_id is not None,
         )
 
 
@@ -410,6 +419,18 @@ class AssetDetail(BaseModel):
     # A partner's photo (D-269): the name of whose it is. Only to look at: nothing of it can be
     # changed, and what is the partner's own (albums, history, the gallery around it) is left out.
     partner: str | None = None
+    # The photos of its Immich stack, this one too, the one Immich shows first (D-312); empty:
+    # in no stack.
+    stack: list["StackFrame"] = Field(default_factory=list)
+
+
+class StackFrame(BaseModel):
+    id: UUID
+    file_name: str
+    version: str | None
+    has_location: bool
+    # The photo Immich shows for the stack.
+    primary: bool
 
 
 class ReviewUpdate(BaseModel):
@@ -635,7 +656,12 @@ async def list_month(
     )
     personal = await account_settings.get_all(db, account.id)
     confirmed = await details_confirmed_ids(db, [a.id for a in assets], personal)
-    return [
+    counts = (
+        await stack_counts(db, account, filters, {a.stack_id for a in assets if a.stack_id})
+        if filters.stacks_one
+        else {}
+    )
+    items = [
         AssetItem.of(
             asset,
             asset.id in confident,
@@ -645,6 +671,10 @@ async def list_month(
         )
         for asset in assets
     ]
+    for item, asset in zip(items, assets, strict=True):
+        if asset.stack_id in counts:
+            item.stack_count = counts[asset.stack_id]
+    return items
 
 
 class MapBounds(BaseModel):
@@ -855,6 +885,7 @@ async def _detail(
     direction = await directions.get(db, asset.id)
     found = await db.get(AssetObjects, asset.id)
     chosen = masks.shown_groups(await account_settings.get_all(db, account.id))
+    stack = await _stack_frames(db, account, asset)
     return AssetDetail(
         id=asset.id,
         type=asset.type,
@@ -903,7 +934,31 @@ async def _detail(
             if direction
             else None
         ),
+        stack=stack,
     )
+
+
+async def _stack_frames(db: DbDep, account: Account, asset: Asset) -> list[StackFrame]:
+    """The photos of the asset's stack the account sees (the archive and the open locked folder
+    too), the one Immich shows first, then in the gallery order."""
+    if asset.stack_id is None:
+        return []
+    every = GalleryFilter(archive="with", locked_folder="with")
+    frames = await db.scalars(
+        select(Asset)
+        .where(*every.conditions(account), Asset.stack_id == asset.stack_id)
+        .order_by(Asset.stack_primary.desc(), *gallery_order())
+    )
+    return [
+        StackFrame(
+            id=frame.id,
+            file_name=frame.original_file_name,
+            version=frame.thumbhash,
+            has_location=frame.latitude is not None,
+            primary=frame.stack_primary,
+        )
+        for frame in frames
+    ]
 
 
 @router.get("/{asset_id}")

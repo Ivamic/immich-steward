@@ -149,6 +149,9 @@ class GalleryFilter:
     # The order of the gallery: oldest first instead of newest first (D-233). Not a condition:
     # only how the photos are listed and paged through.
     oldest_first: bool = False
+    # An Immich stack as one photo, as Immich shows it (D-312): the photo it shows for the stack
+    # when that one is in the filter, otherwise the first one in the gallery order that is.
+    stacks_one: bool = False
 
     def mark(self, name: str) -> ColumnElement[bool]:
         """SQL: the photo has the mark. The hints are of photos without a location only."""
@@ -175,7 +178,15 @@ class GalleryFilter:
             return latest_run_failed(module, self.failure)
         raise ValueError(name)
 
-    def conditions(self, account: Account) -> list[ColumnElement[bool]]:
+    def conditions(self, account: Account, *, collapsed: bool = True) -> list[ColumnElement[bool]]:
+        """SQL: the photos of the filter; with `stacks_one` (unless not `collapsed`) one photo of
+        each stack."""
+        result = self._conditions(account)
+        if self.stacks_one and collapsed:
+            result.append(_stack_representative(result, self.oldest_first))
+        return result
+
+    def _conditions(self, account: Account) -> list[ColumnElement[bool]]:
         result: list[ColumnElement[bool]] = [
             Asset.account_id == account.id,
             Asset.is_trashed.is_(False),
@@ -227,6 +238,48 @@ class GalleryFilter:
                 marked = self.mark(name)
                 result.append(marked if self.marks[name] == "only" else ~marked)
         return result
+
+
+def _stack_representative(
+    conditions: list[ColumnElement[bool]], oldest_first: bool
+) -> ColumnElement[bool]:
+    """SQL: not in a stack, or the one photo standing for its stack among those of the filter:
+    the photo Immich shows for it, else the first in the gallery order. Ranked among the photos
+    of stacks alone, so that a library with few stacks pays little for it."""
+    ranked = (
+        select(
+            Asset.id.label("id"),
+            func.row_number()
+            .over(
+                partition_by=Asset.stack_id,
+                order_by=(Asset.stack_primary.desc(), *gallery_order(oldest_first)),
+            )
+            .label("rank"),
+        )
+        .where(*conditions, Asset.stack_id.is_not(None))
+        .subquery("stack_ranked")
+    )
+    return or_(
+        Asset.stack_id.is_(None),
+        Asset.id.in_(select(ranked.c.id).where(ranked.c.rank == 1)),
+    )
+
+
+async def stack_counts(
+    db: AsyncSession, account: Account, gallery_filter: GalleryFilter, stack_ids: set[UUID]
+) -> dict[UUID, int]:
+    """How many photos of the filter each stack has: the number on the tile standing for it."""
+    if not stack_ids:
+        return {}
+    rows = await db.execute(
+        select(Asset.stack_id, func.count())
+        .where(
+            *gallery_filter.conditions(account, collapsed=False),
+            Asset.stack_id.in_(stack_ids),
+        )
+        .group_by(Asset.stack_id)
+    )
+    return {stack_id: count for stack_id, count in rows if stack_id is not None}
 
 
 def _show_condition(category: ShowCategory) -> ColumnElement[bool]:

@@ -136,7 +136,9 @@ describe('the modes of the app (D-254)', () => {
 		expect(viewed).toEqual({
 			...viewFilter,
 			marks: { ...viewFilter.marks, people: 'without' },
-			cameras: ['Canon|EOS']
+			cameras: ['Canon|EOS'],
+			// A link shows a stack as one photo only when it says so.
+			stacks: 'all'
 		});
 		expect(activeFilters(viewed, 'view')).toBe(2);
 		expect(activeFilters(viewFilter, 'view')).toBe(0);
@@ -168,6 +170,15 @@ describe('the modes of the app (D-254)', () => {
 		expect(archived.archived).toBe('with');
 		expect(archived.locked_folder).toBe('with');
 		expect(archived.show).toEqual([...SHOW_CATEGORIES]);
+	});
+
+	it('shows a stack as one photo in View, every photo in Work (D-312)', () => {
+		const view = (query: string) => filterFromUrl(new URLSearchParams(query), 'view').stacks;
+		expect(view('')).toBe('one');
+		expect(view(filterToUrl(viewFilter))).toBe('one');
+		expect(view(filterToUrl({ ...viewFilter, stacks: 'all' }))).toBe('all');
+		expect(filterFromUrl(new URLSearchParams(filterToUrl(viewFilter)), 'work').stacks).toBe('all');
+		expect(filterFromUrl(new URLSearchParams(''), 'work').stacks).toBe('all');
 	});
 });
 

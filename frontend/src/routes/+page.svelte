@@ -450,6 +450,8 @@
 				{:else}
 					<ViewControls
 						view={accountSettings.values}
+						stacks={mode.viewing ? filter.stacks : undefined}
+						onstacks={(stacks) => changeFilter({ ...filter, stacks })}
 						onchange={(change) => accountSettings.change(change)}
 					/>
 				{/if}
@@ -551,6 +553,8 @@
 		<ViewControls
 			view={accountSettings.values}
 			stacked
+			stacks={mode.viewing ? filter.stacks : undefined}
+			onstacks={(stacks) => changeFilter({ ...filter, stacks })}
 			onchange={(change) => accountSettings.change(change)}
 		/>
 	</BottomSheet>

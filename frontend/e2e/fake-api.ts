@@ -16,6 +16,11 @@ export interface FakePhoto {
 	spherical?: boolean;
 	/** In an Immich stack. */
 	stacked?: boolean;
+	/** The Immich stack it is in, and whether it is the stack's primary photo (D-312). */
+	stack?: string;
+	primary?: boolean;
+	/** Its location, when it has one. */
+	location?: { lat: number; lon: number };
 	/** Other fields of the gallery item, such as the hints. */
 	fields?: Record<string, unknown>;
 }
@@ -24,7 +29,7 @@ const CAMERAS = ['Canon|EOS R6', 'Apple|iPhone 15'];
 
 /** Three months of photos, one a day at noon, newest first: every third one with people, every
  * tenth a video and as many Live Photos and panoramas, every fifteenth a 360° photo, the cameras
- * taking turns; every eighth in an Immich stack. */
+ * taking turns; every eighth with the one after it in an Immich stack, the first its primary. */
 export function library(): FakePhoto[] {
 	const photos: FakePhoto[] = [];
 	for (const [month, days] of [
@@ -44,7 +49,9 @@ export function library(): FakePhoto[] {
 				height: n % 10 === 6 ? 2000 : n % 15 === 7 ? 3000 : n % 4 === 0 ? 4000 : 3000,
 				live: n % 10 === 4,
 				spherical: n % 15 === 7,
-				stacked: n % 8 === 5
+				stacked: n % 8 === 5 || n % 8 === 6,
+				stack: n % 8 === 5 ? `s${n}` : n % 8 === 6 ? `s${n - 1}` : undefined,
+				primary: n % 8 === 5
 			});
 		}
 	}
@@ -80,8 +87,18 @@ const SETTINGS = {
 };
 
 /** The photos the filter of the address keeps: the type, the cameras, people, the stacks,
- * orientation. */
+ * orientation; with `stacks=one` a stack only by its primary, or the first other photo kept. */
 function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
+	const kept = matching(photos, params);
+	if (params.get('stacks') !== 'one') return kept;
+	const shown = new Map<string, FakePhoto>();
+	for (const p of kept)
+		if (p.stack && (!shown.has(p.stack) || (p.primary && !shown.get(p.stack)!.primary)))
+			shown.set(p.stack, p);
+	return kept.filter((p) => !p.stack || shown.get(p.stack) === p);
+}
+
+function matching(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 	const type = params.get('type');
 	const cameras = params.getAll('camera');
 	const people = params.get('people');
@@ -100,14 +117,15 @@ function filtered(photos: FakePhoto[], params: URLSearchParams): FakePhoto[] {
 	);
 }
 
-function item(p: FakePhoto) {
+function item(p: FakePhoto, photos: FakePhoto[] = [], params?: URLSearchParams) {
 	const [make, model] = p.camera.split('|');
+	const counted = params?.get('stacks') === 'one' && p.stack;
 	return {
 		id: p.id,
 		local_taken_at: p.local_taken_at,
 		type: p.type,
 		file_name: `${p.id.slice(-4)}.jpg`,
-		has_location: false,
+		has_location: Boolean(p.location),
 		geoclip_confident: false,
 		similar_confident: false,
 		details_confirmed: false,
@@ -120,20 +138,25 @@ function item(p: FakePhoto) {
 		camera_make: make,
 		camera_model: model,
 		version: null,
+		stacked: Boolean(p.stack),
+		stack_count: counted
+			? matching(photos, params!).filter((other) => other.stack === p.stack).length
+			: null,
 		...p.fields
 	};
 }
 
 // A grey square: what a tile shows.
 /** The photo as its card asks for it: the item and what the card adds, all empty. */
-function detail(p: FakePhoto) {
+function detail(p: FakePhoto, photos: FakePhoto[]) {
+	const frames = p.stack ? photos.filter((other) => other.stack === p.stack) : [];
 	return {
 		...item(p),
 		taken_at: null,
 		time_zone: null,
 		lens_model: null,
-		latitude: null,
-		longitude: null,
+		latitude: p.location?.lat ?? null,
+		longitude: p.location?.lon ?? null,
 		city: null,
 		state: null,
 		country: null,
@@ -142,7 +165,16 @@ function detail(p: FakePhoto) {
 		location_history: [],
 		can_undo: false,
 		previous_id: null,
-		next_id: null
+		next_id: null,
+		stack: frames
+			.sort((a, b) => Number(b.primary ?? false) - Number(a.primary ?? false))
+			.map((frame) => ({
+				id: frame.id,
+				file_name: `${frame.id.slice(-4)}.jpg`,
+				version: null,
+				has_location: Boolean(frame.location),
+				primary: frame.primary ?? false
+			}))
 	};
 }
 
@@ -228,7 +260,7 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 			const month = params.get('month');
 			const items = filtered(photos, params)
 				.filter((p) => p.local_taken_at.startsWith(month!))
-				.map(item);
+				.map((p) => item(p, photos, params));
 			if (params.get('order') === 'oldest') items.reverse();
 			return json(route, items);
 		}
@@ -237,7 +269,26 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
 		if (asset) {
 			const p = photos.find((photo) => photo.id === asset[1]);
-			return p ? json(route, detail(p)) : json(route, { code: 'not_found' }, 404);
+			return p ? json(route, detail(p, photos)) : json(route, { code: 'not_found' }, 404);
+		}
+		// A place for several photos, kept off those that have one unless overwriting.
+		if (path === '/api/selection/location' && method === 'POST') {
+			const body = route.request().postDataJSON() as {
+				ids: string[];
+				latitude: number;
+				longitude: number;
+				overwrite: boolean;
+			};
+			let written = 0;
+			let skipped = 0;
+			for (const p of photos.filter((photo) => body.ids.includes(photo.id))) {
+				if (p.location && !body.overwrite) skipped++;
+				else {
+					p.location = { lat: body.latitude, lon: body.longitude };
+					written++;
+				}
+			}
+			return json(route, { batch_id: 'b1', written, skipped_located: skipped });
 		}
 		return json(route, { code: 'not_found' }, 404);
 	});

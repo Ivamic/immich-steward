@@ -182,6 +182,8 @@ export interface GalleryFilter {
 	failure: string | null;
 	/** How the gallery lists the photos: the newest or the oldest first (D-233). */
 	order: GalleryOrder;
+	/** An Immich stack as one photo, as Immich shows it, or every photo of it (D-312). */
+	stacks: 'one' | 'all';
 }
 
 export type GalleryOrder = 'newest' | 'oldest';
@@ -198,6 +200,16 @@ export interface MonthBucket {
 	/** Photos of each day of the month that has any, in the gallery order (cores before 0.7.0:
 	 * none). */
 	days?: number[];
+}
+
+/** A photo of an Immich stack, in the card of one of them (D-312). */
+export interface StackFrame {
+	id: string;
+	file_name: string;
+	version: string | null;
+	has_location: boolean;
+	/** The photo Immich shows for the stack. */
+	primary: boolean;
 }
 
 export interface AssetItem {
@@ -229,6 +241,10 @@ export interface AssetItem {
 	version: string | null;
 	/** In the Immich locked folder (shown only while it is open; absent: older core). */
 	locked?: boolean;
+	/** In an Immich stack (D-312); with the stacks shown as one photo, how many photos of the
+	 * filter this one stands for. */
+	stacked?: boolean;
+	stack_count?: number | null;
 }
 
 export type NearbyLevel = 'same_camera' | 'other_camera';
@@ -276,6 +292,7 @@ export function filterParams(filter: GalleryFilter): URLSearchParams {
 		}
 	}
 	if (filter.order === 'oldest') params.set('order', 'oldest');
+	if (filter.stacks === 'one') params.set('stacks', 'one');
 	return params;
 }
 
@@ -360,6 +377,8 @@ export interface AssetDetail {
 	spherical?: boolean;
 	/** A Live Photo: its moving part plays from `videoUrl` (D-311). */
 	live?: boolean;
+	/** The photos of its Immich stack, this one too, the one Immich shows first (D-312). */
+	stack?: StackFrame[];
 	id: string;
 	type: string;
 	file_name: string;

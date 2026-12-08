@@ -181,9 +181,25 @@
 					<div class="grid">
 						{#each dayItems as item (item.id)}
 							{@const work = photoWork(item.id)}
-							{@const marked = item.locked || (item.has_location && locationIsRare)}
+							{@const stack = item.stack_count && item.stack_count > 1 ? item.stack_count : 0}
+							{@const marked = item.locked || (item.has_location && locationIsRare) || item.stacked}
 							<!-- Bottom right, on the tiles that have something to show there. -->
 							{#snippet marks()}
+								{#if item.stacked}
+									<!-- An Immich stack (D-312): as one photo, with how many it stands for;
+									     photo by photo, each marked. -->
+									{@const label = stack ? m.tile_stack({ count: stack }) : m.tile_stacked()}
+									<span
+										class="st-tile-marker stack"
+										class:counted={stack > 0}
+										role="img"
+										aria-label={label}
+										title={label}
+									>
+										<Icon name="layers" size={14} strokeWidth={2.25} />
+										{#if stack}<span class="stack-count">{stack}</span>{/if}
+									</span>
+								{/if}
 								{#if item.locked}
 									<span
 										class="st-tile-marker locked"
@@ -363,6 +379,21 @@
 	}
 	.location {
 		color: var(--moss-600);
+	}
+	/* An Immich stack: dark, as the count of hints ("+N"), not a hint itself. */
+	.stack {
+		color: var(--gray-0);
+		background: oklch(0.2 0 0 / 0.72);
+	}
+	.stack.counted {
+		display: inline-flex;
+		gap: 3px;
+		width: auto;
+		padding: 0 6px 0 5px;
+		border-radius: var(--radius-full);
+		font-size: var(--text-xs);
+		font-weight: var(--weight-semibold);
+		font-variant-numeric: tabular-nums;
 	}
 	.placeholder {
 		position: relative;

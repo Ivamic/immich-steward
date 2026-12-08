@@ -74,6 +74,10 @@ filtered, the default) and **only** (show only these photos).
   gets it when you sign in with your password again, to a key you made yourself add it in Immich
   (Account Settings → API Keys). Without it the hint of the filter says so and no photo is in a
   stack.
+  In the mode **View** a stack is one tile, as in Immich: its primary photo (or the first one the
+  filter keeps) with the count of its photos in the corner. **View → Immich stacks** switches
+  between **As one** and **Every photo**. In the mode **Work** every photo of a stack is its own
+  tile with the stack mark, because each one has its own location to check.
 - **Place** (View): all photos, only those with a location, or only those without one.
 - **Service**: **Archive** and **Locked folder** (the latter while the
   [locked folder](#the-locked-folder) is open): without them, with the other photos, or only
@@ -424,6 +428,11 @@ the choice. Pressing and holding a 360° photo in the gallery turns it slowly, o
 
 A Live Photo has a button with its mark (a dashed circle around ▶) beside **Enlarge**: it plays
 the moving part of the photo, muted, over the photo, which comes back when it ends.
+
+A photo in an Immich stack shows the photos of the stack in a row below it, the open one
+outlined and the one Immich shows first marked 1; each opens its card. When the open photo has a
+location and some photos of the stack have none, **Save this place for N more photos of the
+stack** writes it to those, as a location for several chosen photos does; the others keep theirs.
 
 The details below the photo show when it was taken, the camera, its albums, its
 [group](#groups) with a link, whether it is marked as showing no sign of a place (by you or by the

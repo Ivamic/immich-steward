@@ -21,6 +21,7 @@
 		rotateInImmich,
 		runModule,
 		setReview,
+		setSelectionLocation,
 		thumbnailUrl,
 		undoLocation,
 		videoUrl,
@@ -51,7 +52,7 @@
 	import { atPhoto, filterFromUrl, filterToUrl, timelineAt } from '#lib/gallery/filter.js';
 	import { mode } from '#lib/mode.svelte.js';
 	import SelectionLocation from '#lib/gallery/SelectionLocation.svelte';
-	import { galleryChanges } from '#lib/gallery/selection.svelte.js';
+	import { galleryChanged, galleryChanges } from '#lib/gallery/selection.svelte.js';
 	import KeysDialog from '#lib/KeysDialog.svelte';
 	import GeocoderSearch from '#lib/map/GeocoderSearch.svelte';
 	import MapView from '#lib/map/MapView.svelte';
@@ -241,6 +242,36 @@
 	// A video plays in the card. It is not turned: Immich cannot save that, and the card alone
 	// gains nothing from it.
 	const playable = $derived(asset?.type === 'VIDEO');
+	// The photos of its Immich stack (D-312): the others without a location can take this one's.
+	const stack = $derived(asset?.stack ?? []);
+	const stackUnplaced = $derived(stack.filter((f) => f.id !== id && !f.has_location));
+	let stackSaving = $state(false);
+	let stackSaved = $state<number | null>(null);
+	$effect(() => {
+		void id;
+		stackSaved = null;
+	});
+
+	async function placeTheStack() {
+		if (!asset || asset.latitude == null || asset.longitude == null) return;
+		stackSaving = true;
+		try {
+			const ids = stackUnplaced.map((f) => f.id);
+			const done = await setSelectionLocation(
+				ids,
+				{ lat: asset.latitude, lon: asset.longitude },
+				false
+			);
+			stackSaved = done.written;
+			galleryChanged();
+			asset = await getAsset(id, filter);
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			stackSaving = false;
+		}
+	}
+
 	// A Live Photo: its moving part plays over the photo, from its button (D-311).
 	const live = $derived(asset?.live === true && asset.type === 'IMAGE');
 	let moving = $state(false);
@@ -978,6 +1009,49 @@
 					</div>
 				{/if}
 			</figure>
+			{#if stack.length > 1}
+				<!-- Its Immich stack (D-312): the photos glued to it, each opens its card. -->
+				<section class="stack" aria-label={m.photo_stack({ count: stack.length })}>
+					<h3>
+						<Icon name="layers" size={14} />
+						{m.photo_stack({ count: stack.length })}
+					</h3>
+					<div class="frames">
+						{#each stack as frame (frame.id)}
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved -->
+							<a
+								href={resolve(`/photo/[id]${stepQuery}`, { id: frame.id })}
+								class:current={frame.id === id}
+								aria-current={frame.id === id ? 'page' : undefined}
+								title={frame.primary
+									? `${frame.file_name} · ${m.photo_stack_primary()}`
+									: frame.file_name}
+							>
+								<img
+									src={thumbnailUrl(frame.id, 'thumbnail', 0, frame.version)}
+									alt={frame.file_name}
+								/>
+								{#if frame.primary}<span class="primary" aria-hidden="true">1</span>{/if}
+							</a>
+						{/each}
+					</div>
+					{#if asset?.latitude != null && stackUnplaced.length && partner === null}
+						<button
+							type="button"
+							class="st-btn st-btn--sm"
+							title={m.photo_stack_place_hint()}
+							disabled={stackSaving}
+							onclick={placeTheStack}
+						>
+							<Icon name="map-pin" size={14} />
+							{m.photo_stack_place({ count: stackUnplaced.length })}
+						</button>
+					{/if}
+					{#if stackSaved}<p class="stack-saved" role="status">
+							{m.photo_stack_placed({ count: stackSaved })}
+						</p>{/if}
+				</section>
+			{/if}
 		{/snippet}
 
 		<div class="card" class:show-info={tab === 'info'} class:view={looking}>
@@ -1838,6 +1912,69 @@
 		max-height: 17rem;
 		/* Only opacity: cheap, and the next key can interrupt it. */
 		animation: st-fade var(--motion-photo-swap) var(--ease-out);
+	}
+	/* The photos of its Immich stack, under the photo. */
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
+		margin-top: var(--space-2);
+	}
+	.stack h3 {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1-5);
+		margin: 0;
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+		color: var(--color-text-muted);
+	}
+	.frames {
+		display: flex;
+		gap: var(--space-1-5);
+		overflow-x: auto;
+		padding: 2px;
+	}
+	.frames a {
+		position: relative;
+		flex: none;
+		width: 48px;
+		height: 48px;
+		border-radius: var(--radius-sm);
+		overflow: hidden;
+		background: var(--color-skeleton);
+	}
+	.frames a.current {
+		box-shadow:
+			0 0 0 2px var(--color-bg),
+			0 0 0 4px var(--color-accent);
+	}
+	.frames img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.frames .primary {
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		display: grid;
+		place-items: center;
+		min-width: 14px;
+		height: 14px;
+		border-radius: var(--radius-full);
+		background: oklch(0.2 0 0 / 0.72);
+		color: var(--gray-0);
+		font-size: 10px;
+		font-weight: var(--weight-semibold);
+	}
+	.stack .st-btn {
+		align-self: flex-start;
+	}
+	.stack-saved {
+		margin: 0;
+		font-size: var(--text-sm);
+		color: var(--color-text-muted);
 	}
 	/* The moving part of a Live Photo, over the photo while it plays. */
 	.motion {

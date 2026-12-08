@@ -31,11 +31,17 @@ export const defaultFilter: GalleryFilter = {
 	marks: noMarks(),
 	failed_module: ANY_MODULE,
 	failure: null,
-	order: 'newest'
+	order: 'newest',
+	stacks: 'all'
 };
 
-/** The gallery of the mode "view" (D-254): the whole library, without the filters of the work. */
-export const viewFilter: GalleryFilter = { ...defaultFilter, show: [...SHOW_CATEGORIES] };
+/** The gallery of the mode "view" (D-254): the whole library, without the filters of the work,
+ * an Immich stack as one photo (D-312). */
+export const viewFilter: GalleryFilter = {
+	...defaultFilter,
+	show: [...SHOW_CATEGORIES],
+	stacks: 'one'
+};
 
 /** Where the filter is used: the gallery in a mode of the app, or the map, which shows the
  * located photos alone and so none of the work on places (D-289). */
@@ -76,7 +82,8 @@ export function placeOf(show: readonly ShowCategory[]): Place {
  * came from the mode "work". The map keeps the groups: it does not filter by them, and a photo
  * opened from it goes on in the gallery's. */
 export function forMode(filter: GalleryFilter, mode: FilterMode): GalleryFilter {
-	if (mode === 'work') return filter;
+	// The work is on each photo: the photos of a stack are marked, never joined (D-312).
+	if (mode === 'work') return { ...filter, stacks: 'all' };
 	const marks = { ...filter.marks };
 	for (const mark of WORK_MARKS) marks[mark] = 'with';
 	return {
@@ -101,7 +108,10 @@ export function filterFromUrl(
 ): GalleryFilter {
 	// Kept in a fixed order, so that equal filters give equal URLs.
 	const show = SHOW_CATEGORIES.filter((category) => params.getAll('show').includes(category));
-	return forMode(fromUrl(params, show.length ? show : defaultFilterOf(mode).show), mode);
+	const filter = fromUrl(params, show.length ? show : defaultFilterOf(mode).show);
+	// An address without a filter is the mode's own gallery: its way with stacks too.
+	if (!show.length && !params.get('stacks')) filter.stacks = defaultFilterOf(mode).stacks;
+	return forMode(filter, mode);
 }
 
 function fromUrl(
@@ -128,7 +138,8 @@ function fromUrl(
 		marks,
 		failed_module: (marks.failed !== 'with' && module) || ANY_MODULE,
 		failure: marks.failed !== 'with' && module ? params.get('failure') : null,
-		order: oneOf(params.get('order'), ['newest', 'oldest'] as const, defaultFilter.order)
+		order: oneOf(params.get('order'), ['newest', 'oldest'] as const, defaultFilter.order),
+		stacks: oneOf(params.get('stacks'), ['one', 'all'] as const, 'all')
 	};
 }
 

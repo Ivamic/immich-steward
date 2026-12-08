@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   How the gallery shows its photos (D-301): the size of the tiles in five steps, their shape
-  (square or 4:3) and how the photo sits in them (fill, cropped, or fit, whole). In the row over
+  (square or 4:3) and how the photo sits in them (fill, cropped, or fit, whole); in the mode
+  "View", an Immich stack as one photo or every photo (D-312, a part of the filter). In the row over
   the gallery on a wide screen; `stacked`, one under another with their names, in a sheet on a
   phone.
 -->
@@ -18,12 +19,22 @@
 	let {
 		view,
 		stacked = false,
+		stacks,
+		onstacks,
 		onchange
 	}: {
 		view: View;
 		stacked?: boolean;
+		/** Immich stacks as one photo or every photo (D-312); left out where the gallery does not
+		 * join them (the mode "Work"). */
+		stacks?: 'one' | 'all';
+		onstacks?: (stacks: 'one' | 'all') => void;
 		onchange: (change: Partial<View>) => void;
 	} = $props();
+	const stackWays = [
+		['one', m.gallery_view_stacks_one, m.gallery_view_stacks_one_hint],
+		['all', m.gallery_view_stacks_all, m.gallery_view_stacks_all_hint]
+	] as const;
 
 	const shapes = [
 		['square', m.gallery_view_square],
@@ -96,6 +107,22 @@
 			{/each}
 		</div>
 	</div>
+	{#if stacks && onstacks}
+		<div class="field">
+			{#if stacked}<span class="name" aria-hidden="true">{m.gallery_view_stacks()}</span>{/if}
+			<div class="st-seg" role="radiogroup" aria-label={m.gallery_view_stacks()}>
+				{#each stackWays as [value, label, hint] (value)}
+					<button
+						type="button"
+						role="radio"
+						aria-checked={stacks === value}
+						title={hint()}
+						onclick={() => onstacks(value)}>{label()}</button
+					>
+				{/each}
+			</div>
+		</div>
+	{/if}
 </div>
 
 <style>

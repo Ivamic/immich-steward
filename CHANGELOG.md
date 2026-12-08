@@ -12,6 +12,11 @@ between releases.
 - **Download and Open in Immich** for the chosen photos: one photo comes as its original file,
   several as one ZIP made by Immich (the API key needs `asset.download`; without it the button
   says so). In the mode "View" they stand beside "Add to album", in "Work" under "⋯".
+- **An Immich stack as one photo:** in the mode "View" a stack is one tile, its primary photo
+  (or the first one the filter keeps) with the count of its photos, as Immich shows it; "View"
+  also offers "Every photo". In "Work" every photo of a stack is there, marked, never joined.
+  The card of a photo in a stack shows its photos in a row, and when the open photo has a
+  location it offers to save it for the photos of the stack that have none.
 - **Live Photos move:** the card plays the moving part from a button with the Live mark, and
   pressing and holding one in the gallery plays it once, muted.
 - **360° photos as a sphere:** the card shows a 360° photo as a sphere to look around in (drag,

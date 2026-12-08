@@ -61,6 +61,16 @@ test.describe('on a wide screen', () => {
 		await size.fill('4');
 		await expect.poll(async () => (await firstRow(page)).columns).toBeLessThan(before.columns);
 
+		// The squares at the ends step it: at the largest, only the smaller one does.
+		const larger = page.getByRole('button', { name: 'Larger', exact: true });
+		const smaller = page.getByRole('button', { name: 'Smaller', exact: true });
+		await expect(larger).toBeDisabled();
+		await smaller.click();
+		await expect(size).toHaveValue('3');
+		await expect(larger).toBeEnabled();
+		await larger.click();
+		await expect(size).toHaveValue('4');
+
 		await page
 			.getByRole('radiogroup', { name: 'Tile shape' })
 			.getByRole('radio', { name: '4:3' })

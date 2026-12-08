@@ -600,17 +600,20 @@
 	/* The room the panel leaves (basis 0): taken from its content, the width of the thumbnails as
 	   Immich sends them asked for several screens and squeezed the panel to a strip. */
 	.main {
+		/* On the left, room for the circle that chooses a day (in the margin, D-303) and a gap
+		   from the filter panel. */
+		--gutter-start: calc(var(--space-6) + var(--space-2));
 		flex: 1 1 0;
 		min-width: 0;
-		padding-inline: var(--space-6);
+		padding-inline: var(--gutter-start) var(--space-6);
 	}
 	/* Over the gallery, under the header: the type and the order, then the filters on. */
 	.bars {
 		position: sticky;
 		top: calc(var(--header-height) + var(--border-width));
 		z-index: var(--z-sticky);
-		margin-inline: calc(var(--space-6) * -1);
-		padding-inline: var(--space-6) 4rem;
+		margin-inline: calc(var(--gutter-start) * -1) calc(var(--space-6) * -1);
+		padding-inline: var(--gutter-start) 4rem;
 		border-bottom: var(--border-width) solid var(--color-border);
 		background: var(--color-bg);
 	}
@@ -662,6 +665,7 @@
 	/* A phone: the filters, the type and the order in one row, the edges narrower (D-276). */
 	@media (max-width: 40rem) {
 		.main {
+			--gutter-start: var(--space-3);
 			padding-inline: var(--space-3);
 		}
 		.bars {

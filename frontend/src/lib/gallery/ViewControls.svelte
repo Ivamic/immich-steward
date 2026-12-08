@@ -29,6 +29,10 @@
 		['square', m.gallery_view_square],
 		['4:3', m.gallery_view_43]
 	] as const;
+	const last = TILE_SIZES.length - 1;
+	/** A step smaller (-1) or larger (+1), within the steps. */
+	const stepBy = (by: number) =>
+		onchange({ gallery_tile_size: Math.min(last, Math.max(0, view.gallery_tile_size + by)) });
 	const fits = [
 		['cover', m.gallery_view_cover, m.gallery_view_cover_hint],
 		['contain', m.gallery_view_contain, m.gallery_view_contain_hint]
@@ -36,20 +40,35 @@
 </script>
 
 <div class="controls" class:stacked>
-	<label class="size" title={m.gallery_view_size()}>
+	<div class="size" title={m.gallery_view_size()}>
 		{#if stacked}<span class="name">{m.gallery_view_size()}</span>{/if}
-		<span class="small" aria-hidden="true"></span>
+		<!-- The squares at the ends: a step smaller or larger. -->
+		<button
+			type="button"
+			class="end"
+			aria-label={m.gallery_view_smaller()}
+			title={m.gallery_view_smaller()}
+			disabled={view.gallery_tile_size <= 0}
+			onclick={() => stepBy(-1)}><span class="small"></span></button
+		>
 		<input
 			type="range"
 			min="0"
-			max={TILE_SIZES.length - 1}
+			max={last}
 			step="1"
 			value={view.gallery_tile_size}
 			aria-label={m.gallery_view_size()}
 			oninput={(e) => onchange({ gallery_tile_size: Number(e.currentTarget.value) })}
 		/>
-		<span class="large" aria-hidden="true"></span>
-	</label>
+		<button
+			type="button"
+			class="end"
+			aria-label={m.gallery_view_larger()}
+			title={m.gallery_view_larger()}
+			disabled={view.gallery_tile_size >= last}
+			onclick={() => stepBy(1)}><span class="large"></span></button
+		>
+	</div>
 	<div class="field">
 		{#if stacked}<span class="name" aria-hidden="true">{m.gallery_view_shape()}</span>{/if}
 		<div class="st-seg" role="radiogroup" aria-label={m.gallery_view_shape()}>
@@ -97,7 +116,31 @@
 		width: 6rem;
 		accent-color: var(--color-accent);
 	}
-	/* A small and a large square at the ends of the slider. */
+	/* A small and a large square at the ends of the slider: buttons a step smaller or larger. */
+	.end {
+		display: inline-grid;
+		place-items: center;
+		min-width: 24px;
+		min-height: 24px;
+		padding: 0;
+		border: none;
+		border-radius: var(--radius-sm);
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+	.end:hover:not(:disabled) {
+		color: var(--color-text);
+		background: var(--color-surface-hover);
+	}
+	.end:disabled {
+		opacity: 0.4;
+		cursor: default;
+	}
+	.stacked .end {
+		min-width: 44px;
+		min-height: 44px;
+	}
 	.small,
 	.large {
 		flex-shrink: 0;

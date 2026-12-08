@@ -75,10 +75,36 @@
 .st-headmenu__row {
 	margin: 0 var(--space-2) var(--space-1);
 }
+.st-menu.st-headmenu__panel {
+	/* Down to the bottom of the screen at most, scrolled inside. */
+	max-height: calc(100dvh - var(--header-height) - var(--space-2));
+}
+/* The account on top, as at the end of a wide header (AccountMenu). */
 .st-headmenu__user {
+	display: flex;
+	align-items: center;
+	gap: var(--space-2);
+	padding: var(--space-1-5) var(--space-2);
+	font-size: var(--text-sm);
+	font-weight: var(--weight-medium);
+}
+.st-headmenu__user > span:last-child {
+	min-width: 0;
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
+}
+/* The first letter of the account in a circle. */
+.st-avatar {
+	display: inline-grid;
+	place-items: center;
+	flex-shrink: 0;
+	width: 26px;
+	height: 26px;
+	border-radius: var(--radius-full);
+	background: var(--color-accent-subtle);
+	color: var(--color-accent-text);
+	font-weight: var(--weight-semibold);
 }
 @media (max-width: 72rem) {
 	.st-header--menu .st-header__wide {

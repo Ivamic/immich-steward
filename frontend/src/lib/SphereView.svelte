@@ -1,10 +1,10 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- A 360 degree photo as a sphere to look around in (Photo Sphere Viewer, D-305): dragged or
      turned by the arrows of a touch, zoomed by the wheel or two fingers. `spin` turns it slowly by
-     itself; `still` takes no input (the quick look of a long press: the pointer is still down).
-     The viewer and three.js load on the first sphere only. The picture starts with `src` and
-     changes to `full` once that arrives, where it stood. Until the sphere is drawn, whatever is
-     under it shows (the thumbnail). -->
+     itself until the user turns or zooms it; `still` takes no input (the quick look of a long
+     press: the pointer is still down). The viewer and three.js load on the first sphere only.
+     The picture starts with `src` and changes to `full` once that arrives, where it stood. Until
+     the sphere is drawn, whatever is under it shows (the thumbnail). -->
 <script lang="ts">
 	import type { Viewer } from '@photo-sphere-viewer/core';
 	import { onDestroy } from 'svelte';
@@ -64,7 +64,8 @@
 									autorotate.AutorotatePlugin,
 									{
 										autostartDelay: 0,
-										autostartOnIdle: !start.still,
+										// Stops for good once the user turns or zooms it.
+										autostartOnIdle: false,
 										autorotateSpeed: SPIN,
 										autorotatePitch: 0
 									}

@@ -340,7 +340,7 @@
 	"asset_nearby_same": "Une photo avec lieu a été prise à moins de {minutes} min avec le même appareil",
 	"asset_nearby_other": "Une photo avec lieu a été prise à moins de {minutes} min avec un autre appareil",
 	"photo_tab_place": "Lieu",
-	"photo_tab_info": "Photo et détails",
+	"photo_tab_info": "Détails",
 	"photo_details": "Détails",
 	"photo_keys": "Raccourcis clavier",
 	"photo_timeline": "Dans la chronologie",

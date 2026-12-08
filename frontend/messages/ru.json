@@ -340,7 +340,7 @@
 	"asset_nearby_same": "В пределах {minutes} мин той же камерой снято фото с местом",
 	"asset_nearby_other": "В пределах {minutes} мин другой камерой снято фото с местом",
 	"photo_tab_place": "Выбор места",
-	"photo_tab_info": "Фото и сведения",
+	"photo_tab_info": "Сведения",
 	"photo_details": "Сведения о фото",
 	"photo_keys": "Клавиши",
 	"photo_timeline": "В хронологии",

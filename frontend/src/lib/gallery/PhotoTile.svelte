@@ -1,16 +1,16 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   A photo in a grid, the same wherever there is one (D-299). The kind of media is told by the
-  edge of the tile, not by an icon: a video by a dark strip along the bottom with ▶ and its
-  length, a Live Photo by a thin white frame inside, a panorama by dark sides, a 360° photo by
-  dark sides with "360°" on the right one.
+  edge of the tile: a video by a dark strip along the bottom with ▶ and its length, a panorama
+  by dark sides, a 360° photo by dark sides too. A Live Photo and a 360° photo also get the
+  mark Immich gives them, top right (D-307): a dashed circle around ▶, an arrow around.
   The edge belongs to the tile, not to the picture, so it stays put whether the picture fills
   the tile or fits in it.
 
   Each corner has one job, and a marker is drawn only for the exception, what most photos of
   the view do not have:
     top left      the check that chooses the photo;
-    top right     a problem (`problem`);
+    top right     the mark of a Live Photo or a 360° photo, then a problem (`problem`);
     bottom left   the hints of the modules, strongest first: up to three, then "+N";
     bottom right  a state (`state`), such as a location in a view where most have none.
   A small tile keeps only what matters: a thinner edge and the strongest hint, as the shape the
@@ -28,6 +28,7 @@
 	import type { Action } from 'svelte/action';
 	import { hoverTip, type Tip } from './hoverTip.js';
 	import { longpress } from './longpress.js';
+	import { LIVE_PATH, SPHERICAL_PATH } from './mediaIcons.js';
 	import { durationLabel, mediaKind } from './media.js';
 	import { thumbnail } from './thumbnail.js';
 	import { COMPACT_BELOW, shownHints, type HintKind, type TileHint } from './tile.js';
@@ -95,6 +96,7 @@
 	const compact = $derived(side < COMPACT_BELOW);
 	const length = $derived(durationLabel(item.duration_s));
 	const marks = $derived(shownHints(hints, side));
+	const mark = $derived(kind === 'live' ? LIVE_PATH : kind === 'spherical' ? SPHERICAL_PATH : '');
 	const edgeLabel = $derived(
 		kind === 'video'
 			? length
@@ -145,26 +147,41 @@
 		{onclick}
 	>
 		<!-- eslint-enable svelte/no-navigation-without-resolve -->
-		<!-- Fetched through the queue: on screen first, dropped when scrolled past (D-299). -->
+		<!-- Loaded lazily, dropped while loading when scrolled far past (D-306). -->
 		<img
 			use:thumbnail={thumbnailUrl(item.id, 'thumbnail', turn, item.version)}
 			alt={item.file_name}
 			decoding="async"
 			onload={() => ondrawn?.()}
 		/>
-		{#if kind !== 'photo'}
+		{#if kind === 'video' || kind === 'panorama'}
 			<span class="edge" role="img" aria-label={edgeLabel}>
 				{#if kind === 'video'}
 					<Icon name="play" size={compact ? 7 : 10} strokeWidth={0} />
 					{#if !compact && length}<span class="length">{length}</span>{/if}
-				{:else if kind === 'spherical' && !compact}
-					<!-- A tab on the right side, between the corners: tells it from a panorama. -->
-					<span class="tab" aria-hidden="true">360°</span>
 				{/if}
 			</span>
+		{:else if kind === 'spherical'}
+			<!-- The sides alone: the mark in the corner tells it from a panorama, and names it. -->
+			<span class="edge" aria-hidden="true"></span>
 		{/if}
-		{#if problem}
-			<span class="corner top-end">{@render problem()}</span>
+		{#if mark || problem}
+			<span class="corner top-end">
+				{#if mark}
+					<svg
+						class="mark"
+						viewBox="0 0 24 24"
+						width={compact ? 12 : 18}
+						height={compact ? 12 : 18}
+						role="img"
+						aria-label={edgeLabel}
+					>
+						<title>{edgeLabel}</title>
+						<path d={mark} />
+					</svg>
+				{/if}
+				{@render problem?.()}
+			</span>
 		{/if}
 		{#if marks.shown.length}
 			<span class="corner bottom-start hints">
@@ -303,40 +320,28 @@
 	.video .edge :global(svg) {
 		fill: currentColor;
 	}
-	/* White inside, a dark line around it: seen on snow as on night photos. */
-	.live .edge {
-		inset: 0;
-		border-radius: inherit;
-		box-shadow:
-			inset 0 0 0 2px var(--gray-0),
-			inset 0 0 0 3px oklch(0 0 0 / 0.35);
-	}
-	.compact.live .edge {
-		box-shadow:
-			inset 0 0 0 1.5px var(--gray-0),
-			inset 0 0 0 2.5px oklch(0 0 0 / 0.35);
-	}
 	.panorama .edge,
 	.spherical .edge {
 		inset: 0;
 		border-inline: 4px solid var(--edge-dark);
 	}
-	.spherical .tab {
-		position: absolute;
-		top: 50%;
-		right: -4px;
-		padding: 2px 4px 2px 5px;
-		border-radius: 4px 0 0 4px;
-		background: var(--edge-dark);
-		color: var(--gray-0);
-		font-family: var(--font-mono);
-		font-size: 10px;
-		line-height: 1;
-		transform: translateY(-50%);
-	}
 	.compact.panorama .edge,
 	.compact.spherical .edge {
 		border-inline-width: 3px;
+	}
+	/* White with a shadow, as in Immich: seen on snow as on night photos. */
+	.mark {
+		display: block;
+		align-self: center;
+		fill: var(--gray-0);
+		filter: drop-shadow(0 0 1.5px oklch(0 0 0 / 0.75));
+	}
+	/* Clear of the dark side of a 360° photo. */
+	.spherical .top-end {
+		right: 10px;
+	}
+	.compact.spherical .top-end {
+		right: 6px;
 	}
 
 	.corner {

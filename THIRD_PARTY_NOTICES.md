@@ -33,14 +33,16 @@ Web UI (bundled JavaScript in `/app/static`): Svelte and SvelteKit (MIT),
 [Photo Sphere Viewer](https://github.com/mistic100/Photo-Sphere-Viewer) and
 [three.js](https://github.com/mrdoob/three.js) (MIT) and their dependencies (MIT, ISC, BSD, Apache-2.0, MPL-2.0, BlueOak-1.0.0).
 
-Fonts and icons of the web UI (copied into the source, `frontend/src/lib/assets/fonts/` and
-`frontend/src/lib/ui/icons.ts`):
+Fonts and icons of the web UI (copied into the source, `frontend/src/lib/assets/fonts/`,
+`frontend/src/lib/ui/icons.ts` and `frontend/src/lib/gallery/mediaIcons.ts`):
 
 - [IBM Plex Sans and IBM Plex Mono](https://github.com/IBM/plex) — © 2017 IBM Corp. with Reserved
   Font Name "Plex", SIL Open Font License 1.1 (OFL-1.1). WOFF2 subsets as published by
   [Fontsource](https://fontsource.org); the license text is next to the font files (`OFL.txt`).
 - [Lucide](https://lucide.dev) icons (lucide-static 0.460.0) — ISC License; © Lucide
   Contributors 2022, portions © Cole Bemis 2013–2022 (Feather, MIT).
+- Two icons of [Material Design Icons](https://pictogrammers.com/library/mdi/) (`@mdi/js`
+  7.4.47: `motion-play-outline`, `rotate-360`) — Apache License 2.0; © Pictogrammers.
 
 ## Worker image (`immich-steward-worker`)
 

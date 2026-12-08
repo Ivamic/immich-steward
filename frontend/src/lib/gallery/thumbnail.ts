@@ -1,109 +1,75 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// An <img> of the gallery takes its thumbnail through the queue (`thumbnailQueue`, D-299): asked
-// for when it comes within a screen of the screen, ahead of the others while on it, dropped when
-// it goes farther. Shown with the class `loaded` once drawn (the tile fades it in).
+// An <img> of the gallery loads its thumbnail as the browser loads lazy images: when it comes
+// near the screen, decoded off the main thread. One still loading when it goes farther than a
+// screen from the screen is dropped (its address taken away: the browser cancels the request,
+// and the core does not ask Immich for it), and asked for again if it comes back. Shown with the
+// class `loaded` once drawn (the tile fades it in).
+//
+// 0.18 first had its own queue here (at most 8 at a time, those on screen first, D-299): the
+// jumps of a scroll then stuttered, 748 ms of long tasks in 6 jumps against 273 ms this way
+// (`bench/scroll.bench.ts`, median of 4, 2026-12-08).
 import type { Action } from 'svelte/action';
-import { ThumbnailQueue, type Ticket, type Urgency } from './thumbnailQueue.js';
 
-// A screen above and below: asked for before it comes on screen.
+// A screen above and below: farther, a thumbnail still loading is dropped.
 const NEAR_MARGIN = '100% 0px';
 
-export const thumbnails = new ThumbnailQueue();
-
 interface Watched {
-	onScreen: boolean;
 	near: boolean;
 	changed(): void;
 }
 
 const watched = new WeakMap<Element, Watched>();
-let onScreen: IntersectionObserver | null = null;
 let near: IntersectionObserver | null = null;
 
-/** Two observers for all the tiles: of the screen, and of the screen with a screen around. */
-function observers(): [IntersectionObserver, IntersectionObserver] {
-	const seen =
-		(key: 'onScreen' | 'near') =>
-		(entries: IntersectionObserverEntry[]): void => {
+/** One observer for all the tiles: of the screen with a screen around it. */
+function observer(): IntersectionObserver {
+	near ??= new IntersectionObserver(
+		(entries) => {
 			for (const entry of entries) {
 				const state = watched.get(entry.target);
 				if (!state) continue;
-				state[key] = entry.isIntersecting;
+				state.near = entry.isIntersecting;
 				state.changed();
 			}
-		};
-	onScreen ??= new IntersectionObserver(seen('onScreen'));
-	near ??= new IntersectionObserver(seen('near'), { rootMargin: NEAR_MARGIN });
-	return [onScreen, near];
+		},
+		{ rootMargin: NEAR_MARGIN }
+	);
+	return near;
 }
 
 export const thumbnail: Action<HTMLImageElement, string> = (img, initial) => {
 	let url = initial;
-	let ticket: Ticket | null = null;
-	let objectUrl: string | null = null;
-	const state: Watched = { onScreen: false, near: false, changed };
-
+	const loading = () => img.hasAttribute('src') && !img.complete;
+	const state: Watched = {
+		// Until the observer says: the browser's lazy loading decides.
+		near: true,
+		changed() {
+			if (!state.near && loading()) img.removeAttribute('src');
+			else if (state.near && !img.hasAttribute('src')) img.src = url;
+		}
+	};
 	const drawn = () => img.classList.add('loaded');
 	img.addEventListener('load', drawn);
-
-	function changed() {
-		if (objectUrl || img.getAttribute('src')) return;
-		if (!state.onScreen && !state.near) {
-			ticket?.cancel();
-			ticket = null;
-			return;
-		}
-		const urgency: Urgency = state.onScreen ? 'visible' : 'near';
-		if (ticket) {
-			ticket.setUrgency(urgency);
-			return;
-		}
-		const mine = thumbnails.request(url, urgency);
-		ticket = mine;
-		mine.done.then(
-			(loaded) => {
-				if (ticket !== mine) return URL.revokeObjectURL(loaded);
-				ticket = null;
-				objectUrl = loaded;
-				img.src = loaded;
-			},
-			() => {
-				if (ticket !== mine) return;
-				ticket = null;
-				// The browser asks for it itself and shows what it can (an error stays visible).
-				img.src = url;
-			}
-		);
-	}
-
-	function reset() {
-		ticket?.cancel();
-		ticket = null;
-		if (objectUrl) URL.revokeObjectURL(objectUrl);
-		objectUrl = null;
-		img.removeAttribute('src');
-		img.classList.remove('loaded');
-	}
-
-	const [screen, around] = observers();
+	img.loading = 'lazy';
+	img.decoding = 'async';
+	img.src = url;
 	watched.set(img, state);
-	screen.observe(img);
-	around.observe(img);
+	observer().observe(img);
 
 	return {
 		update(next) {
 			// Another version of the thumbnail (the photo turned or edited).
 			if (next === url) return;
-			reset();
 			url = next;
-			changed();
+			img.classList.remove('loaded');
+			img.src = url;
 		},
 		destroy() {
-			screen.unobserve(img);
-			around.unobserve(img);
+			near?.unobserve(img);
 			watched.delete(img);
 			img.removeEventListener('load', drawn);
-			reset();
+			// A request under way goes with the tile.
+			if (loading()) img.removeAttribute('src');
 		}
 	};
 };

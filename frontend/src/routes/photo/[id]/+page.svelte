@@ -2,8 +2,8 @@
 <!--
   Photo card in three columns that fill the window: the map (always in view), a panel to pick
   the location with the actions and the suggestions, and the reference column. Only the panels
-  scroll. On medium screens the panel and the reference column share one column with tabs; on
-  small ones everything is stacked. Narrow column: reference information as it is now (photo, details, current location, history).
+  scroll. On medium screens the panel and the reference column share one column with tabs, the
+  photo on top of the place, above the coordinates; on small ones everything is stacked. Narrow column: reference information as it is now (photo, details, current location, history).
 -->
 <script lang="ts">
 	import {
@@ -79,6 +79,7 @@
 	import GoogleMapsMenu from '#lib/GoogleMapsMenu.svelte';
 	import CopyButton from '#lib/ui/CopyButton.svelte';
 	import { tick, untrack } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -234,6 +235,8 @@
 	let highlight = $state<Highlight | null>(null);
 	// Medium screens: which of the two side panels is shown.
 	let tab = $state<'place' | 'info'>('place');
+	/** Medium screens (the styles below): the photo goes on top of the place, not into a tab. */
+	const medium = new MediaQuery('(min-width: 50.0625rem) and (max-width: 80rem)');
 	// A video plays in the card. It is not turned: Immich cannot save that, and the card alone
 	// gains nothing from it.
 	const playable = $derived(asset?.type === 'VIDEO');
@@ -849,9 +852,11 @@
 					<div class="sphere-stage">
 						<img src={thumbnailUrl(id, 'preview', 0, version)} alt="" />
 						{#key id}
+							<!-- Turning slowly at first, so that it is seen to be a sphere. -->
 							<SphereView
 								src={thumbnailUrl(id, 'preview', 0, version)}
 								label={asset?.file_name ?? ''}
+								spin
 								onerror={() => (sphereFailed = true)}
 							/>
 						{/key}
@@ -1003,6 +1008,7 @@
 			</div>
 
 			<section class="panel">
+				{#if medium.current && !looking}{@render preview()}{/if}
 				<!-- Stays in view: only the search and the suggestions below scroll. -->
 				<div class="pinned">
 					{#if asset}
@@ -1164,7 +1170,7 @@
 			</section>
 
 			<aside class="info">
-				{#if !looking}{@render preview()}{/if}
+				{#if !looking && !medium.current}{@render preview()}{/if}
 				{#if partner !== null}
 					<!-- Said at once, so that nobody wonders why nothing here can be changed. -->
 					<div class="st-banner st-banner--warning partner-note" role="note">

@@ -340,7 +340,7 @@
 	"asset_nearby_same": "A photo with a location was taken within {minutes} min by the same camera",
 	"asset_nearby_other": "A photo with a location was taken within {minutes} min by another camera",
 	"photo_tab_place": "Location",
-	"photo_tab_info": "Photo and details",
+	"photo_tab_info": "Details",
 	"photo_details": "Details",
 	"photo_keys": "Keyboard shortcuts",
 	"photo_timeline": "In the timeline",

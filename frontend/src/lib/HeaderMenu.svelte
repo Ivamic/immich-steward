@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- When the header is too narrow (a phone, a narrow window), what does not fit goes into this
-     menu: the language, the theme and signing out, and on a phone the pages too. Which parts show
+     menu: the account on top with signing out, the language and the theme, and on a phone the
+     pages too. Which parts show
      is decided by the width alone, in the styles of the header. Closes on a click outside, on Esc
      and on going to a page. -->
 <script lang="ts">
@@ -38,6 +39,7 @@
 	let open = $state(false);
 	let root: HTMLDivElement | undefined = $state();
 	const current = getLocale();
+	const letter = $derived(user.trim().charAt(0).toLocaleUpperCase() || '?');
 
 	function closeOutside(event: PointerEvent) {
 		if (open && root && !root.contains(event.target as Node)) open = false;
@@ -67,6 +69,39 @@
 	</button>
 	{#if open}
 		<div class="st-menu st-headmenu__panel">
+			<div class="st-headmenu__user" title={user}>
+				<span class="st-avatar" aria-hidden="true">{letter}</span>
+				<span>{user}</span>
+			</div>
+			{#if locked.state && !locked.connected}
+				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with the section -->
+				<a
+					class="st-menu__item"
+					href="{resolve('/settings')}#locked"
+					onclick={() => (open = false)}
+				>
+					<Icon name="lock" size={14} />
+					<span class="st-menu__label">{m.locked_setup()}</span>
+				</a>
+			{:else if locked.connected}
+				<button
+					type="button"
+					class="st-menu__item"
+					onclick={() => {
+						open = false;
+						if (locked.open) locked.lock().catch(() => {});
+						else onunlock();
+					}}
+				>
+					<Icon name={locked.open ? 'lock-open' : 'lock'} size={14} />
+					<span class="st-menu__label">{locked.open ? m.locked_close() : m.locked_open()}</span>
+				</button>
+			{/if}
+			<button type="button" class="st-menu__item" onclick={onsignout}>
+				<Icon name="log-out" size={14} />
+				<span class="st-menu__label">{m.auth_sign_out()}</span>
+			</button>
+			<div class="st-menu__sep"></div>
 			<nav class="st-headmenu__pages">
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved by the layout -->
 				{#each pages as page (page.href)}
@@ -109,36 +144,6 @@
 			<div class="st-headmenu__row">
 				<ThemeSwitcher />
 			</div>
-			<div class="st-menu__sep"></div>
-			<div class="st-menu__heading st-headmenu__user">{user}</div>
-			{#if locked.state && !locked.connected}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved, with the section -->
-				<a
-					class="st-menu__item"
-					href="{resolve('/settings')}#locked"
-					onclick={() => (open = false)}
-				>
-					<Icon name="lock" size={14} />
-					<span class="st-menu__label">{m.locked_setup()}</span>
-				</a>
-			{:else if locked.connected}
-				<button
-					type="button"
-					class="st-menu__item"
-					onclick={() => {
-						open = false;
-						if (locked.open) locked.lock().catch(() => {});
-						else onunlock();
-					}}
-				>
-					<Icon name={locked.open ? 'lock-open' : 'lock'} size={14} />
-					<span class="st-menu__label">{locked.open ? m.locked_close() : m.locked_open()}</span>
-				</button>
-			{/if}
-			<button type="button" class="st-menu__item" onclick={onsignout}>
-				<Icon name="log-out" size={14} />
-				<span class="st-menu__label">{m.auth_sign_out()}</span>
-			</button>
 		</div>
 	{/if}
 </div>

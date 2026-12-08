@@ -30,6 +30,9 @@ test('the circle of a day: in the margin, part of the day, all of it, none', asy
 	];
 	expect(Math.round(title!.x)).toBe(Math.round(first!.x));
 	expect(circle!.x + circle!.width).toBeLessThanOrEqual(first!.x);
+	// Not against the filter panel: a gap of at least 6 px.
+	const panel = await page.locator('.panel').boundingBox();
+	expect(circle!.x - (panel!.x + panel!.width)).toBeGreaterThanOrEqual(6);
 
 	await page
 		.getByRole('button', { name: /^Choose / })

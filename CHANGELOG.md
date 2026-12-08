@@ -25,28 +25,34 @@ between releases.
   location actions (set a location, skip, not applicable, no sign of a place), then the album,
   then the turns; in the mode "View" the album comes first and the rest sits under "⋯".
 - **The header:** the account is a circle with the first letter and the name, with sign out in
-  its menu; the buttons follow in the order mode, locked folder, language, theme, about.
+  its menu; the buttons follow in the order mode, locked folder, language, theme, about. In a
+  narrow window the menu ☰ starts with the account and sign out, and scrolls when taller than
+  the screen.
+- **The photo card on a medium screen** (about 800 to 1280 px) shows the photo on top of the
+  side column, above the coordinates, instead of in the other tab, now called "Details". A 360°
+  photo turns slowly when it opens, until you touch it, so that it is seen to be a sphere.
 - **The gallery stays at the photo you look at** when it is laid out again: a new size, shape or fit
   of the tiles, the filter panel folded or unfolded, a narrower or wider window. The scrubber on
-  the right sets off the year you are in, and measures its marks once the gallery has settled
+  the right sets off the year you are in, always shows the newest year, and measures its marks once the gallery has settled
   rather than on every frame.
 - **The view of the gallery:** a slider of five steps sets the size of the tiles, which now fill
   the row; the tiles are square or 4:3; the photo fills its tile, cropped, or fits in it whole.
-  Kept in the personal settings. On a phone the view opens in a sheet from the button beside the
+  Kept in the personal settings. The small and the large square at the ends of the slider step
+  the size down and up. On a phone the view opens in a sheet from the button beside the
   order, and the steps are six to two columns (three, as before, by default).
 - **One photo tile everywhere:** the gallery, the page of a group, the candidates, the turned
   photos, a folder and the photos marked for the trash show a photo the same way. The kind of
-  media is told by the edge of the tile instead of an icon: a video by a dark strip along the
-  bottom with ▶ and its length, a Live Photo by a thin white frame inside, a panorama by dark
-  sides, a 360° photo by dark sides with "360°" on the right one. Each corner has one job: the
-  check top left, a problem top right, the hints bottom left (strongest first, up to three, then
+  media is told by the edge of the tile: a video by a dark strip along the bottom with ▶ and its
+  length, a panorama and a 360° photo by dark sides; a Live Photo and a 360° photo also get the
+  mark Immich gives them top right (a dashed circle around ▶, an arrow around). Each corner has
+  one job: the check top left, the mark and a problem top right, the hints bottom left (strongest first, up to three, then
   "+N"), a state bottom right. A marker is drawn only for the exception: "has a location" shows
   only where photos with and without one are mixed. A small tile keeps the strongest hint alone,
   in the shape its module has on the map.
-- **Thumbnails of the gallery load in order of need:** those on screen first, at most eight at a
-  time; a thumbnail scrolled past before its turn is never asked for, one under way is dropped,
-  and the server no longer asks Immich for a thumbnail nobody waits for. After a quick scroll the
-  screen fills about five times sooner (measured with a fake Immich answering in 60 ms).
+- **Thumbnails of the gallery load as the browser needs them:** only those near the screen are
+  asked for, and one still loading when scrolled more than a screen away is dropped, so the
+  server no longer asks Immich for a thumbnail nobody waits for. Scrolling and jumping through a
+  large library no longer stalls the page.
 - **Thumbnails, album covers and videos no longer hold a connection to the database** while
   Immich is asked: a quick scroll took all of them, and the rest of the app (the gallery, the
   workers) waited.

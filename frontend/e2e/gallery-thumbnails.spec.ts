@@ -1,11 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The thumbnails of the gallery come in order of need (D-299): those on screen first, a few at a
-// time; one scrolled past before its turn is never asked for, one under way is dropped.
+// The thumbnails of the gallery are asked for as they come near the screen, not the whole
+// library; one still loading when the gallery goes far past it is dropped (D-306).
 import { expect, test, type Page } from '@playwright/test';
 import { fakeCore, library } from './fake-api.js';
-
-// `MAX_LOADING` of `lib/gallery/thumbnailQueue.ts`.
-const AT_A_TIME = 8;
 
 /** Four photos a day: more tiles on a screen than places in the queue. */
 const dense = library().flatMap((photo, n) =>
@@ -44,36 +41,35 @@ const within = (page: Page, screens = 1) =>
 		screens
 	);
 
-test('the tiles on screen are asked for first, a few at a time', async ({ page }) => {
+test('only the tiles near the screen are asked for', async ({ page }) => {
 	await fakeCore(page, dense);
 	const { asked } = await silentThumbnails(page);
 	await page.goto('/');
-	await expect.poll(() => asked.length).toBe(AT_A_TIME);
-	// Still that many: the rest wait for a place.
-	await page.waitForTimeout(300);
-	expect(asked).toHaveLength(AT_A_TIME);
+	await expect(page.locator('a.tile').first()).toBeVisible();
 	const visible = await within(page);
 	expect(visible.length).toBeGreaterThan(0);
-	// All of the places went to tiles on screen.
-	expect(visible.length).toBeGreaterThanOrEqual(AT_A_TIME);
-	expect(asked.every((id) => visible.includes(id))).toBe(true);
+	await expect.poll(() => visible.every((id) => asked.includes(id))).toBe(true);
+	await page.waitForTimeout(300);
+	// The lazy loading of the browser looks a few screens ahead at most (Chrome: up to 3,000 px).
+	const around = await within(page, 6);
+	expect(asked.every((id) => around.includes(id))).toBe(true);
+	expect(asked.length).toBeLessThan(dense.length / 4);
 });
 
-test('tiles scrolled past are dropped or never asked for', async ({ page }) => {
+test('tiles scrolled far past while loading are dropped', async ({ page }) => {
 	await fakeCore(page, dense);
 	const { asked, dropped } = await silentThumbnails(page);
 	await page.goto('/');
-	await expect.poll(() => asked.length).toBe(AT_A_TIME);
-	const underWay = [...asked];
-	// About to come on screen, but waiting for a place.
-	const waiting = (await within(page, 2)).filter((id) => !asked.includes(id));
-	expect(waiting.length).toBeGreaterThan(0);
+	await expect(page.locator('a.tile').first()).toBeVisible();
+	const visible = await within(page);
+	await expect.poll(() => visible.every((id) => asked.includes(id))).toBe(true);
 
 	await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
 	await expect.poll(async () => (await within(page)).length).toBeGreaterThan(0);
 
-	await expect.poll(() => underWay.every((id) => dropped.has(id))).toBe(true);
-	// The places went to the tiles at the bottom.
-	await expect.poll(() => asked.length).toBeGreaterThan(AT_A_TIME);
-	expect(asked.filter((id) => waiting.includes(id))).toEqual([]);
+	// Immich never answered them: they were still loading, and they go.
+	await expect.poll(() => visible.every((id) => dropped.has(id))).toBe(true);
+	// The tiles at the bottom are asked for.
+	const bottom = await within(page);
+	await expect.poll(() => bottom.every((id) => asked.includes(id))).toBe(true);
 });

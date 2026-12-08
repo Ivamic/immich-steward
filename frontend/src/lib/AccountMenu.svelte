@@ -36,7 +36,7 @@
 		title={name}
 		onclick={() => (open = !open)}
 	>
-		<span class="letter" aria-hidden="true">{letter}</span>
+		<span class="st-avatar" aria-hidden="true">{letter}</span>
 		<span class="name">{name}</span>
 		<Icon name="chevron-down" size={14} />
 	</button>
@@ -85,17 +85,6 @@
 	.trigger:focus-visible {
 		outline: none;
 		box-shadow: var(--focus-ring);
-	}
-	.letter {
-		display: inline-grid;
-		place-items: center;
-		flex-shrink: 0;
-		width: 26px;
-		height: 26px;
-		border-radius: var(--radius-full);
-		background: var(--color-accent-subtle);
-		color: var(--color-accent-text);
-		font-weight: var(--weight-semibold);
 	}
 	.name {
 		min-width: 0;

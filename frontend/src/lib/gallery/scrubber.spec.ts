@@ -36,13 +36,30 @@ describe('scrubber marks', () => {
 			{ month: '2016-12', top: 124, height: 4 }
 		];
 		const marks = scrubberMarks(segments, (px) => px);
-		expect(marks.years.map((label) => label.year)).toEqual(['2016']);
+		// 2017 is the newest year: it keeps its label, and 2016's gives way.
+		expect(marks.years).toEqual([{ year: '2017', y: 124 }]);
+	});
+
+	it('always labels the newest year, however few its photos', () => {
+		// 2026 has two short months right above the label of 2025 (as in a library whose last
+		// photos are few): 2026 is labeled, 2025 gives way; the older ones stay.
+		const segments: Segment[] = [
+			{ month: '2026-12', top: 0, height: 3 },
+			{ month: '2026-10', top: 3, height: 6 },
+			{ month: '2025-06', top: 9, height: 8 },
+			{ month: '2023-05', top: 17, height: 200 },
+			{ month: '2022-01', top: 217, height: 200 }
+		];
+		const marks = scrubberMarks(segments, (px) => px);
+		expect(marks.years.map((label) => label.year)).toEqual(['2022', '2023', '2026']);
+		expect(marks.years.at(-1)).toEqual({ year: '2026', y: 9 });
 	});
 
 	it('leaves out labels that would crowd the previous one', () => {
 		// The bar is 10 times shorter than the timeline: 3 px per month.
 		const marks = scrubberMarks(months('2018-01', '2017-01', '2016-01'), (px) => px / 10);
-		expect(marks.years.map((label) => label.year)).toEqual(['2016']);
+		// Room for one label: the newest year's.
+		expect(marks.years.map((label) => label.year)).toEqual(['2018']);
 		expect(marks.dots).toHaveLength(1);
 	});
 });

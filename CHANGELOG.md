@@ -7,6 +7,10 @@ between releases.
 
 ## [Unreleased]
 
+The gallery: its tiles and its timeline. One photo tile everywhere, a view of the gallery to
+choose, a scrubber that stays smooth in a large library, Immich stacks, 360° photos as a sphere,
+Live Photos that move, and downloading.
+
 ### Added
 
 - **Download and Open in Immich** for the chosen photos: one photo comes as its original file,

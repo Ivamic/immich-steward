@@ -212,8 +212,15 @@ export interface AssetItem {
 	details_confirmed?: boolean;
 	/** No location yet, but a photo taken close in time has one: by the same camera or another. */
 	nearby: NearbyLevel | null;
+	/** As Immich shows the photo: turned by its EXIF orientation, and after its edits. */
 	width: number | null;
 	height: number | null;
+	/** How long a video plays, in seconds; null for a photo (absent: older core). */
+	duration_s?: number | null;
+	/** A Live Photo: it has a short video part (absent: older core). */
+	live?: boolean;
+	/** A 360° photo (absent: older core). */
+	spherical?: boolean;
 	camera_make: string | null;
 	camera_model: string | null;
 	/** Changes with the thumbnails (photo rotated or edited in Immich). */

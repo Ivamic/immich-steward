@@ -240,6 +240,10 @@ class MonthBucket(BaseModel):
     days: list[int]
 
 
+# The projection Immich gives a 360 degree photo.
+EQUIRECTANGULAR = "EQUIRECTANGULAR"
+
+
 class AssetItem(BaseModel):
     id: UUID
     local_taken_at: datetime
@@ -254,8 +258,15 @@ class AssetItem(BaseModel):
     details_confirmed: bool = False
     # No location yet, but a photo taken close in time has one: by the same camera or another.
     nearby: NearbyLevel | None = None
+    # As Immich shows the photo: turned by its EXIF orientation, and after its edits.
     width: int | None
     height: int | None
+    # How long a video plays, in seconds; None for a photo.
+    duration_s: float | None = None
+    # A Live Photo: it has a short video part.
+    live: bool = False
+    # A 360 degree photo (equirectangular projection).
+    spherical: bool = False
     # For the tooltip of the tile.
     camera_make: str | None = None
     camera_model: str | None = None
@@ -285,6 +296,9 @@ class AssetItem(BaseModel):
             has_location=asset.latitude is not None,
             width=asset.width,
             height=asset.height,
+            duration_s=asset.duration_s,
+            live=asset.live_video_id is not None,
+            spherical=(asset.projection or "").upper() == EQUIRECTANGULAR,
             camera_make=asset.camera_make,
             camera_model=asset.camera_model,
             version=asset.thumbhash,

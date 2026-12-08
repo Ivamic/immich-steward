@@ -97,6 +97,9 @@ function item(p: FakePhoto) {
 		nearby: null,
 		width: p.width,
 		height: p.height,
+		duration_s: p.type === 'VIDEO' ? 42 : null,
+		live: false,
+		spherical: false,
 		camera_make: make,
 		camera_model: model,
 		version: null

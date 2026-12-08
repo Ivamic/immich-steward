@@ -268,6 +268,17 @@ def test_orientation_media_and_the_counts_of_what_to_do(
     assert ("IMAGE", None, None, "EQUIRECTANGULAR") in stored
     assert sum(1 for row in stored if row[2] is not None) == 1
     assert len(items) == 5
+    shown = {
+        (item["type"], item["duration_s"], item["live"], item["spherical"], item["width"])
+        for item in items.values()
+    }
+    assert shown == {
+        ("IMAGE", None, False, False, None),
+        ("IMAGE", None, False, False, 4000),
+        ("IMAGE", None, False, True, 1000),
+        ("IMAGE", None, True, False, 3000),
+        ("VIDEO", 62.5, False, False, 1920),
+    }
 
     counts = signed_in.get("/api/assets/counts", params={"show": "todo"}).json()
     assert counts == {"all": 5, "todo": 4, "with": 1, "skipped": 0, "not_applicable": 0}

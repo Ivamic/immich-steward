@@ -22,6 +22,8 @@
 		runModule,
 		setReview,
 		setSelectionLocation,
+		getDownloadAllowed,
+		originalUrl,
 		thumbnailUrl,
 		undoLocation,
 		videoUrl,
@@ -79,7 +81,7 @@
 	import type { Highlight } from '#lib/suggestions/highlight.js';
 	import GoogleMapsMenu from '#lib/GoogleMapsMenu.svelte';
 	import CopyButton from '#lib/ui/CopyButton.svelte';
-	import { tick, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { LIVE_PATH } from '#lib/gallery/mediaIcons.js';
 	import { goto } from '$app/navigation';
@@ -242,6 +244,23 @@
 	// A video plays in the card. It is not turned: Immich cannot save that, and the card alone
 	// gains nothing from it.
 	const playable = $derived(asset?.type === 'VIDEO');
+	// Its original, saved by the browser under its name (D-311); the key may lack the permission.
+	let downloadable = $state<{ allowed: boolean; permission: string } | null>(null);
+	onMount(() => {
+		getDownloadAllowed()
+			.then((answer) => (downloadable = answer))
+			.catch(() => (downloadable = null));
+	});
+	const canDownload = $derived(!!asset && !asset.partner && !lockedClosed);
+
+	function download() {
+		if (!canDownload || !downloadable?.allowed) return;
+		const link = document.createElement('a');
+		link.href = originalUrl(id);
+		link.download = '';
+		link.click();
+	}
+
 	// The photos of its Immich stack (D-312): the others without a location can take this one's.
 	const stack = $derived(asset?.stack ?? []);
 	const stackUnplaced = $derived(stack.filter((f) => f.id !== id && !f.has_location));
@@ -748,6 +767,8 @@
 			']': () => rotate(90),
 			'?': () => (keysOpen = true)
 		};
+		// Shift + D downloads the original, as in Immich.
+		if (event.shiftKey) actions.d = download;
 		// Looking at the library (D-254): the keys of the work on the place do nothing; on a
 		// partner's photo (D-269), no key changes anything.
 		if (looking) {
@@ -841,6 +862,25 @@
 				<Icon name="keyboard" size={18} />
 			</button>
 		</Tooltip>
+		{#if canDownload}
+			<Tooltip
+				text={downloadable && !downloadable.allowed
+					? m.selection_download_not_allowed({ permission: downloadable.permission })
+					: m.photo_download()}
+				keys="Shift+D"
+				below
+			>
+				<button
+					type="button"
+					class="st-iconbtn"
+					aria-label={m.selection_download()}
+					disabled={!downloadable?.allowed}
+					onclick={download}
+				>
+					<Icon name="download" size={18} />
+				</button>
+			</Tooltip>
+		{/if}
 		{#if asset?.immich_url}
 			<Tooltip text={m.photo_open_in_immich()} below>
 				<!-- eslint-disable svelte/no-navigation-without-resolve -- external link -->
@@ -1031,6 +1071,11 @@
 									src={thumbnailUrl(frame.id, 'thumbnail', 0, frame.version)}
 									alt={frame.file_name}
 								/>
+								{#if frame.has_location}
+									<span class="located" role="img" aria-label={m.photo_stack_located()}>
+										<Icon name="map-pin" size={11} strokeWidth={2.5} />
+									</span>
+								{/if}
 								{#if frame.primary}<span class="primary" aria-hidden="true">1</span>{/if}
 							</a>
 						{/each}
@@ -1933,7 +1978,8 @@
 		display: flex;
 		gap: var(--space-1-5);
 		overflow-x: auto;
-		padding: 2px;
+		/* Room for the ring of the open photo, which the scrolling would cut off. */
+		padding: 4px;
 	}
 	.frames a {
 		position: relative;
@@ -1968,8 +2014,50 @@
 		font-size: 10px;
 		font-weight: var(--weight-semibold);
 	}
+	.frames .located {
+		position: absolute;
+		right: 2px;
+		bottom: 2px;
+		display: grid;
+		place-items: center;
+		width: 16px;
+		height: 16px;
+		border-radius: var(--radius-full);
+		background: oklch(0.2 0 0 / 0.72);
+		color: var(--gray-0);
+	}
 	.stack .st-btn {
 		align-self: flex-start;
+	}
+	/* Looking at the library: a column beside the photo, not a row under it, so that the photo
+	   keeps its height. */
+	.card.view .photo .stack {
+		flex: none;
+		width: 6.5rem;
+		min-height: 0;
+		margin: 0 0 0 var(--space-2);
+	}
+	.card.view .stack h3 {
+		align-items: flex-start;
+		padding-inline: 4px;
+	}
+	.card.view .frames {
+		flex-direction: column;
+		min-height: 0;
+		overflow-x: hidden;
+		overflow-y: auto;
+	}
+	.card.view .frames a {
+		width: 100%;
+		height: auto;
+		aspect-ratio: 1;
+	}
+	.card.view .stack .st-btn {
+		align-self: stretch;
+		height: auto;
+		margin-inline: 4px;
+		white-space: normal;
+		text-align: left;
 	}
 	.stack-saved {
 		margin: 0;

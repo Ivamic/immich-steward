@@ -92,6 +92,12 @@ test('the card offers its place to the photos of the stack without one', async (
 	});
 	await expect(page.getByRole('status').filter({ hasText: 'Saved for 1 photos' })).toBeVisible();
 	await expect(save).toHaveCount(0);
+	// Now both photos of the stack have a location, and their thumbnails say so.
+	await expect(
+		page.getByRole('region', { name: 'Immich stack · 2 photos' }).getByRole('img', {
+			name: 'Has a location'
+		})
+	).toHaveCount(2);
 
 	// A photo without a place has nothing to offer.
 	await page.goto(`/photo/${other.id}`);

@@ -22,6 +22,7 @@
 		[['R'], m.keys_part, 'work'],
 		[['[', ']'], m.keys_rotate, 'both'],
 		[['A'], m.keys_album, 'both'],
+		[['Shift', 'D'], m.keys_download, 'both'],
 		[['Esc'], m.keys_gallery, 'both'],
 		[['?'], m.keys_help, 'both']
 	];

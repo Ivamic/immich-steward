@@ -883,9 +883,12 @@
 				oncell(cell);
 			});
 			// At the place of the photo shown, not on the average of the cell: with the photos of the
-			// cell spread, the average may be tens of metres from where this one was taken.
+			// cell spread, the average may be tens of metres from where this one was taken. The tip of
+			// the tail under the picture is that place (the tail is 7 px tall).
 			pictureMarkers.push(
-				new Marker({ element }).setLngLat([cell.cover_lon, cell.cover_lat]).addTo(map)
+				new Marker({ element, anchor: 'bottom', offset: [0, -7] })
+					.setLngLat([cell.cover_lon, cell.cover_lat])
+					.addTo(map)
 			);
 		}
 	});
@@ -1553,6 +1556,21 @@
 	.map :global(.steward-picture:hover) {
 		z-index: 1;
 		border-color: var(--color-accent);
+	}
+	/* The tail: its tip is the place of the photo. */
+	.map :global(.steward-picture::after) {
+		content: '';
+		position: absolute;
+		left: 50%;
+		bottom: -9px;
+		translate: -50% 0;
+		border: 6px solid transparent;
+		border-top: 7px solid var(--gray-0);
+		border-bottom: 0;
+		filter: drop-shadow(0 1px 1px oklch(0 0 0 / 0.3));
+	}
+	.map :global(.steward-picture:hover::after) {
+		border-top-color: var(--color-accent);
 	}
 	.map :global(.steward-picture img) {
 		display: block;

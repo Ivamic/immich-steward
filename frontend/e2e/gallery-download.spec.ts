@@ -68,3 +68,17 @@ test('in the mode Work they are under "⋯"', async ({ page }) => {
 	await expect(menu.getByRole('menuitem', { name: 'Download' })).toBeEnabled();
 	await expect(menu.getByRole('menuitem', { name: 'Open in Immich' })).toBeEnabled();
 });
+
+test('the card downloads its original, from its button and with Shift + D', async ({ page }) => {
+	const id = photos[0].id;
+	await page.goto(`/photo/${id}`);
+	const button = page.getByRole('navigation').getByRole('button', { name: 'Download' });
+	let saved = page.waitForEvent('download');
+	await button.click();
+	expect(new URL((await saved).url()).pathname).toBe(`/api/downloads/original/${id}`);
+
+	await page.locator('body').click({ position: { x: 1, y: 1 } });
+	saved = page.waitForEvent('download');
+	await page.keyboard.press('Shift+D');
+	expect(new URL((await saved).url()).pathname).toBe(`/api/downloads/original/${id}`);
+});

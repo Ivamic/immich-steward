@@ -11,11 +11,14 @@ between releases.
 
 - **Download and Open in Immich** for the chosen photos: one photo comes as its original file,
   several as one ZIP made by Immich (the API key needs `asset.download`; without it the button
-  says so). In the mode "View" they stand beside "Add to album", in "Work" under "⋯".
+  says so). In the mode "View" they stand beside "Add to album", in "Work" under "⋯". The
+  card of a photo downloads its original too, from a button beside "Open in Immich" or with
+  Shift + D.
 - **An Immich stack as one photo:** in the mode "View" a stack is one tile, its primary photo
   (or the first one the filter keeps) with the count of its photos, as Immich shows it; "View"
   also offers "Every photo". In "Work" every photo of a stack is there, marked, never joined.
-  The card of a photo in a stack shows its photos in a row, and when the open photo has a
+  The card of a photo in a stack shows its photos (in "View" in a column beside the photo, in
+  "Work" in a row under it; those with a location bear a pin), and when the open photo has a
   location it offers to save it for the photos of the stack that have none.
 - **Live Photos move:** the card plays the moving part from a button with the Live mark, and
   pressing and holding one in the gallery plays it once, muted.
@@ -29,6 +32,8 @@ between releases.
 
 ### Changed
 
+- **Map, close up:** a picture of a place has a tail under it, and the tip of the tail is where
+  the photo was taken (the middle of the picture was, with nothing to show it).
 - **Choosing and the actions on the chosen photos:** the circle that chooses a whole day stands in
   the margin left of the date and shows when only part of the day is chosen. The bar of actions
   stands in the middle of the gallery, not of the window. In the mode "Work" it opens with the

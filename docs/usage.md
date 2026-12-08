@@ -158,6 +158,8 @@ what they are to other photos (**No sign of a place**):
   a new one. See [Albums](#albums).
 - **Download** saves the originals: one photo as its file, several in one ZIP made by Immich.
   The API key needs the permission `asset.download`; without it the button is off and says so.
+  The card of a photo has its own **Download** button at the top right, beside **Open in
+  Immich**, and the key **Shift + D**.
   **Open in Immich** opens the chosen photo in Immich, in a new tab (only when one is chosen).
   In the mode **View** both stand beside **Add to album**; in the mode **Work** they are under
   **⋯**.
@@ -429,8 +431,9 @@ the choice. Pressing and holding a 360° photo in the gallery turns it slowly, o
 A Live Photo has a button with its mark (a dashed circle around ▶) beside **Enlarge**: it plays
 the moving part of the photo, muted, over the photo, which comes back when it ends.
 
-A photo in an Immich stack shows the photos of the stack in a row below it, the open one
-outlined and the one Immich shows first marked 1; each opens its card. When the open photo has a
+A photo in an Immich stack shows the photos of the stack, in the mode **View** in a column
+beside the photo, in **Work** in a row below it: the open one outlined, the one Immich shows
+first marked 1, those with a location with a pin; each opens its card. When the open photo has a
 location and some photos of the stack have none, **Save this place for N more photos of the
 stack** writes it to those, as a location for several chosen photos does; the others keep theirs.
 
@@ -480,7 +483,7 @@ view only, so the page stays quick on a large library.
 - **From zoom 5**, the photos in view are listed beside the map (under it on a phone), newest first,
   and follow the map once it stops.
 - **From zoom 12**, with no more than 200 places in view, each place shows its newest photo with
-  its number. A click on a picture of one photo opens it; on a picture of several, or a circle close
+  its number; the tip of the tail under the picture is where that photo was taken. A click on a picture of one photo opens it; on a picture of several, or a circle close
   up, the list shows only that place. **All in view** and **Selected place** above the list switch
   between the two.
 - The filters are in the same panel as in the gallery (a sheet on a phone), with only what means

@@ -2,7 +2,8 @@
 <!--
   Timeline scrubber on the right edge, like in Immich: year labels and month ticks placed in
   proportion to where the months are in the page. Hovering shows the month, clicking or
-  dragging scrolls there.
+  dragging scrolls there. A column of its own, of a fixed width, beside the gallery: a rebuilt
+  grid does not move it (D-302). The year at the place on screen is set off.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
@@ -45,6 +46,10 @@
 	const toY = (px: number) => (px / total) * barHeight;
 
 	const marks = $derived(scrubberMarks(segments, toY));
+	// The year of the month at the place on screen.
+	const year = $derived(
+		(segments.findLast((s) => s.top <= scrollRatio * total) ?? segments[0])?.month.slice(0, 4)
+	);
 
 	function segmentAt(clientY: number): Segment | undefined {
 		if (!bar) return undefined;
@@ -72,17 +77,26 @@
 		scrollToPointer(event.clientY);
 	}
 
+	// The marks are measured once a rebuild is over (the months laid out again, their photos
+	// loaded), not on every frame of it.
+	const SETTLE_MS = 120;
 	$effect(() => {
 		measure();
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const measureSoon = () => {
+			clearTimeout(timer);
+			timer = setTimeout(measure, SETTLE_MS);
+		};
 		// Month heights change when their photos load; re-measure on any size change.
-		const observer = new ResizeObserver(measure);
+		const observer = new ResizeObserver(measureSoon);
 		observer.observe(timeline);
 		window.addEventListener('scroll', updateScroll, { passive: true });
-		window.addEventListener('resize', measure);
+		window.addEventListener('resize', measureSoon);
 		return () => {
+			clearTimeout(timer);
 			observer.disconnect();
 			window.removeEventListener('scroll', updateScroll);
-			window.removeEventListener('resize', measure);
+			window.removeEventListener('resize', measureSoon);
 		};
 	});
 </script>
@@ -107,7 +121,12 @@
 		<span class="dot" style:top="{y}px"></span>
 	{/each}
 	{#each marks.years as label (label.year)}
-		<span class="year" style:top="{label.y}px">{label.year}</span>
+		<span
+			class="year"
+			class:current={label.year === year}
+			aria-current={label.year === year ? 'true' : undefined}
+			style:top="{label.y}px">{label.year}</span
+		>
 	{/each}
 	<span class="position" style:top="{scrollRatio * barHeight}px"></span>
 	{#if hover}
@@ -146,6 +165,10 @@
 		line-height: 1;
 		color: var(--color-text-muted);
 		font-variant-numeric: tabular-nums;
+	}
+	.year.current {
+		color: var(--color-text);
+		font-weight: var(--weight-semibold);
 	}
 	.position {
 		position: absolute;

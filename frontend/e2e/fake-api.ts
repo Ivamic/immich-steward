@@ -163,15 +163,19 @@ export async function fakeCore(page: Page, photos: FakePhoto[] = library()) {
 			});
 		}
 		if (path === '/api/assets/months') {
-			const months = new Map<string, number[]>();
+			// The photos of each day of each month, as the core counts them (D-176).
+			const months = new Map<string, Map<string, number>>();
 			for (const p of filtered(photos, params)) {
 				const month = p.local_taken_at.slice(0, 7);
-				months.set(month, [...(months.get(month) ?? []), 1]);
+				const days = months.get(month) ?? new Map<string, number>();
+				const day = p.local_taken_at.slice(0, 10);
+				days.set(day, (days.get(day) ?? 0) + 1);
+				months.set(month, days);
 			}
 			const buckets = [...months].map(([month, days]) => ({
 				month,
-				count: days.length,
-				days
+				count: [...days.values()].reduce((sum, n) => sum + n, 0),
+				days: [...days.values()]
 			}));
 			if (params.get('order') === 'oldest') buckets.reverse();
 			return json(route, buckets);

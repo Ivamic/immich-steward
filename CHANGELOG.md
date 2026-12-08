@@ -9,6 +9,10 @@ between releases.
 
 ### Changed
 
+- **The gallery stays at the photo you look at** when it is laid out again: a new size, shape or fit
+  of the tiles, the filter panel folded or unfolded, a narrower or wider window. The scrubber on
+  the right sets off the year you are in, and measures its marks once the gallery has settled
+  rather than on every frame.
 - **The view of the gallery:** a slider of five steps sets the size of the tiles, which now fill
   the row; the tiles are square or 4:3; the photo fills its tile, cropped, or fits in it whole.
   Kept in the personal settings. On a phone the view opens in a sheet from the button beside the

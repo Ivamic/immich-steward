@@ -57,6 +57,7 @@
 	import TileTooltip from '#lib/gallery/TileTooltip.svelte';
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import ViewControls from '#lib/gallery/ViewControls.svelte';
+	import { firstInView, putBack, type Held } from '#lib/gallery/hold.js';
 	import BottomSheet from '#lib/ui/BottomSheet.svelte';
 	import { TILE_SIZES, type TileView } from '#lib/gallery/month.js';
 
@@ -75,6 +76,7 @@
 	let width = $state(0);
 	let timeline = $state<HTMLElement>();
 	let filterHeight = $state(0);
+	let bars = $state<HTMLElement>();
 	let options = $state<FilterOptions>(NO_OPTIONS);
 	const nearbyMinutes = $derived(options.nearby_minutes);
 	let counts = $state<ShowCounts | null>(null);
@@ -112,10 +114,13 @@
 			? accountSettings.values.filter_folded_view
 			: accountSettings.values.filter_folded_work
 	);
-	const fold = (value: boolean) =>
+	const fold = (value: boolean) => {
+		if (performance.now() >= heldUntil) held = holdNow() ?? held;
+		heldUntil = performance.now() + 500;
 		accountSettings.change(
 			mode.viewing ? { filter_folded_view: value } : { filter_folded_work: value }
 		);
+	};
 
 	const period = $derived(periodLabel(filter));
 	const on = $derived(chips(filter, mode.current, chipNames(options, period)));
@@ -134,7 +139,10 @@
 		let frame = 0;
 		const remember = () => {
 			cancelAnimationFrame(frame);
-			frame = requestAnimationFrame(() => (lastTop = topPhoto() ?? lastTop));
+			frame = requestAnimationFrame(() => {
+				lastTop = topPhoto() ?? lastTop;
+				if (performance.now() >= heldUntil) held = holdNow() ?? held;
+			});
 		};
 		window.addEventListener('scroll', remember, { passive: true });
 		return () => {
@@ -149,6 +157,62 @@
 		const at = untrack(() => topPhoto() ?? lastTop);
 		const next = filterToUrl(defaultFilterOf(now));
 		goto(resolve(`/${at ? atPhoto(next, at) : next}`), { replace: true, reset: false });
+	});
+
+	// The gallery rebuilt (D-302): the size or shape of the tiles, the width of the window or of the
+	// gallery (the filter panel folded). The first photo in view stays where it was on the screen.
+	// It is kept as the gallery scrolls, but not while a rebuild is under way: the browser scrolls
+	// by itself then, and the photo at the top is no longer the one the user looked at.
+	let held: Held | null = null;
+	let heldUntil = 0;
+	// The run of putting the photo back: a newer rebuild takes over.
+	let putting = 0;
+	const holdNow = () => firstInView(timeline, bars?.getBoundingClientRect().bottom ?? 0);
+
+	/** After the rebuild, for a few frames (the months change their height as their tiles are
+	 * laid out again), the held photo is put back in its place. */
+	function putBackSoon() {
+		const run = ++putting;
+		heldUntil = Infinity;
+		void (async () => {
+			for (let frame = 0; frame < 4; frame++) {
+				await tick();
+				await new Promise((done) => requestAnimationFrame(done));
+				if (run !== putting) return;
+				if (held) putBack(timeline, held);
+			}
+			heldUntil = performance.now() + 200;
+		})();
+	}
+
+	// The tiles change: the photo is taken right before the page is drawn again.
+	let seenView = '';
+	$effect.pre(() => {
+		const next = `${view.size} ${view.shape} ${accountSettings.values.gallery_tile_fit}`;
+		if (next === seenView) return;
+		const first = !seenView;
+		seenView = next;
+		if (first) return;
+		untrack(() => {
+			if (performance.now() >= heldUntil) held = holdNow() ?? held;
+			putBackSoon();
+		});
+	});
+	// The width changes: the window was resized, or the panel folded. The browser has laid the page
+	// out again by now; the photo is the one kept before.
+	let seenWidth = 0;
+	$effect(() => {
+		const now = width;
+		if (now === seenWidth) return;
+		const first = !seenWidth;
+		seenWidth = now;
+		if (!first) untrack(putBackSoon);
+	});
+	$effect(() => {
+		// Before the width is seen to change: the photo is not taken from what the browser does.
+		const wait = () => (heldUntil = Math.max(heldUntil, performance.now() + 500));
+		window.addEventListener('resize', wait);
+		return () => window.removeEventListener('resize', wait);
 	});
 
 	/** The first photo whose tile is in view under the filter bar. */
@@ -343,7 +407,7 @@
 <div class="gallery">
 	{#if !phone.current}<FilterPanel {...panelProps} />{/if}
 	<div class="main">
-		<div class="bars" bind:offsetHeight={filterHeight}>
+		<div class="bars" bind:this={bars} bind:offsetHeight={filterHeight}>
 			<div class="view">
 				{#if phone.current}<FilterSheet {...panelProps} {total} />{/if}
 				<TypeSwitch {filter} compact={phone.current} onchange={changeFilter} />

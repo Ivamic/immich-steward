@@ -9,6 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { monthTitle } from './month.js';
 	import { scrubberMarks, type Segment } from './scrubber.js';
+	import { scrubbed, settled } from './scrubbing.svelte.js';
 
 	let {
 		timeline,
@@ -72,7 +73,9 @@
 	function scrollToPointer(clientY: number) {
 		if (!bar) return;
 		const ratio = Math.min(1, Math.max(0, (clientY - barTop) / barHeight));
-		window.scrollTo({ top: base + ratio * total - window.innerHeight * 0.2 });
+		const to = base + ratio * total - window.innerHeight * 0.2;
+		if (dragging) scrubbed(to - window.scrollY, window.innerHeight);
+		window.scrollTo({ top: to });
 	}
 
 	function onpointermove(event: PointerEvent) {
@@ -85,6 +88,7 @@
 
 	function stopDragging() {
 		dragging = false;
+		settled();
 		if (measureAfterDrag) {
 			measureAfterDrag = false;
 			measure();

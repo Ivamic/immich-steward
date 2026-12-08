@@ -53,6 +53,8 @@ between releases.
   asked for, and one still loading when its month leaves the page is dropped, so the server no
   longer asks Immich for a thumbnail nobody waits for. Scrolling, jumping and dragging along the
   scrubber through a large library are as smooth as in 0.17.
+- **Dragging along the scrubber fast** no longer fetches and draws the months flying by: they
+  show their heading and wait, and the photos come where the drag stops, even while still held.
 - **Thumbnails, album covers and videos no longer hold a connection to the database** while
   Immich is asked: a quick scroll took all of them, and the rest of the app (the gallery, the
   workers) waited.

@@ -26,6 +26,7 @@
 	import { galleryChanges, type Selection } from './selection.svelte.js';
 	import PhotoTile from './PhotoTile.svelte';
 	import { hintsOf } from './tile.js';
+	import { scrubbing } from './scrubbing.svelte.js';
 
 	const NEAR_VIEWPORT = '1500px';
 
@@ -72,6 +73,8 @@
 
 	let section: HTMLElement;
 	let near = $state(false);
+	// The tiles are drawn: kept while near, even if the scrubber is dragged fast past them.
+	let drawn = $state(false);
 	let items = $state<AssetItem[] | null>(null);
 	// The photos could not be fetched: said in place of them, with a retry; tried again too when
 	// the month comes near the screen again.
@@ -103,8 +106,14 @@
 		return () => observer.disconnect();
 	});
 
+	// Not while the scrubber flies past (D-310): fetched and drawn once it stops or slows down.
 	$effect(() => {
-		if (!near || items !== null || failed) return;
+		if (!near) drawn = false;
+		else if (items && !scrubbing.fast) drawn = true;
+	});
+
+	$effect(() => {
+		if (!near || items !== null || failed || scrubbing.fast) return;
 		fetchItems();
 	});
 
@@ -145,7 +154,7 @@
 	style:--tile-aspect={view.shape === '4:3' ? '4 / 3' : '1'}
 >
 	<h2>{title} <span class="count">{bucket.count}</span></h2>
-	{#if near && items}
+	{#if drawn && items}
 		<div class="days">
 			{#each days as { day, items: dayItems } (day)}
 				{@const chosenOfDay = dayItems.filter((item) => selection.has(item.id)).length}

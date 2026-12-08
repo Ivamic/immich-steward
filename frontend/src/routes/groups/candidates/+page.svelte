@@ -3,11 +3,11 @@
      description through the smart search of Immich, or alike photos that lie far apart. Nothing is
      marked until the user chooses; the choice works as in the gallery. -->
 <script lang="ts">
+	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import {
 		getDescribedCandidates,
 		getScatteredCandidates,
 		markPhotos,
-		thumbnailUrl,
 		type AssetItem
 	} from '#lib/api.js';
 	import { fromQuery } from '#lib/backTo.js';
@@ -231,35 +231,19 @@
 		</div>
 		<div class="st-tile-grid">
 			{#each photos as photo (photo.id)}
-				{@const chosen = chosenIds.has(photo.id)}
-				<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-					<a
-						class="st-tile"
-						href={resolve(
-							`/photo/[id]${fromQuery(tab === 'scattered' ? 'candidates:scattered' : 'candidates')}`,
-							{ id: photo.id }
-						)}
-						title={photo.file_name}
-						onclick={(event) => clickTile(event, photo)}
-					>
-						<img
-							src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-							alt={photo.file_name}
-							loading="lazy"
-							decoding="async"
-						/>
-					</a>
-					<button
-						type="button"
-						class="st-tile-check"
-						aria-pressed={chosen}
-						aria-label={m.groups_choose_photo()}
-						title={m.groups_choose_photo()}
-						onclick={() => selection.toggle(photo)}
-					>
-						<Icon name="check" size={12} strokeWidth={3} />
-					</button>
-				</div>
+				<PhotoTile
+					item={photo}
+					href={resolve(
+						`/photo/[id]${fromQuery(tab === 'scattered' ? 'candidates:scattered' : 'candidates')}`,
+						{ id: photo.id }
+					)}
+					chosen={chosenIds.has(photo.id)}
+					choosing={selection.size > 0}
+					title={photo.file_name}
+					checkLabel={m.groups_choose_photo()}
+					onclick={(event) => clickTile(event, photo)}
+					oncheck={() => selection.toggle(photo)}
+				/>
 			{/each}
 		</div>
 	{:else}

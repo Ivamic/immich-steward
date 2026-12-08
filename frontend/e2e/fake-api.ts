@@ -12,12 +12,17 @@ export interface FakePhoto {
 	camera: string;
 	width: number;
 	height: number;
+	live?: boolean;
+	spherical?: boolean;
+	/** Other fields of the gallery item, such as the hints. */
+	fields?: Record<string, unknown>;
 }
 
 const CAMERAS = ['Canon|EOS R6', 'Apple|iPhone 15'];
 
 /** Three months of photos, one a day at noon, newest first: every third one with people, every
- * tenth a video, the cameras taking turns. */
+ * tenth a video and as many Live Photos and panoramas, every fifteenth a 360° photo, the cameras
+ * taking turns. */
 export function library(): FakePhoto[] {
 	const photos: FakePhoto[] = [];
 	for (const [month, days] of [
@@ -33,8 +38,10 @@ export function library(): FakePhoto[] {
 				type: n % 10 === 9 ? 'VIDEO' : 'IMAGE',
 				people: n % 3 === 0,
 				camera: CAMERAS[n % 2],
-				width: n % 4 === 0 ? 3000 : 4000,
-				height: n % 4 === 0 ? 4000 : 3000
+				width: n % 10 === 6 ? 6000 : n % 15 === 7 ? 6000 : n % 4 === 0 ? 3000 : 4000,
+				height: n % 10 === 6 ? 2000 : n % 15 === 7 ? 3000 : n % 4 === 0 ? 4000 : 3000,
+				live: n % 10 === 4,
+				spherical: n % 15 === 7
 			});
 		}
 	}
@@ -98,11 +105,12 @@ function item(p: FakePhoto) {
 		width: p.width,
 		height: p.height,
 		duration_s: p.type === 'VIDEO' ? 42 : null,
-		live: false,
-		spherical: false,
+		live: p.live ?? false,
+		spherical: p.spherical ?? false,
 		camera_make: make,
 		camera_model: model,
-		version: null
+		version: null,
+		...p.fields
 	};
 }
 

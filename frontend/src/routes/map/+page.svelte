@@ -5,6 +5,7 @@
      something here, in the panel of the gallery; where the map is lives in the address, so the way back from a photo leads to
      the same place. -->
 <script lang="ts">
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import {
 		getFilterOptions,
@@ -433,9 +434,8 @@
 									onclick={(event) => clickTile(event, photo)}
 								>
 									<img
-										src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
+										use:thumbnail={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
 										alt={photo.file_name}
-										loading="lazy"
 										decoding="async"
 									/>
 								</a>

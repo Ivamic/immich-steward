@@ -3,6 +3,7 @@
      album opens in the gallery of the app, with every filter and both orders; it can also be
      opened in Immich. Own albums are made, renamed and deleted here (in Immich, at once). -->
 <script lang="ts">
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
 	import {
 		albumCoverUrl,
 		createAlbum,
@@ -206,7 +207,7 @@
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved in galleryHref -->
 				<a class="cover" {href} aria-label={album.name}>
 					{#if album.has_cover}
-						<img src={albumCoverUrl(album)} alt="" loading="lazy" decoding="async" />
+						<img use:thumbnail={albumCoverUrl(album)} alt="" decoding="async" />
 					{:else}
 						<span class="empty-cover"><Icon name="images" size={28} /></span>
 					{/if}

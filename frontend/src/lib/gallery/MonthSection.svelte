@@ -10,7 +10,6 @@
 <script lang="ts">
 	import {
 		getMonthAssets,
-		thumbnailUrl,
 		type AssetItem,
 		type GalleryFilter,
 		type MonthBucket
@@ -25,9 +24,8 @@
 	import { byDay, dayTitle, monthHeight, monthTitle, tileFor } from './month.js';
 	import { bulkNotices, photoWork } from './bulk.svelte.js';
 	import { galleryChanges, type Selection } from './selection.svelte.js';
-	import { hoverTip } from './hoverTip.js';
-	import { longpress } from './longpress.js';
-	import { thumbnail } from './thumbnail.js';
+	import PhotoTile from './PhotoTile.svelte';
+	import { hintsOf } from './tile.js';
 
 	const NEAR_VIEWPORT = '1500px';
 
@@ -79,6 +77,11 @@
 	const tile = $derived(tileFor(width));
 	const title = $derived(monthTitle(bucket.month));
 	const days = $derived(items ? byDay(items) : []);
+	// A marker is drawn for the exception (D-299): "has a location" only where the photos with one
+	// are shown among those without.
+	const locationIsRare = $derived(
+		filter.show.includes('with') && filter.show.some((show) => show !== 'with')
+	);
 
 	$effect(() => {
 		const observer = new IntersectionObserver(
@@ -152,137 +155,65 @@
 					</h3>
 					<div class="grid">
 						{#each dayItems as item (item.id)}
-							{@const chosen = selection.has(item.id)}
 							{@const work = photoWork(item.id)}
-							<div class="cell st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-								<a
-									class="tile st-tile"
-									href={resolve(`/photo/[id]${query}`, { id: item.id })}
-									title={tooltip ? undefined : item.file_name}
-									data-asset={item.id}
-									use:hoverTip={{ item, enabled: tooltip, ontip }}
-									use:longpress={() => onpeek(item)}
-									onclick={(e) => onclick(e, item)}
-								>
-									<!-- Fetched through the queue: on screen first, dropped when scrolled
-									     past (D-299). -->
-									<img
-										use:thumbnail={thumbnailUrl(item.id, 'thumbnail', 0, item.version)}
-										alt={item.file_name}
-										decoding="async"
-										onload={() => bulkNotices.drawn(item.id)}
-									/>
-									{#if item.type === 'VIDEO'}
-										<span class="video" role="img" aria-label={m.asset_video()}>
-											<Icon name="play" size={11} strokeWidth={2.25} />
-										</span>
-									{/if}
+							<PhotoTile
+								{item}
+								side={tile}
+								href={resolve(`/photo/[id]${query}`, { id: item.id })}
+								chosen={selection.has(item.id)}
+								choosing={selection.size > 0}
+								title={tooltip ? undefined : item.file_name}
+								tip={{ enabled: tooltip, ontip }}
+								hints={hints ? hintsOf(item, nearbyMinutes) : []}
+								checkLabel={m.select_photo({ file: item.file_name })}
+								checkTitle={m.select_photo_hint()}
+								onclick={(e) => onclick(e, item)}
+								oncheck={(e) => onpick(item, e.shiftKey)}
+								onpeek={() => onpeek(item)}
+								ondrawn={() => bulkNotices.drawn(item.id)}
+							>
+								{#snippet state()}
 									{#if item.locked}
-										<span class="st-tile-markers locked-marker">
-											<span
-												class="st-tile-marker locked"
-												role="img"
-												aria-label={m.locked_photo()}
-												title={m.locked_photo()}
-											>
-												<Icon name="lock" size={14} strokeWidth={2.25} />
-											</span>
+										<span
+											class="st-tile-marker locked"
+											role="img"
+											aria-label={m.locked_photo()}
+											title={m.locked_photo()}
+										>
+											<Icon name="lock" size={14} strokeWidth={2.25} />
 										</span>
 									{/if}
-									{#if item.has_location}
-										<span class="st-tile-markers">
-											<span
-												class="st-tile-marker location"
-												role="img"
-												aria-label={m.asset_has_location()}
-												title={m.asset_has_location()}
-											>
-												<Icon name="map-pin" size={14} strokeWidth={2.25} />
-											</span>
+									{#if item.has_location && locationIsRare}
+										<span
+											class="st-tile-marker location"
+											role="img"
+											aria-label={m.asset_has_location()}
+											title={m.asset_has_location()}
+										>
+											<Icon name="map-pin" size={14} strokeWidth={2.25} />
 										</span>
-									{:else if hints && (item.nearby || item.geoclip_confident || item.similar_confident || item.details_confirmed)}
-										<span class="st-tile-markers">
-											{#if item.nearby}
-												<!-- Clock in the color of time neighbors: filled for the same camera
-									     (the stronger hint), outlined for another one. -->
-												{@const text =
-													item.nearby === 'same_camera'
-														? m.asset_nearby_same({ minutes: nearbyMinutes })
-														: m.asset_nearby_other({ minutes: nearbyMinutes })}
-												<span
-													class="st-tile-marker nearby"
-													class:other={item.nearby === 'other_camera'}
-													role="img"
-													aria-label={text}
-													title={text}
-												>
-													<Icon name="clock" size={14} strokeWidth={2.25} />
-												</span>
-											{/if}
-											{#if item.geoclip_confident}
-												<!-- Crosshair: a guess to check, in GeoCLIP's color as on the map. -->
-												<span
-													class="st-tile-marker geoclip"
-													role="img"
-													aria-label={m.asset_geoclip_confident()}
-													title={m.asset_geoclip_confident()}
-												>
-													<Icon name="crosshair" size={14} strokeWidth={2.25} />
-												</span>
-											{/if}
-											{#if item.similar_confident}
-												<!-- Photos: a similar photo with a location, in the color of similar photos. -->
-												<span
-													class="st-tile-marker similar"
-													role="img"
-													aria-label={m.asset_similar_confident()}
-													title={m.asset_similar_confident()}
-												>
-													<Icon name="images" size={14} strokeWidth={2.25} />
-												</span>
-											{/if}
-											{#if item.details_confirmed}
-												<!-- A check: the place of a similar photo is confirmed by shared details. -->
-												<span
-													class="st-tile-marker details"
-													role="img"
-													aria-label={m.asset_details_confirmed()}
-													title={m.asset_details_confirmed()}
-												>
-													<Icon name="circle-check" size={14} strokeWidth={2.25} />
-												</span>
+									{/if}
+								{/snippet}
+								{#snippet overlay()}
+									{#if work}
+										<!-- Saved with others or being turned: shown on the photo itself. -->
+										<span
+											class="work"
+											role="img"
+											aria-label={work === 'waiting'
+												? m.photo_work_waiting()
+												: m.photo_work_working()}
+											title={work === 'waiting' ? m.photo_work_waiting() : m.photo_work_working()}
+										>
+											{#if work === 'waiting'}
+												<Icon name="clock" size={22} />
+											{:else}
+												<span class="st-spin"><Icon name="loader-circle" size={22} /></span>
 											{/if}
 										</span>
 									{/if}
-								</a>
-								{#if work}
-									<!-- Saved with others or being turned: shown on the photo itself. -->
-									<span
-										class="work"
-										role="img"
-										aria-label={work === 'waiting'
-											? m.photo_work_waiting()
-											: m.photo_work_working()}
-										title={work === 'waiting' ? m.photo_work_waiting() : m.photo_work_working()}
-									>
-										{#if work === 'waiting'}
-											<Icon name="clock" size={22} />
-										{:else}
-											<span class="st-spin"><Icon name="loader-circle" size={22} /></span>
-										{/if}
-									</span>
-								{/if}
-								<button
-									type="button"
-									class="st-tile-check"
-									aria-pressed={chosen}
-									aria-label={m.select_photo({ file: item.file_name })}
-									title={m.select_photo_hint()}
-									onclick={(e) => onpick(item, e.shiftKey)}
-								>
-									<Icon name="check" size={14} strokeWidth={3} />
-								</button>
-							</div>
+								{/snippet}
+							</PhotoTile>
 						{/each}
 					</div>
 				</div>
@@ -371,9 +302,7 @@
 		grid-template-columns: repeat(auto-fill, var(--tile));
 		gap: 4px;
 	}
-	.cell {
-		position: relative;
-	}
+	/* Over the picture of a photo being saved with others or turned. */
 	.work {
 		position: absolute;
 		inset: 0;
@@ -387,85 +316,8 @@
 	.work .st-spin {
 		display: inline-flex;
 	}
-	.tile {
-		position: relative;
-		display: block;
-		/* A long press shows the photo large: no system menu or text selection on touch screens. */
-		-webkit-touch-callout: none;
-		user-select: none;
-		width: var(--tile);
-		height: var(--tile);
-		overflow: hidden;
-		border-radius: 2px;
-		background: var(--color-skeleton);
-		outline: none;
-	}
-	.tile::after {
-		content: '';
-		position: absolute;
-		inset: 0;
-		pointer-events: none;
-		border-radius: inherit;
-	}
-	.tile:focus-visible::after {
-		box-shadow:
-			inset 0 0 0 3px var(--color-focus),
-			inset 0 0 0 5px var(--color-bg);
-	}
-	img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		opacity: 0;
-		transition:
-			opacity var(--motion-base) var(--ease-out),
-			transform var(--motion-fast) var(--ease-out);
-	}
-	img:global(.loaded) {
-		opacity: 1;
-	}
-	.tile:hover img {
-		transform: scale(1.02);
-	}
-	.video {
-		position: absolute;
-		top: 6px;
-		right: 6px;
-		display: grid;
-		place-items: center;
-		width: 20px;
-		height: 20px;
-		border-radius: var(--radius-full);
-		background: oklch(0 0 0 / 0.55);
-		color: var(--gray-0);
-	}
-	/* The colors of the markers (`st-tile-marker`, tile.css). */
 	.location {
 		color: var(--moss-600);
-	}
-	.geoclip {
-		background: var(--module-2);
-		color: var(--gray-0);
-	}
-	.similar {
-		background: var(--module-3);
-		color: var(--module-3-on);
-	}
-	.details {
-		background: var(--module-5);
-		color: var(--module-5-on);
-	}
-	.nearby {
-		background: var(--module-1);
-		color: var(--gray-0);
-	}
-	.nearby.other {
-		background: var(--gray-0);
-		color: var(--module-1);
-		box-shadow:
-			inset 0 0 0 1.5px var(--module-1),
-			var(--shadow-badge);
 	}
 	.placeholder {
 		position: relative;
@@ -484,11 +336,6 @@
 		padding: var(--space-4);
 		color: var(--color-text);
 		font-size: var(--text-sm);
-	}
-	/* In the other corner: the location markers keep theirs. */
-	.locked-marker {
-		right: auto;
-		left: 6px;
 	}
 	.locked {
 		color: var(--color-warning-text);

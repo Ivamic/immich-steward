@@ -27,8 +27,9 @@
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import type { LatLon } from '#lib/coords.js';
 	import { errorMessage } from '#lib/errors.js';
-	import { hoverTip, type Tip } from '#lib/gallery/hoverTip.js';
-	import { longpress } from '#lib/gallery/longpress.js';
+	import type { Tip } from '#lib/gallery/hoverTip.js';
+	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
 	import { nearScreen } from '#lib/gallery/nearScreen.js';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import SelectionBar from '#lib/gallery/SelectionBar.svelte';
@@ -494,51 +495,44 @@
 <svelte:window {onkeydown} />
 
 {#snippet groupTile(photo: AssetItem)}
-	{@const chosen = chosenIds.has(photo.id)}
-	<div class="cell st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-		<a
-			class="tile st-tile"
-			href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
-			title={tooltips ? undefined : photo.file_name}
-			use:hoverTip={{ item: photo, enabled: tooltips, ontip: (next) => (tip = next) }}
-			use:longpress={() => (peek = photo)}
-			onclick={(event) => clickTile(event, photo)}
-		>
-			{@render thumbnail(photo)}
-			{#if photo.has_location}
-				<span class="pin" role="img" aria-label={m.asset_has_location()}>
-					<Icon name="map-pin" size={13} strokeWidth={2.25} />
-				</span>
-			{/if}
+	<PhotoTile
+		item={photo}
+		href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
+		chosen={chosenIds.has(photo.id)}
+		choosing={selection.size > 0}
+		title={tooltips ? undefined : photo.file_name}
+		tip={{ enabled: tooltips, ontip: (next) => (tip = next) }}
+		checkLabel={m.groups_choose_photo()}
+		onclick={(event) => clickTile(event, photo)}
+		oncheck={() => selection.toggle(photo)}
+		onpeek={() => (peek = photo)}
+	>
+		{#snippet state()}
 			{#if centerIds.has(photo.id)}
-				<span class="center" title={m.groups_center_hint()}>
-					<Icon name="crosshair" size={13} strokeWidth={2.25} />
+				<span
+					class="st-tile-marker center"
+					role="img"
+					aria-label={m.groups_center_hint()}
+					title={m.groups_center_hint()}
+				>
+					<Icon name="crosshair" size={14} strokeWidth={2.25} />
 				</span>
 			{/if}
-			{#if byCloseness && closeness[photo.id] !== undefined}
-				<span class="score">{similarity(closeness[photo.id])}</span>
+			{#if photo.has_location}
+				<span
+					class="st-tile-marker location"
+					role="img"
+					aria-label={m.asset_has_location()}
+					title={m.asset_has_location()}
+				>
+					<Icon name="map-pin" size={14} strokeWidth={2.25} />
+				</span>
 			{/if}
-		</a>
-		<button
-			type="button"
-			class="st-tile-check"
-			aria-pressed={chosen}
-			aria-label={m.groups_choose_photo()}
-			title={m.groups_choose_photo()}
-			onclick={() => selection.toggle(photo)}
-		>
-			<Icon name="check" size={12} strokeWidth={3} />
-		</button>
-	</div>
-{/snippet}
-
-{#snippet thumbnail(photo: AssetItem)}
-	<img
-		src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-		alt={photo.file_name}
-		loading="lazy"
-		decoding="async"
-	/>
+		{/snippet}
+		{#if byCloseness && closeness[photo.id] !== undefined}
+			<span class="score">{similarity(closeness[photo.id])}</span>
+		{/if}
+	</PhotoTile>
 {/snippet}
 
 <a class="back" href={list}>
@@ -696,9 +690,13 @@
 						<a class="cell other" href={resolve(`/groups/[id]${query}`, { id: item.group.id })}>
 							{#if item.group.cover}
 								<img
-									src={thumbnailUrl(item.group.cover.id, 'thumbnail', 0, item.group.cover.version)}
+									use:thumbnail={thumbnailUrl(
+										item.group.cover.id,
+										'thumbnail',
+										0,
+										item.group.cover.version
+									)}
 									alt=""
-									loading="lazy"
 									decoding="async"
 								/>
 							{/if}
@@ -748,9 +746,8 @@
 					<a class="cell other" href={resolve(`/groups/[id]${query}`, { id: group.id })}>
 						{#if group.cover}
 							<img
-								src={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
+								use:thumbnail={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
 								alt=""
-								loading="lazy"
 								decoding="async"
 							/>
 						{/if}
@@ -805,29 +802,18 @@
 			</div>
 			<div class="grid">
 				{#each near as photo (photo.id)}
-					{@const chosen = nearChosen.has(photo.id)}
-					<div class="cell st-tile-cell" class:chosen class:choosing={nearChosen.size > 0}>
-						<a
-							class="tile st-tile"
-							href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
-							title={tooltips ? undefined : photo.file_name}
-							use:hoverTip={{ item: photo, enabled: tooltips, ontip: (next) => (tip = next) }}
-							use:longpress={() => (peek = photo)}
-							onclick={(event) => clickNear(event, photo)}
-						>
-							{@render thumbnail(photo)}
-						</a>
-						<button
-							type="button"
-							class="st-tile-check"
-							aria-pressed={chosen}
-							aria-label={m.groups_choose_photo()}
-							title={m.groups_choose_photo()}
-							onclick={() => toggleNear(photo)}
-						>
-							<Icon name="check" size={12} strokeWidth={3} />
-						</button>
-					</div>
+					<PhotoTile
+						item={photo}
+						href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
+						chosen={nearChosen.has(photo.id)}
+						choosing={nearChosen.size > 0}
+						title={tooltips ? undefined : photo.file_name}
+						tip={{ enabled: tooltips, ontip: (next) => (tip = next) }}
+						checkLabel={m.groups_choose_photo()}
+						onclick={(event) => clickNear(event, photo)}
+						oncheck={() => toggleNear(photo)}
+						onpeek={() => (peek = photo)}
+					/>
 				{/each}
 			</div>
 		</details>
@@ -839,32 +825,38 @@
 			<p class="hint">{m.groups_marked_hint()}</p>
 			<div class="grid">
 				{#each marked as photo (photo.id)}
-					<div class="cell">
-						<a
-							class="tile"
-							href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
-							title={tooltips ? undefined : photo.file_name}
-							use:hoverTip={{ item: photo, enabled: tooltips, ontip: (next) => (tip = next) }}
-							use:longpress={() => (peek = photo)}
-						>
-							{@render thumbnail(photo)}
+					<PhotoTile
+						item={photo}
+						href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
+						title={tooltips ? undefined : photo.file_name}
+						tip={{ enabled: tooltips, ontip: (next) => (tip = next) }}
+						onpeek={() => (peek = photo)}
+					>
+						{#snippet state()}
 							{#if photo.has_location}
-								<span class="pin" role="img" aria-label={m.asset_has_location()}>
-									<Icon name="map-pin" size={13} strokeWidth={2.25} />
+								<span
+									class="st-tile-marker location"
+									role="img"
+									aria-label={m.asset_has_location()}
+									title={m.asset_has_location()}
+								>
+									<Icon name="map-pin" size={14} strokeWidth={2.25} />
 								</span>
 							{/if}
-						</a>
-						<button
-							type="button"
-							class="corner"
-							disabled={busy}
-							aria-label={m.groups_bring_back()}
-							title={m.groups_bring_back()}
-							onclick={() => bringBackMarked(photo)}
-						>
-							<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
-						</button>
-					</div>
+						{/snippet}
+						{#snippet overlay()}
+							<button
+								type="button"
+								class="bring-back"
+								disabled={busy}
+								aria-label={m.groups_bring_back()}
+								title={m.groups_bring_back()}
+								onclick={() => bringBackMarked(photo)}
+							>
+								<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
+							</button>
+						{/snippet}
+					</PhotoTile>
 				{/each}
 			</div>
 		</details>
@@ -875,27 +867,26 @@
 			<summary>{m.groups_excluded_heading({ count: count(detail.excluded.length) })}</summary>
 			<div class="grid">
 				{#each detail.excluded as photo (photo.id)}
-					<div class="cell">
-						<a
-							class="tile"
-							href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
-							title={tooltips ? undefined : photo.file_name}
-							use:hoverTip={{ item: photo, enabled: tooltips, ontip: (next) => (tip = next) }}
-							use:longpress={() => (peek = photo)}
-						>
-							{@render thumbnail(photo)}
-						</a>
-						<button
-							type="button"
-							class="corner"
-							disabled={busy}
-							aria-label={m.groups_bring_back()}
-							title={m.groups_bring_back()}
-							onclick={() => act(() => includeInGroup(id, [photo.id]))}
-						>
-							<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
-						</button>
-					</div>
+					<PhotoTile
+						item={photo}
+						href={resolve(`/photo/[id]${photoQuery}`, { id: photo.id })}
+						title={tooltips ? undefined : photo.file_name}
+						tip={{ enabled: tooltips, ontip: (next) => (tip = next) }}
+						onpeek={() => (peek = photo)}
+					>
+						{#snippet overlay()}
+							<button
+								type="button"
+								class="bring-back"
+								disabled={busy}
+								aria-label={m.groups_bring_back()}
+								title={m.groups_bring_back()}
+								onclick={() => act(() => includeInGroup(id, [photo.id]))}
+							>
+								<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
+							</button>
+						{/snippet}
+					</PhotoTile>
 				{/each}
 			</div>
 		</details>
@@ -1222,32 +1213,19 @@
 		overflow: hidden;
 		background: var(--color-surface-sunken);
 	}
-	.tile {
-		display: block;
-		width: 100%;
-		height: 100%;
-		/* A long press shows the preview, not the menu of the phone. */
-		-webkit-touch-callout: none;
-		user-select: none;
+	/* The colors of the markers (`st-tile-marker`, tile.css). */
+	.location {
+		color: var(--moss-600);
 	}
-	.tile img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
+	.center {
+		color: var(--color-text);
 	}
-	.pin {
+	/* In the place of the check: the photo comes back into the group. */
+	.bring-back {
 		position: absolute;
-		right: var(--space-1);
-		bottom: var(--space-1);
-		display: flex;
-		color: white;
-		filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.7));
-	}
-	.corner {
-		position: absolute;
-		top: var(--space-1);
-		left: var(--space-1);
+		top: 6px;
+		left: 6px;
+		z-index: 1;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -1261,25 +1239,18 @@
 		color: white;
 		cursor: pointer;
 	}
-	.corner:disabled {
+	.bring-back:disabled {
 		opacity: 0.5;
 		cursor: default;
 	}
 	.muted {
 		color: var(--color-text-muted);
 	}
-	.center {
-		position: absolute;
-		top: var(--space-1);
-		right: var(--space-1);
-		display: flex;
-		color: white;
-		filter: drop-shadow(0 0 2px rgb(0 0 0 / 0.8));
-	}
+	/* In the corner of the hints, which a group's tiles do not show; above the strip of a video. */
 	.score {
 		position: absolute;
-		left: var(--space-1);
-		bottom: var(--space-1);
+		left: 6px;
+		bottom: calc(var(--edge, 0px) + 6px);
 		padding: 0 var(--space-1);
 		border-radius: var(--radius-sm);
 		background: rgb(0 0 0 / 0.6);

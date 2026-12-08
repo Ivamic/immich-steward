@@ -8,6 +8,7 @@
   suggestion on the map without picking it; hovering a neighbor's thumbnail enlarges it.
 -->
 <script lang="ts">
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
 	import {
 		DETAILS_MODULE,
 		isComparing,
@@ -469,9 +470,13 @@
 													onmouseleave={() => (peek = null)}
 												>
 													<img
-														src={thumbnailUrl(neighbor.asset_id, 'thumbnail', 0, neighbor.version)}
+														use:thumbnail={thumbnailUrl(
+															neighbor.asset_id,
+															'thumbnail',
+															0,
+															neighbor.version
+														)}
 														alt={neighbor.file_name}
-														loading="lazy"
 													/>
 												</a>
 											{:else}
@@ -484,9 +489,13 @@
 													onmouseleave={() => (peek = null)}
 												>
 													<img
-														src={thumbnailUrl(neighbor.asset_id, 'thumbnail', 0, neighbor.version)}
+														use:thumbnail={thumbnailUrl(
+															neighbor.asset_id,
+															'thumbnail',
+															0,
+															neighbor.version
+														)}
 														alt={neighbor.file_name}
-														loading="lazy"
 													/>
 												</a>
 											{/if}

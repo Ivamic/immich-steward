@@ -3,6 +3,8 @@
      photos, the map with a color per group, the place most of them share and the choice as in a
      group; the groups themselves do not change. -->
 <script lang="ts">
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
+	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import {
 		deleteFolder,
 		getFolder,
@@ -362,9 +364,8 @@
 						>
 							{#if group.cover}
 								<img
-									src={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
+									use:thumbnail={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
 									alt=""
-									loading="lazy"
 									decoding="async"
 								/>
 							{/if}
@@ -500,34 +501,19 @@
 			</div>
 			<div class="st-tile-grid">
 				{#each listed.slice(0, shownCount) as photo (photo.id)}
-					{@const chosen = chosenIds.has(photo.id)}
-					<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-						<a
-							class="st-tile"
-							href={resolve(`/photo/[id]?folder=${encodeURIComponent(id)}`, { id: photo.id })}
-							title={photo.file_name}
-							onclick={(event) => clickTile(event, photo)}
-						>
-							<img
-								src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-								alt={photo.file_name}
-								loading="lazy"
-								decoding="async"
-							/>
-							<span class="swatch" style:background={colorOf.get(detail.group_of[photo.id] ?? '')}
-							></span>
-						</a>
-						<button
-							type="button"
-							class="st-tile-check"
-							aria-pressed={chosen}
-							aria-label={m.groups_choose_photo()}
-							title={m.groups_choose_photo()}
-							onclick={() => selection.toggle(photo)}
-						>
-							<Icon name="check" size={12} strokeWidth={3} />
-						</button>
-					</div>
+					<PhotoTile
+						item={photo}
+						href={resolve(`/photo/[id]?folder=${encodeURIComponent(id)}`, { id: photo.id })}
+						chosen={chosenIds.has(photo.id)}
+						choosing={selection.size > 0}
+						title={photo.file_name}
+						checkLabel={m.groups_choose_photo()}
+						onclick={(event) => clickTile(event, photo)}
+						oncheck={() => selection.toggle(photo)}
+					>
+						<span class="swatch" style:background={colorOf.get(detail.group_of[photo.id] ?? '')}
+						></span>
+					</PhotoTile>
 				{/each}
 			</div>
 			{#if shownCount < listed.length}
@@ -713,18 +699,16 @@
 		object-fit: cover;
 	}
 	/* The color of the group on the map. */
+	/* The color of the photo's group on the map; above the strip of a video. */
 	.swatch {
 		position: absolute;
 		right: 6px;
-		bottom: 6px;
+		bottom: calc(var(--edge, 0px) + 6px);
 		width: 12px;
 		height: 12px;
 		border: 2px solid var(--gray-0);
 		border-radius: 50%;
 		box-shadow: var(--shadow-badge);
-	}
-	.st-tile {
-		position: relative;
 	}
 	.st-tile-grid {
 		margin-bottom: var(--space-16);

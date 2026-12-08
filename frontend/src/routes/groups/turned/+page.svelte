@@ -4,12 +4,12 @@
      Immich until the user turns the chosen ones (the same job as the rotate of the gallery), or
      keeps them as they are. -->
 <script lang="ts">
+	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import {
 		getKeptTurned,
 		getTurned,
 		keepTurned,
 		rotateSelection,
-		thumbnailUrl,
 		type AssetItem,
 		type Turn,
 		type TurnedGroup,
@@ -18,7 +18,6 @@
 	import { fromQuery, type BackTo } from '#lib/backTo.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
-	import { longpress } from '#lib/gallery/longpress.js';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import SelectionBar from '#lib/gallery/SelectionBar.svelte';
 	import SelectionLocation from '#lib/gallery/SelectionLocation.svelte';
@@ -380,33 +379,17 @@
 			{#if kept}
 				<div class="st-tile-grid">
 					{#each kept as photo (photo.id)}
-						{@const chosen = chosenIds.has(photo.id)}
-						<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-							<a
-								class="st-tile"
-								href={resolve(`/photo/[id]${fromQuery(backTo)}`, { id: photo.id })}
-								title={photo.file_name}
-								use:longpress={() => (peek = { item: photo, turn: 0 })}
-								onclick={(event) => clickTile(event, photo, kept ?? [])}
-							>
-								<img
-									src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-									alt={photo.file_name}
-									loading="lazy"
-									decoding="async"
-								/>
-							</a>
-							<button
-								type="button"
-								class="st-tile-check"
-								aria-pressed={chosen}
-								aria-label={m.groups_choose_photo()}
-								title={m.groups_choose_photo()}
-								onclick={() => selection.toggle(photo)}
-							>
-								<Icon name="check" size={12} strokeWidth={3} />
-							</button>
-						</div>
+						<PhotoTile
+							item={photo}
+							href={resolve(`/photo/[id]${fromQuery(backTo)}`, { id: photo.id })}
+							chosen={chosenIds.has(photo.id)}
+							choosing={selection.size > 0}
+							title={photo.file_name}
+							checkLabel={m.groups_choose_photo()}
+							onclick={(event) => clickTile(event, photo, kept ?? [])}
+							oncheck={() => selection.toggle(photo)}
+							onpeek={() => (peek = { item: photo, turn: 0 })}
+						/>
 					{/each}
 				</div>
 				{#if kept.length < keptTotal}
@@ -441,38 +424,18 @@
 					</div>
 					<div class="st-tile-grid">
 						{#each photos as photo (photo.id)}
-							{@const chosen = chosenIds.has(photo.id)}
-							<div class="st-tile-cell" class:chosen class:choosing={selection.size > 0}>
-								<a
-									class="st-tile"
-									href={resolve(`/photo/[id]${fromQuery(backTo)}`, { id: photo.id })}
-									title={photo.file_name}
-									use:longpress={() => (peek = { item: photo, turn: afterTurn ? group.fix : 0 })}
-									onclick={(event) => clickTile(event, photo, photos)}
-								>
-									<img
-										src={thumbnailUrl(
-											photo.id,
-											'thumbnail',
-											afterTurn ? group.fix : 0,
-											photo.version
-										)}
-										alt={photo.file_name}
-										loading="lazy"
-										decoding="async"
-									/>
-								</a>
-								<button
-									type="button"
-									class="st-tile-check"
-									aria-pressed={chosen}
-									aria-label={m.groups_choose_photo()}
-									title={m.groups_choose_photo()}
-									onclick={() => selection.toggle(photo)}
-								>
-									<Icon name="check" size={12} strokeWidth={3} />
-								</button>
-							</div>
+							<PhotoTile
+								item={photo}
+								href={resolve(`/photo/[id]${fromQuery(backTo)}`, { id: photo.id })}
+								turn={afterTurn ? group.fix : 0}
+								chosen={chosenIds.has(photo.id)}
+								choosing={selection.size > 0}
+								title={photo.file_name}
+								checkLabel={m.groups_choose_photo()}
+								onclick={(event) => clickTile(event, photo, photos)}
+								oncheck={() => selection.toggle(photo)}
+								onpeek={() => (peek = { item: photo, turn: afterTurn ? group.fix : 0 })}
+							/>
 						{/each}
 					</div>
 					{#if (shown[group.turn]?.length ?? 0) < group.total}

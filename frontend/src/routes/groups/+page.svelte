@@ -2,6 +2,8 @@
 <!-- Groups of photos, one tab per way of grouping: "Environment" for now, more may come. Those
      named by the user come first, then the largest; the views narrow the list. -->
 <script lang="ts">
+	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
+	import { thumbnail } from '#lib/gallery/thumbnail.js';
 	import {
 		bringBackGroup,
 		confirmPhotos,
@@ -491,54 +493,41 @@
 		</div>
 		<div class="photos">
 			{#each trashed.photos as photo (photo.id)}
-				{@const chosen = chosenTrashed.has(photo.id)}
-				<div class="cell st-tile-cell" class:chosen class:choosing={chosenTrashed.size > 0}>
-					<a
-						class="st-tile"
-						href={resolve(`/photo/[id]${fromQuery('trash')}`, { id: photo.id })}
-						title={photo.file_name}
-						onclick={(event) => clickTrashed(event, photo.id)}
-					>
-						<img
-							src={thumbnailUrl(photo.id, 'thumbnail', 0, photo.version)}
-							alt={photo.file_name}
-							loading="lazy"
-							decoding="async"
-						/>
+				<PhotoTile
+					item={photo}
+					href={resolve(`/photo/[id]${fromQuery('trash')}`, { id: photo.id })}
+					chosen={chosenTrashed.has(photo.id)}
+					choosing={chosenTrashed.size > 0}
+					title={photo.file_name}
+					checkLabel={m.groups_choose_photo()}
+					onclick={(event) => clickTrashed(event, photo.id)}
+					oncheck={() => toggleTrashed(photo.id)}
+				>
+					{#snippet state()}
 						{#if autoMarked.has(photo.id)}
-							<span class="st-tile-markers">
-								<span
-									class="st-tile-marker auto"
-									role="img"
-									aria-label={m.groups_mark_auto()}
-									title={m.groups_mark_auto()}
-								>
-									<Icon name="sparkles" size={14} strokeWidth={2.25} />
-								</span>
+							<span
+								class="st-tile-marker auto"
+								role="img"
+								aria-label={m.groups_mark_auto()}
+								title={m.groups_mark_auto()}
+							>
+								<Icon name="sparkles" size={14} strokeWidth={2.25} />
 							</span>
 						{/if}
-					</a>
-					<button
-						type="button"
-						class="back"
-						aria-label={m.groups_bring_back()}
-						title={m.groups_bring_back()}
-						disabled={restoring}
-						onclick={() => restore([photo.id])}
-					>
-						<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
-					</button>
-					<button
-						type="button"
-						class="st-tile-check"
-						aria-pressed={chosen}
-						aria-label={m.groups_choose_photo()}
-						title={m.groups_choose_photo()}
-						onclick={() => toggleTrashed(photo.id)}
-					>
-						<Icon name="check" size={12} strokeWidth={3} />
-					</button>
-				</div>
+					{/snippet}
+					{#snippet overlay()}
+						<button
+							type="button"
+							class="back"
+							aria-label={m.groups_bring_back()}
+							title={m.groups_bring_back()}
+							disabled={restoring}
+							onclick={() => restore([photo.id])}
+						>
+							<Icon name="rotate-ccw" size={14} strokeWidth={2.5} />
+						</button>
+					{/snippet}
+				</PhotoTile>
 			{/each}
 		</div>
 		{#if trashed.photos.length < trashedTotal}
@@ -576,9 +565,8 @@
 					<span class="cover mosaic covers-{Math.min(folder.covers.length, 4)}">
 						{#each folder.covers as cover (cover.id)}
 							<img
-								src={thumbnailUrl(cover.id, 'thumbnail', 0, cover.version)}
+								use:thumbnail={thumbnailUrl(cover.id, 'thumbnail', 0, cover.version)}
 								alt=""
-								loading="lazy"
 								decoding="async"
 							/>
 						{/each}
@@ -610,9 +598,8 @@
 						<span class="cover">
 							{#if group.cover}
 								<img
-									src={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
+									use:thumbnail={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
 									alt=""
-									loading="lazy"
 									decoding="async"
 								/>
 							{/if}
@@ -649,9 +636,13 @@
 							>
 								{#if group.cover}
 									<img
-										src={thumbnailUrl(group.cover.id, 'thumbnail', 0, group.cover.version)}
+										use:thumbnail={thumbnailUrl(
+											group.cover.id,
+											'thumbnail',
+											0,
+											group.cover.version
+										)}
 										alt=""
-										loading="lazy"
 										decoding="async"
 									/>
 								{/if}
@@ -878,19 +869,6 @@
 		gap: var(--space-1);
 		margin-bottom: var(--space-6);
 	}
-	.cell {
-		position: relative;
-		aspect-ratio: 1;
-		overflow: hidden;
-		background: var(--color-surface-sunken);
-	}
-	.cell a,
-	.cell img {
-		display: block;
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-	}
 	.find {
 		margin-bottom: var(--space-4);
 	}
@@ -900,6 +878,7 @@
 	}
 	.back {
 		position: absolute;
+		z-index: 1;
 		top: var(--space-1);
 		right: var(--space-1);
 		display: flex;

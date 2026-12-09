@@ -13,7 +13,7 @@ export function serverProblem(health: Health | null, coreReachable: boolean): Se
 	const { database: db, immich } = health;
 	if (!db.ok || !db.pgvector_version) return 'error';
 	if (!immich.configured || !immich.reachable || immich.supported === false) return 'error';
-	if ((db.shared_memory_errors ?? 0) > 0) return 'warning';
+	if ((db.shared_memory_errors ?? 0) > 0 || db.collation_changed) return 'warning';
 	return null;
 }
 

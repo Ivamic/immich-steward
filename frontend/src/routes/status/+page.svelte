@@ -13,6 +13,11 @@
 	const SHARED_MEMORY_DOCS =
 		'https://github.com/Ivamic/immich-steward/blob/main/docs/troubleshooting.md#the-database-ran-out-of-shared-memory';
 	const SHM_FIX = `  db:\n    shm_size: 256mb`;
+	const COLLATION_DOCS =
+		'https://github.com/Ivamic/immich-steward/blob/main/docs/troubleshooting.md#the-databases-collation-version-changed';
+	const COLLATION_FIX =
+		'docker compose exec db psql -U steward -d steward -c "REINDEX DATABASE steward;"\n' +
+		'docker compose exec db psql -U steward -d steward -c "ALTER DATABASE steward REFRESH COLLATION VERSION;"';
 
 	const when = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -55,7 +60,10 @@
 				</dd>
 
 				<dt>{m.status_database()}</dt>
-				<dd class:bad={!health.database.ok} class:warn={health.database.ok && sharedMemory > 0}>
+				<dd
+					class:bad={!health.database.ok}
+					class:warn={health.database.ok && (sharedMemory > 0 || health.database.collation_changed)}
+				>
 					{health.database.ok
 						? m.status_database_ok({ version: health.database.server_version ?? '?' })
 						: m.status_database_unreachable({ code: health.database.error ?? '?' })}
@@ -91,6 +99,21 @@
 					<p>
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the docs on GitHub -->
 						<a href={SHARED_MEMORY_DOCS} target="_blank" rel="noopener">{m.status_shm_docs()}</a>
+					</p>
+				</div>
+			</div>
+		{/if}
+
+		{#if health && health.database.ok && health.database.collation_changed}
+			<div class="st-banner st-banner--warning" role="status">
+				<Icon name="triangle-alert" size={16} />
+				<div class="st-banner__body">
+					<p class="st-banner__title">{m.status_collation_title()}</p>
+					<p>{m.status_collation_body()}</p>
+					<pre>{COLLATION_FIX}</pre>
+					<p>
+						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the docs on GitHub -->
+						<a href={COLLATION_DOCS} target="_blank" rel="noopener">{m.status_shm_docs()}</a>
 					</p>
 				</div>
 			</div>

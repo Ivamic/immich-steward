@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The Status page (Processing before 0.18): in both modes, with a mark in the menu when the
-// server has a problem, and the fix for a database short of shared memory.
+// server has a problem, and the fixes for a database short of shared memory or with indexes
+// waiting for its new rules of sorting text.
 import { expect, test } from '@playwright/test';
 import { fakeCore, healthy } from './fake-api.js';
 
@@ -40,6 +41,19 @@ test('a database short of shared memory: a warning mark and the fix on the page'
 	const warning = page.getByRole('status').filter({ hasText: 'ran out of shared memory' });
 	await expect(warning).toContainText('Queries refused since the database started: 3');
 	await expect(warning).toContainText('shm_size: 256mb');
+});
+
+test('indexes waiting for the new rules of sorting text: a warning and the commands', async ({
+	page
+}) => {
+	const health = healthy();
+	health.database.collation_changed = true;
+	await fakeCore(page, undefined, { health });
+	await page.goto('/status');
+	await expect(page.locator('.st-header__nav .st-navmark--warning')).toBeVisible();
+	const warning = page.getByRole('status').filter({ hasText: 'new rules of sorting text' });
+	await expect(warning).toContainText('REINDEX DATABASE steward;');
+	await expect(warning).toContainText('REFRESH COLLATION VERSION');
 });
 
 test('an unreachable Immich: an error mark', async ({ page }) => {

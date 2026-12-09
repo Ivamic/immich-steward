@@ -63,6 +63,9 @@ export interface DatabaseHealth {
 	 * core: absent); its `db` service needs a larger `shm_size`. */
 	shared_memory_errors?: number;
 	shared_memory_last_at?: string | null;
+	/** The indexes were built by other rules of sorting text than the database has now, and the
+	 * core could not rebuild them when it started (an older core: absent). */
+	collation_changed?: boolean;
 }
 
 export interface ImmichHealth {

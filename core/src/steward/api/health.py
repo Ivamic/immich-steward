@@ -30,6 +30,9 @@ class DatabaseHealth(BaseModel):
     # (`steward.db_problems`): the db service needs a larger `shm_size`.
     shared_memory_errors: int = 0
     shared_memory_last_at: datetime | None = None
+    # The indexes were built by other rules of sorting text than the database has now, and the
+    # core could not rebuild them (`steward.collation`).
+    collation_changed: bool = False
 
 
 class ImmichHealth(BaseModel):
@@ -78,6 +81,7 @@ async def health(
             error=db.error,
             shared_memory_errors=shared_memory.count,
             shared_memory_last_at=shared_memory.last_at,
+            collation_changed=db.collation_changed,
         ),
         immich=immich,
     )

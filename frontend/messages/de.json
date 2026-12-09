@@ -39,6 +39,8 @@
 	"status_shm_fix": "Diese Zeile in compose.yaml beim Dienst db ergänzen:",
 	"status_shm_then": "Danach docker compose up -d ausführen (die Datenbank startet für einige Sekunden neu).",
 	"status_shm_docs": "Mehr in der Fehlerbehebung",
+	"status_collation_title": "Die Indizes der Datenbank warten auf ihre neuen Regeln für das Sortieren von Text",
+	"status_collation_body": "Ein neues Image der Datenbank sortiert manchen Text anders, und Steward konnte die davon abhängigen Indizes nicht selbst neu aufbauen. Bis dahin kann eine Suche nach Namen Einträge übersehen. Im Ordner der App ausführen (mit Ihren DB_USER und DB_NAME, falls sie nicht steward lauten):",
 	"auth_heading": "Anmelden",
 	"auth_intro": "Melde dich mit deinem Immich-Konto an. Du siehst und änderst nur deine eigene Mediathek.",
 	"auth_api_key": "Immich-API-Schlüssel",

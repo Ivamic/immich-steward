@@ -49,6 +49,10 @@ Live Photos that move, and downloading.
   more and fail with "could not resize shared memory segment". The page says so in words
   instead of "Something went wrong", the log tells what to do, and **Status** counts these
   failures since the database started, with the line to add to `compose.yaml`.
+- **A new image of the database with other rules of sorting text** (a new C library in
+  `pgvector/pgvector`, "collation version mismatch" in its log) is handled: the core rebuilds
+  the indexes that depend on these rules when it starts and records the new version. If it
+  cannot, **Status** shows the two commands to run.
 
 ### Changed
 

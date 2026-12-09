@@ -26,6 +26,9 @@ class DatabaseStatus:
     error: str | None = None
     # When the database server last started: a problem noted before it was fixed by the restart.
     started_at: datetime | None = None
+    # The indexes were built by other rules of sorting text than the system has now
+    # (`steward.collation`): the core rebuilds them when it starts.
+    collation_changed: bool = False
 
 
 async def check_database(engine: AsyncEngine) -> DatabaseStatus:
@@ -36,6 +39,19 @@ async def check_database(engine: AsyncEngine) -> DatabaseStatus:
                 text("SELECT extversion FROM pg_extension WHERE extname = 'vector'")
             )
             started_at = await conn.scalar(text("SELECT pg_postmaster_start_time()"))
+            # PostgreSQL 15 and later keep the version of the collation.
+            collation = (
+                (
+                    await conn.execute(
+                        text(
+                            "SELECT datcollversion, pg_database_collation_actual_version(oid) "
+                            "FROM pg_database WHERE datname = current_database()"
+                        )
+                    )
+                ).one()
+                if int(await conn.scalar(text("SHOW server_version_num")) or 0) >= 150000
+                else (None, None)
+            )
     except Exception as exc:
         return DatabaseStatus(ok=False, error=type(exc).__name__)
     return DatabaseStatus(
@@ -43,4 +59,5 @@ async def check_database(engine: AsyncEngine) -> DatabaseStatus:
         server_version=server_version,
         pgvector_version=pgvector_version,
         started_at=started_at,
+        collation_changed=bool(collation[0] and collation[1] and collation[0] != collation[1]),
     )

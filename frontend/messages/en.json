@@ -39,6 +39,8 @@
 	"status_shm_fix": "In compose.yaml, add this line to the db service:",
 	"status_shm_then": "Then run docker compose up -d (the database restarts for a few seconds).",
 	"status_shm_docs": "More in the troubleshooting guide",
+	"status_collation_title": "The database's indexes wait for its new rules of sorting text",
+	"status_collation_body": "A new image of the database sorts some text otherwise, and Steward could not rebuild the indexes that depend on it by itself. Until they are rebuilt, a search by name may miss some entries. In the folder of the app, run (with your DB_USER and DB_NAME if they are not steward):",
 	"auth_heading": "Sign in",
 	"auth_intro": "Sign in with your Immich account. You will see and change only your own library.",
 	"auth_api_key": "Immich API key",

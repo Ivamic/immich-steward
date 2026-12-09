@@ -39,6 +39,8 @@
 	"status_shm_fix": "Dans compose.yaml, ajoutez cette ligne au service db :",
 	"status_shm_then": "Puis lancez docker compose up -d (la base redémarre quelques secondes).",
 	"status_shm_docs": "Plus de détails dans le guide de dépannage",
+	"status_collation_title": "Les index de la base attendent ses nouvelles règles de tri du texte",
+	"status_collation_body": "Une nouvelle image de la base trie certains textes autrement, et Steward n'a pas pu reconstruire lui-même les index qui en dépendent. D'ici là, une recherche par nom peut manquer des entrées. Dans le dossier de l'application, lancez (avec vos DB_USER et DB_NAME s'ils ne valent pas steward) :",
 	"auth_heading": "Connexion",
 	"auth_intro": "Connectez-vous avec votre compte Immich. Vous ne voyez et ne modifiez que votre propre photothèque.",
 	"auth_api_key": "Clé d'API Immich",

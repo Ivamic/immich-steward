@@ -39,6 +39,8 @@
 	"status_shm_fix": "In compose.yaml, aggiungi questa riga al servizio db:",
 	"status_shm_then": "Poi esegui docker compose up -d (il database si riavvia per qualche secondo).",
 	"status_shm_docs": "Altro nella guida alla risoluzione dei problemi",
+	"status_collation_title": "Gli indici del database attendono le sue nuove regole di ordinamento del testo",
+	"status_collation_body": "Una nuova immagine del database ordina alcuni testi diversamente, e Steward non è riuscito a ricostruire da solo gli indici che ne dipendono. Fino ad allora, una ricerca per nome può perdere alcune voci. Nella cartella dell'app esegui (con i tuoi DB_USER e DB_NAME se non sono steward):",
 	"auth_heading": "Accedi",
 	"auth_intro": "Accedi con il tuo account Immich. Vedrai e modificherai solo la tua libreria.",
 	"auth_api_key": "Chiave API di Immich",

@@ -72,6 +72,15 @@ describe('serverProblem', () => {
 		).toBe('warning');
 	});
 
+	it('is a warning when the indexes wait for the new rules of sorting text', () => {
+		expect(
+			serverProblem(
+				health((h) => (h.database.collation_changed = true)),
+				true
+			)
+		).toBe('warning');
+	});
+
 	it('puts an error before the warning', () => {
 		const both = health((h) => {
 			h.database.shared_memory_errors = 2;

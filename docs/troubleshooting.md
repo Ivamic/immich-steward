@@ -94,6 +94,34 @@ docker compose exec db df -h /dev/shm
 Recreating the container restarts the database, and the note on the **Status** page goes away.
 If the error comes back with 256 MB, try `512mb`.
 
+### The database's collation version changed
+
+The log of the database (`docker compose logs db`) says, at each connection:
+
+```
+WARNING:  database "steward" has a collation version mismatch
+DETAIL:  The database was created using collation version 2.36, but the operating system provides version 2.41.
+```
+
+A new image of `pgvector/pgvector` came with a new C library, whose rules of sorting text differ
+a little from the old ones. Indexes on text built with the old rules may then miss some entries
+until they are rebuilt.
+
+Steward rebuilds them by itself: when the core starts and sees the change, it rebuilds the
+indexes that depend on it (usually a matter of seconds) and records the new
+version, and the log of the app says so. Only when that fails, the **Status** page shows a note
+with the commands. Run them in the folder of the app, with your `DB_USER` and `DB_NAME` if they
+are not `steward`:
+
+```sh
+docker compose exec db psql -U steward -d steward -c "REINDEX DATABASE steward;"
+docker compose exec db psql -U steward -d steward -c "ALTER DATABASE steward REFRESH COLLATION VERSION;"
+```
+
+The warning in the log of the database also goes away after that. The other databases of the
+same server (`postgres`, `template1`) may warn too; they hold no data of Steward, and the same
+`ALTER DATABASE … REFRESH COLLATION VERSION` silences them.
+
 ## Signing in
 
 ### Password sign-in is refused although the password is right

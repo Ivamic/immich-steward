@@ -40,6 +40,7 @@ from steward.api import (
 )
 from steward.api import locked as locked_api
 from steward.api import settings as settings_api
+from steward.collation import refresh_on_start
 from steward.config import Settings, environment_warnings, get_settings
 from steward.db import create_engine
 from steward.db_problems import DatabaseProblems, database_error_handler, watch
@@ -123,10 +124,19 @@ def create_app(
             if settings.run_jobs
             else None
         )
+        # Indexes built by the sorting rules of an older image of the database (`collation`);
+        # beside the start, not before it: the healthcheck does not wait for it.
+        collation_task = (
+            asyncio.create_task(refresh_on_start(app.state.engine)) if settings.run_jobs else None
+        )
         try:
             yield
         finally:
             stop.set()
+            if collation_task is not None:
+                collation_task.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await collation_task
             if runner_task is not None:
                 with contextlib.suppress(asyncio.CancelledError):
                     await runner_task

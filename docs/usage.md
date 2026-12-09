@@ -300,7 +300,9 @@ is shown, if any.
   photo point by point with those not compared yet, as
   [for the similar photos](#confirmed-by-details); then **Compare N more** takes the next ones, as
   long as there are any within the radius. The very same scene is marked ✓ (*maybe* from 50
-  points) and goes first; the window draws lines between the points both show.
+  points) and goes first; the window draws lines between the points both show. A photo compared
+  before the [masks](#people-and-animals-in-the-details) of now, with 50 points or more, keeps
+  its old answer meanwhile and is compared again with the next batch.
 - A photo found the same scene this way is also suggested under **Similar photos** with its
   location, as if it had been found among them.
 - **Put the point here** moves the point to where that photo was taken; **Open the photo** opens

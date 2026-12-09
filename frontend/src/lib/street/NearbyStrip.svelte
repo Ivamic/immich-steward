@@ -132,7 +132,9 @@
 	});
 
 	const photos = $derived(found?.photos ?? []);
-	const fresh = $derived(photos.filter((p) => p.details === null));
+	// Not compared yet, or with other masks than now (shown with the old answer meanwhile).
+	const toCompare = (p: NearbyPhoto) => p.details === null || p.recheck;
+	const fresh = $derived(photos.filter(toCompare));
 	const sure = (p: NearbyPhoto) => p.confirmed;
 	const maybe = (p: NearbyPhoto) => !p.confirmed && (p.details ?? 0) >= MAYBE;
 
@@ -141,7 +143,7 @@
 	$effect(() => {
 		const r = requested;
 		if (!r || r.again || found?.status !== 'done') return;
-		const left = photos.filter((p) => p.details === null && r.ids.includes(p.asset_id));
+		const left = photos.filter((p) => toCompare(p) && r.ids.includes(p.asset_id));
 		if (left.length) void startCompare(true);
 	});
 

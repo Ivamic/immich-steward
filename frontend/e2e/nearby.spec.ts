@@ -24,6 +24,7 @@ const near = (id: string, file: string, distance: number, similarity: number) =>
 	details: null,
 	masked: false,
 	confirmed: false,
+	recheck: false,
 	lines: []
 });
 

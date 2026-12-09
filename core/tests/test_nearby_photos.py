@@ -74,8 +74,16 @@ def files(found: dict[str, Any]) -> list[str]:
     return [p["file_name"] for p in found["photos"]]
 
 
-def compared(client: TestClient, photo: str, other: str, inliers: int, lines: list[Any]) -> None:
-    """The answer of a worker about the pair, as kept for the photo it was asked about."""
+def compared(
+    client: TestClient,
+    photo: str,
+    other: str,
+    inliers: int,
+    lines: list[Any],
+    mask_key: str | None = "person+animal:6",
+) -> None:
+    """The answer of a worker about the pair, as kept for the photo it was asked about: with the
+    masks of the account now unless `mask_key` says otherwise (None: before masks existed)."""
 
     async def work(db: Any) -> None:
         db.add(
@@ -86,6 +94,7 @@ def compared(client: TestClient, photo: str, other: str, inliers: int, lines: li
                 inliers=inliers,
                 lines=lines,
                 module_version="1",
+                mask_key=mask_key,
             )
         )
         await db.commit()
@@ -251,3 +260,25 @@ def test_only_the_accounts_own_photo(signed_in: TestClient, library: Library) ->
         ).status_code
         == 422
     )
+
+
+def test_a_pair_compared_before_the_masks_is_compared_again(
+    signed_in: TestClient, library: Library
+) -> None:
+    query = library["query.jpg"]
+    compared(signed_in, query, library["near-100.jpg"], 20, [])
+    # Before masks existed: strong enough that the masks may change the answer; a weak one not.
+    compared(signed_in, query, library["near-200.jpg"], 66, [], mask_key=None)
+    compared(signed_in, query, library["no-vector.jpg"], 30, [], mask_key=None)
+
+    found = nearby(signed_in, query)
+    photos = {p["file_name"]: p for p in found["photos"]}
+    assert [photos[n]["recheck"] for n in ("no-vector.jpg", "near-100.jpg", "near-200.jpg")] == [
+        False,
+        False,
+        True,
+    ]
+    assert photos["near-200.jpg"]["details"] == 66
+
+    assert signed_in.post(f"/api/nearby/{query}/compare", json=POINT).is_success
+    assert detail_jobs(signed_in, query)[0]["others"] == [library["near-200.jpg"]]

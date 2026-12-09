@@ -1749,6 +1749,8 @@ export interface NearbyPhoto {
 	details: number | null;
 	masked: boolean | null;
 	confirmed: boolean;
+	/** Compared with other masks than the account's now: compared again with the next batch. */
+	recheck: boolean;
 	/** x, y in the photo and x, y in the other photo, 0..1 of their sides. */
 	lines: [number, number, number, number][];
 }

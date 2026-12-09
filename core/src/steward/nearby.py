@@ -20,7 +20,7 @@ from uuid import UUID
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import marks, partners, worker_queue
+from steward import marks, masks, partners, worker_queue
 from steward.masks import Shared
 from steward.models import Asset, DetailMatch, Embedding, LocationChange, ModuleRun
 from steward.modules import similar
@@ -58,6 +58,10 @@ class NearPhoto:
     # seen from the photo (x, y in it, then in the other, 0..1 of the sides of the previews).
     shared: Shared | None = None
     lines: list[tuple[float, float, float, float]] | None = None
+    # Compared with other masks than the account's now (or before masks existed), with enough
+    # points that the masks may change the answer: compared again with the next batch, without
+    # waiting for the background pass (`masks.requeue`).
+    stale: bool = False
 
 
 def square(latitude: float, longitude: float, radius_m: float) -> tuple[float, float, float, float]:
@@ -95,11 +99,14 @@ async def around(
     with_partners: bool = True,
     radius_m: float = RADIUS_M,
     batch: int = BATCH,
+    mask_key: str = masks.OFF,
+    recheck_from: int = masks.RECOMPUTE_FROM,
 ) -> Around:
     """The photos with a location within `radius_m` of the point, of the account and of the
     partners it takes suggestions from (`with_partners`, D-269), nearest first: every one
     compared with the photo already, with what the two share, and the `batch` nearest of the
-    others (about as far: the most alike first). A photo marked as showing no sign of a place,
+    others (about as far: the most alike first) — those compared with other masks than
+    `mask_key` count among them. A photo marked as showing no sign of a place,
     one in the locked folder or in the trash is left out."""
     south, west, north, east = square(latitude, longitude, radius_m)
     query = await vector_of(db, asset.id)
@@ -176,8 +183,11 @@ async def around(
     known = await compared(db, asset.id, [p.asset_id for p in found])
     for photo in found:
         if photo.asset_id in known:
-            photo.shared, photo.lines = known[photo.asset_id]
-    fresh = [p for p in found if p.shared is None]
+            photo.shared, photo.lines, key = known[photo.asset_id]
+            photo.stale = (
+                mask_key != masks.OFF and key != mask_key and photo.shared.inliers >= recheck_from
+            )
+    fresh = [p for p in found if p.shared is None or p.stale]
     chosen = {p.asset_id for p in fresh[:batch]}
     return Around(
         photos=[p for p in found if p.shared is not None or p.asset_id in chosen],
@@ -186,11 +196,15 @@ async def around(
     )
 
 
+Lines = list[tuple[float, float, float, float]]
+
+
 async def compared(
     db: AsyncSession, asset_id: UUID, others: list[UUID]
-) -> dict[UUID, tuple[Shared, list[tuple[float, float, float, float]]]]:
+) -> dict[UUID, tuple[Shared, Lines, str | None]]:
     """Of the given photos, those compared with the photo (in either direction: the answer is
-    about the pair): what they share and the pairs of points seen from the photo."""
+    about the pair): what they share, the pairs of points seen from the photo, and with which
+    masks (`DetailMatch.mask_key`)."""
     if not others:
         return {}
     rows = await db.scalars(
@@ -201,7 +215,7 @@ async def compared(
             )
         )
     )
-    found: dict[UUID, tuple[Shared, list[tuple[float, float, float, float]]]] = {}
+    found: dict[UUID, tuple[Shared, Lines, str | None]] = {}
     for match in rows:
         if match.asset_id == asset_id:
             other = match.other_id
@@ -210,7 +224,7 @@ async def compared(
             other = match.asset_id
             lines = [(c, d, a, b) for a, b, c, d in match.lines]
         if other not in found or match.inliers > found[other][0].inliers:
-            found[other] = (Shared(match.inliers, bool(match.masked)), lines)
+            found[other] = (Shared(match.inliers, bool(match.masked)), lines, match.mask_key)
     return found
 
 
@@ -222,11 +236,16 @@ async def compare(
     with_partners: bool = True,
     radius_m: float = RADIUS_M,
     batch: int = BATCH,
+    mask_key: str = masks.OFF,
+    recheck_from: int = masks.RECOMPUTE_FROM,
 ) -> ModuleRun | None:
     """Queues the comparison of the photo with the next batch of the photos near the point it was
-    not compared with yet, ahead of the background; None when there is none left."""
-    found = await around(db, asset, latitude, longitude, with_partners, radius_m, batch)
-    fresh = [photo.asset_id for photo in found.photos if photo.shared is None]
+    not compared with yet (or with other masks), ahead of the background; None when there is
+    none left."""
+    found = await around(
+        db, asset, latitude, longitude, with_partners, radius_m, batch, mask_key, recheck_from
+    )
+    fresh = [p.asset_id for p in found.photos if p.shared is None or p.stale][:batch]
     if not fresh:
         return None
     return await worker_queue.enqueue_pairs(db, asset, MODULE_ID, fresh, worker_queue.PRIORITY_USER)

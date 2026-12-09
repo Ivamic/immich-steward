@@ -39,6 +39,8 @@ class NearbyPhotoOut(BaseModel):
     details: int | None
     masked: bool | None
     confirmed: bool
+    # Compared with other masks than the account's now: compared again with the next batch.
+    recheck: bool = False
     lines: list[tuple[float, float, float, float]]
 
 
@@ -61,9 +63,15 @@ class CompareIn(BaseModel):
     without_partners: bool = False
 
 
-def _limits(personal: dict[str, Any]) -> tuple[float, int]:
-    """How far and how many at a time, as the account set them."""
-    return float(personal["nearby_radius_m"]), int(personal["nearby_batch"])
+def _limits(personal: dict[str, Any]) -> tuple[float, int, str, int]:
+    """How far and how many at a time, as the account set them, and which comparisons are
+    made again: those with other masks than now, from as many points as the background takes."""
+    return (
+        float(personal["nearby_radius_m"]),
+        int(personal["nearby_batch"]),
+        masks.key_of(personal),
+        masks.recompute_from(personal),
+    )
 
 
 async def _out(
@@ -76,8 +84,10 @@ async def _out(
     with_partners: bool,
 ) -> NearbyOut:
     personal = await account_settings.get_all(db, account.id)
-    radius_m, batch = _limits(personal)
-    near = await nearby.around(db, asset, latitude, longitude, with_partners, radius_m, batch)
+    radius_m, batch, mask_key, recheck_from = _limits(personal)
+    near = await nearby.around(
+        db, asset, latitude, longitude, with_partners, radius_m, batch, mask_key, recheck_from
+    )
     found = near.photos
     names = await partners.names(db, {p.account_id for p in found if p.account_id != account.id})
     run = (await worker_queue.latest_runs(db, asset.id)).get(nearby.MODULE_ID)
@@ -112,6 +122,7 @@ async def _out(
                 details=p.shared.inliers if p.shared else None,
                 masked=p.shared.masked if p.shared else None,
                 confirmed=masks.is_confirmed(p.shared, personal),
+                recheck=p.stale,
                 lines=p.lines or [],
             )
             for p in found
@@ -145,6 +156,18 @@ async def compare(
     network."""
     asset = await _own_asset(db, account, asset_id)
     with_partners = not body.without_partners
-    radius_m, batch = _limits(await account_settings.get_all(db, account.id))
-    await nearby.compare(db, asset, body.latitude, body.longitude, with_partners, radius_m, batch)
+    radius_m, batch, mask_key, recheck_from = _limits(
+        await account_settings.get_all(db, account.id)
+    )
+    await nearby.compare(
+        db,
+        asset,
+        body.latitude,
+        body.longitude,
+        with_partners,
+        radius_m,
+        batch,
+        mask_key,
+        recheck_from,
+    )
     return await _out(db, settings, account, asset, body.latitude, body.longitude, with_partners)

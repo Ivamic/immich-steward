@@ -53,9 +53,9 @@ router = APIRouter(prefix="/worker")
 PROTOCOL_VERSION = 1
 MIN_WORKER_PROTOCOL = 1
 # The version of the last release whose worker changed: an older worker is asked to update, in its
-# log and on the Processing page. Raise it only when the worker changed (release checklist), not
+# log and on the Status page. Raise it only when the worker changed (release checklist), not
 # with every release of the app: workers of the same major version keep working (the protocol).
-RECOMMENDED_WORKER_VERSION = "0.16.0"
+RECOMMENDED_WORKER_VERSION = "0.18.0rc3"
 # Workers may send at most this many candidates per run.
 MAX_CANDIDATES = 50
 # The longest vector pgvector stores as halfvec.
@@ -262,7 +262,7 @@ async def bye(worker: WorkerDep, db: DbDep) -> None:
 
 
 class CacheSummary(BaseModel):
-    """The state of the worker's cache (D-264), shown on the Processing page. Sizes in MB."""
+    """The state of the worker's cache (D-264), shown on the Status page. Sizes in MB."""
 
     memory_mb: int = Field(ge=0)
     memory_limit_mb: int = Field(ge=0)

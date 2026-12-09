@@ -28,8 +28,17 @@ WEIGHTS_REVISION = "a0f34722c4297ff787e022433799250180860af7"
 DIM = 8448
 # The input size of the MegaLoc paper; the photo is resized to it, aspect ratio ignored.
 INPUT_SIZE = 322
+# Images given to the model at once. A street comparison passes the photo and up to 40 images,
+# 8 views of each panorama: 321 at once needed 6.6 GB on a 6 GB laptop GPU, which Windows then
+# spills to the memory of the system, 150 s instead of 9 s (2026-12-09). 32 take about 1.4 GB.
+BATCH = 32
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
+
+
+def batches[T](items: Sequence[T], size: int) -> list[Sequence[T]]:
+    """The items in their order, `size` at a time (the last part may be shorter)."""
+    return [items[start : start + size] for start in range(0, len(items), size)]
 
 
 def pack(values: Sequence[float]) -> Embedding:
@@ -86,21 +95,28 @@ class SimilarModule:
         return pack(self.vectors([rgb])[0].tolist())
 
     def vectors(self, images: Sequence[Any]) -> Any:
-        """The vectors of images already read (PIL images in RGB), one row each, as floats."""
+        """The vectors of images already read (PIL images in RGB), one row each, as floats.
+        Given to the model `BATCH` at a time: the same vectors, in bounded memory."""
+        import numpy as np
         import torch
         import torchvision.transforms.functional as tfm
         from PIL import Image
 
         assert self._model is not None, "load() first"
-        pixels = torch.stack(
-            [
-                tfm.normalize(
-                    tfm.to_tensor(rgb.resize((INPUT_SIZE, INPUT_SIZE), Image.Resampling.BICUBIC)),
-                    IMAGENET_MEAN,
-                    IMAGENET_STD,
-                )
-                for rgb in images
-            ]
-        )
-        with torch.inference_mode():
-            return self._model(pixels.to(self._device)).float().cpu().numpy()
+        out = []
+        for part in batches(images, BATCH):
+            pixels = torch.stack(
+                [
+                    tfm.normalize(
+                        tfm.to_tensor(
+                            rgb.resize((INPUT_SIZE, INPUT_SIZE), Image.Resampling.BICUBIC)
+                        ),
+                        IMAGENET_MEAN,
+                        IMAGENET_STD,
+                    )
+                    for rgb in part
+                ]
+            )
+            with torch.inference_mode():
+                out.append(self._model(pixels.to(self._device)).float().cpu().numpy())
+        return np.concatenate(out)

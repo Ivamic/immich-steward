@@ -6,7 +6,7 @@ import struct
 from test_runner import FakeCore, StubModule, make_worker
 
 from steward_worker.modules import AVAILABLE, Embedding, ModuleOptions
-from steward_worker.modules.similar import DIM, pack
+from steward_worker.modules.similar import BATCH, DIM, batches, pack
 
 
 def test_module_is_registered_without_importing_torch() -> None:
@@ -37,3 +37,12 @@ def test_vector_is_sent_instead_of_candidates() -> None:
     assert result["embedding"]["dim"] == DIM
     data = base64.b64decode(result["embedding"]["data"])
     assert struct.unpack(f"<{DIM}e", data)[:2] == (0.5, 0.5)
+
+
+def test_images_go_to_the_model_a_few_at_a_time() -> None:
+    # 40 panoramas of a street comparison: 321 images, in their order.
+    items = list(range(8 * 40 + 1))
+    parts = batches(items, BATCH)
+    assert [len(p) for p in parts] == [32] * 10 + [1]
+    assert [i for p in parts for i in p] == items
+    assert batches([], BATCH) == []

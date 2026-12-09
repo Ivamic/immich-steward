@@ -109,6 +109,12 @@ Live Photos that move, and downloading.
 
 ### Fixed
 
+- **Street-level images compared up to 15 times faster where most are 360° panoramas** (needs the
+  worker of this release): the worker gave the model all the views at once, eight of each
+  panorama, 321 for 40 panoramas. That took 6.6 GB on a graphics card of 6 GB, which Windows then
+  spills to the memory of the system, and the comparison took one and a half minutes instead of
+  ten seconds; on a server without a graphics card, as much of its memory. Now 32 at a time, the
+  same answers.
 - **Matching details:** a photo whose comparison was already waiting in the queue missed a photo
   like it that had just got a location, and was compared with it only a day later.
 - A failing step of the background scheduler no longer keeps the steps after it from running.

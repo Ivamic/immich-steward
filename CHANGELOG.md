@@ -37,6 +37,10 @@ Live Photos that move, and downloading.
   Without it a warning mark beside the filter tells why it finds nothing and what to do.
 - **Filters "360°" and "Live Photo"** in "Which photos" (without / with / only), in the gallery
   and on the map, each with the mark its photos bear on the tiles.
+- **A 360° street-level panorama as from the photo:** in the window of a panorama matched with
+  the photo, **As from the photo** shows the part of it where the photo looks, as wide as the
+  photo (cut in the browser, with the lines of the points both show); **Whole panorama** is the
+  flat view as before; **Look around** shows it as a sphere turned the same way.
 - **A mark in the menu when the server has a problem:** beside **Status**, red when something
   does not work (the core, Immich, the database, pgvector), amber when a setting of the server
   should change; on a phone on the menu button. The state is checked every few minutes.

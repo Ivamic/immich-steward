@@ -29,6 +29,7 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PairView from '#lib/ui/PairView.svelte';
+	import PanoPair from './PanoPair.svelte';
 
 	let {
 		assetId,
@@ -553,7 +554,24 @@
 		onclose={() => (opened = null)}
 	>
 		{@const found = matchOf.get(key(image))}
-		{#if photo}
+		{#if photo && image.pano}
+			<PanoPair
+				{photo}
+				pano={streetImageUrl(image, 'large')}
+				match={found ?? null}
+				photoAlt={m.street_your_photo()}
+				panoAlt={m.street_image_alt()}
+			>
+				{#snippet caption()}{@render credits(image)}{/snippet}
+				{#snippet note()}
+					{#if found?.checked}
+						{m.street_match_note({ count: found.inliers })}
+					{:else if found?.similarity != null}
+						{m.street_similarity({ percent: Math.round(Math.max(0, found.similarity) * 100) })}
+					{/if}
+				{/snippet}
+			</PanoPair>
+		{:else if photo}
 			<PairView
 				first={{ src: photo, alt: m.street_your_photo(), caption: m.street_your_photo() }}
 				second={{ src: streetImageUrl(image, 'large'), alt: m.street_image_alt() }}

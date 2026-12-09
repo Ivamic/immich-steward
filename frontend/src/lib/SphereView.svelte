@@ -15,6 +15,7 @@
 		label,
 		spin = false,
 		still = false,
+		look,
 		onready,
 		onerror
 	}: {
@@ -24,6 +25,9 @@
 		label: string;
 		spin?: boolean;
 		still?: boolean;
+		/** Where to look first, in degrees: yaw 0 is the middle of the picture, to the right
+		 * positive; pitch up positive; fov the width of view (the viewer takes 30 to 90). */
+		look?: { yaw: number; pitch: number; fov: number };
 		onready?: () => void;
 		/** The picture or WebGL failed: the page shows the photo flat instead. */
 		onerror?: () => void;
@@ -31,6 +35,8 @@
 
 	/** One turn in 40 seconds: slow enough to look at, fast enough to see it is a sphere. */
 	const SPIN = '1.5rpm';
+	// The widths of view of the viewer, as its zoom level 100 and 0 (its defaults).
+	const FOV = { min: 30, max: 90 };
 
 	let box: HTMLDivElement;
 	let viewer: Viewer | undefined;
@@ -38,7 +44,7 @@
 	let shown = $state(false);
 
 	$effect(() => {
-		const start = { src, full, spin, still };
+		const start = { src, full, spin, still, look };
 		let cancelled = false;
 		void (async () => {
 			try {
@@ -57,7 +63,12 @@
 					mousewheel: !start.still,
 					mousemove: !start.still,
 					touchmoveTwoFingers: false,
-					defaultZoomLvl: 0,
+					defaultZoomLvl: start.look
+						? Math.min(100, Math.max(0, ((FOV.max - start.look.fov) / (FOV.max - FOV.min)) * 100))
+						: 0,
+					...(start.look
+						? { defaultYaw: `${start.look.yaw}deg`, defaultPitch: `${start.look.pitch}deg` }
+						: {}),
 					plugins: autorotate
 						? [
 								[

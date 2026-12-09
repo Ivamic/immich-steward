@@ -216,10 +216,21 @@ export async function fakeCore(
 	{
 		stacksReadable = true,
 		health = healthy(),
-		mode = 'work'
-	}: { stacksReadable?: boolean; health?: object; mode?: 'work' | 'view' } = {}
+		mode = 'work',
+		street
+	}: {
+		stacksReadable?: boolean;
+		health?: object;
+		mode?: 'work' | 'view';
+		/** Street-level images near every point (Mapillary), and the worker's comparison. */
+		street?: { images: object[]; comparison: object };
+	} = {}
 ) {
-	const settings: Record<string, unknown> = { ...SETTINGS, ui_mode: mode };
+	const settings: Record<string, unknown> = {
+		...SETTINGS,
+		ui_mode: mode,
+		street_shown: Boolean(street)
+	};
 	const json = (route: Route, body: unknown, status = 200) =>
 		route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -232,6 +243,16 @@ export async function fakeCore(
 		if (path === '/api/auth/me')
 			return json(route, { id: 'u1', name: 'Test', email: 't@example.org' });
 		if (path === '/api/health') return json(route, health);
+		if (street && path === '/api/street/sources')
+			return json(route, [{ id: 'mapillary', enabled: true }]);
+		if (street && path === '/api/street/near')
+			return json(route, {
+				images: street.images,
+				sources: [{ id: 'mapillary', status: 'ok', count: street.images.length }]
+			});
+		if (street && path.startsWith('/api/street/image/'))
+			return route.fulfill({ contentType: 'image/png', body: PIXEL });
+		if (street && path.startsWith('/api/street/compare/')) return json(route, street.comparison);
 		if (path === '/api/settings' && method === 'GET') return json(route, settings);
 		if (path === '/api/settings' && method === 'PUT') {
 			Object.assign(settings, route.request().postDataJSON());

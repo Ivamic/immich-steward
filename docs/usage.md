@@ -269,6 +269,12 @@ on the map as green points with the way each looks. The app remembers the button
   right only if the photo was taken where it was), and is said over the strip, with a warning when
   the images disagree. **Take the direction** keeps it and leaves the point where it is; **Put the
   point here** takes it with the point.
+- **A 360° panorama** matched with the photo opens **As from the photo**: the part of the
+  panorama where the photo looks, as wide as the photo, so that the two look alike side by side
+  and the lines go only to the points that part shows. **Whole panorama** shows all of it laid
+  flat, with all the lines; **Look around** shows it as a sphere, turned where the photo looks, to
+  see what is beside it. A panorama not compared yet opens whole. The part is cut in the browser
+  from the image already shown: nothing more is asked of the source.
 - **Search around this image**, in the window of an image: the strip looks within 100 m of that
   image instead, the point of the photo staying where it is; distances are still from the point.
   Matched images stay in the strip, and **Compare with the photo** compares only the new ones —

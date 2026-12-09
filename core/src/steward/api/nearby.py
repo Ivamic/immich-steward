@@ -3,7 +3,7 @@
 (`steward.nearby`, D-318)."""
 
 from datetime import datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import APIRouter, Query
@@ -49,6 +49,9 @@ class NearbyOut(BaseModel):
     # Active workers that run the module now: none, and the comparison waits.
     workers: int
     radius_m: float
+    # The photos within the radius, and of them those not compared yet beyond the ones given.
+    total: int = 0
+    left: int = 0
     photos: list[NearbyPhotoOut] = Field(default_factory=list)
 
 
@@ -56,6 +59,11 @@ class CompareIn(BaseModel):
     latitude: Latitude
     longitude: Longitude
     without_partners: bool = False
+
+
+def _limits(personal: dict[str, Any]) -> tuple[float, int]:
+    """How far and how many at a time, as the account set them."""
+    return float(personal["nearby_radius_m"]), int(personal["nearby_batch"])
 
 
 async def _out(
@@ -67,8 +75,10 @@ async def _out(
     longitude: float,
     with_partners: bool,
 ) -> NearbyOut:
-    found = await nearby.around(db, asset, latitude, longitude, with_partners)
     personal = await account_settings.get_all(db, account.id)
+    radius_m, batch = _limits(personal)
+    near = await nearby.around(db, asset, latitude, longitude, with_partners, radius_m, batch)
+    found = near.photos
     names = await partners.names(db, {p.account_id for p in found if p.account_id != account.id})
     run = (await worker_queue.latest_runs(db, asset.id)).get(nearby.MODULE_ID)
     active = await worker_queue.active_workers(
@@ -84,7 +94,9 @@ async def _out(
         status=run.status if run is not None else "none",
         error_code=run.error_code if run is not None else None,
         workers=workers,
-        radius_m=nearby.RADIUS_M,
+        radius_m=radius_m,
+        total=near.total,
+        left=near.left,
         photos=[
             NearbyPhotoOut(
                 asset_id=p.asset_id,
@@ -117,8 +129,9 @@ async def near_photos(
     settings: SettingsDep,
     without_partners: bool = False,
 ) -> NearbyOut:
-    """The photos with a location near the point, the most alike first, with what the photo
-    shares with each, and the state of its comparison on a worker."""
+    """The photos with a location near the point, nearest first: those compared with the photo
+    already, with what the two share, then the next batch of the others; and the state of its
+    comparison on a worker."""
     asset = await _own_asset(db, account, asset_id)
     return await _out(db, settings, account, asset, latitude, longitude, not without_partners)
 
@@ -127,9 +140,11 @@ async def near_photos(
 async def compare(
     asset_id: UUID, body: CompareIn, account: CurrentAccount, db: DbDep, settings: SettingsDep
 ) -> NearbyOut:
-    """Compares the photo point by point with the photos near the point it was not compared
-    with yet, on a worker, ahead of the background; the photos stay in the home network."""
+    """Compares the photo point by point with the next batch of the photos near the point it was
+    not compared with yet, on a worker, ahead of the background; the photos stay in the home
+    network."""
     asset = await _own_asset(db, account, asset_id)
     with_partners = not body.without_partners
-    await nearby.compare(db, asset, body.latitude, body.longitude, with_partners)
+    radius_m, batch = _limits(await account_settings.get_all(db, account.id))
+    await nearby.compare(db, asset, body.latitude, body.longitude, with_partners, radius_m, batch)
     return await _out(db, settings, account, asset, body.latitude, body.longitude, with_partners)

@@ -11,7 +11,7 @@ from conftest import WORKER_TOKEN
 from fastapi.testclient import TestClient
 from test_regions import photo
 
-from steward import street, worker_queue
+from steward import street
 from steward.api.worker import PROTOCOL_VERSION
 
 __all__ = ["photo"]
@@ -402,7 +402,7 @@ def test_a_whole_strip_is_compared(
     ]
     turn_on(signed_in, "panoramax")
     keys = [f"{i['source']}:{i['id']}" for i in near(signed_in, radius=300)["images"]]
-    assert len(keys) > worker_queue.MAX_OTHERS
+    assert len(keys) > 30
     worker = street_worker(signed_in)
     signed_in.post(f"/api/street/compare/{asset}", json={"images": keys})
     job = signed_in.post("/api/worker/lease", json={"modules": ["street"]}, headers=worker).json()

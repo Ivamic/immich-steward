@@ -1,10 +1,21 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- Personal settings of matching details: when a suggestion counts as confirmed, where it is
-     shown, and how many photos a photo is compared with. -->
+     shown, how many photos a photo is compared with, and how its own photos near the point of
+     the card are (D-318). -->
 <script lang="ts">
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import { errorMessage } from '#lib/errors.js';
-	import { getMasksState, MASK_GROUPS, type AccountSettings, type MaskGroup } from '#lib/api.js';
+	import {
+		getMasksState,
+		MASK_GROUPS,
+		NEARBY_BATCHES,
+		NEARBY_RADII,
+		type AccountSettings,
+		type MaskGroup,
+		type NearbyBatch,
+		type NearbyRadius
+	} from '#lib/api.js';
+	import Icon from '#lib/ui/Icon.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 
@@ -167,6 +178,44 @@
 				disabled={saving}
 				onchange={(e) => saveNumber('details_candidates_manual', e)}
 			/>
+		</span>
+	</label>
+	<label class="field">
+		<span>
+			{m.details_settings_nearby_radius()}
+			<span class="hint">{m.details_settings_nearby_radius_hint()}</span>
+		</span>
+		<span class="st-input st-input--sm st-input--select">
+			<select
+				value={accountSettings.values.nearby_radius_m}
+				disabled={saving}
+				onchange={(e) => save({ nearby_radius_m: Number(e.currentTarget.value) as NearbyRadius })}
+			>
+				{#each NEARBY_RADII as radius (radius)}
+					<option value={radius}
+						>{m.details_settings_meters({ meters: number.format(radius) })}</option
+					>
+				{/each}
+			</select>
+			<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
+		</span>
+	</label>
+	<label class="field">
+		<span>
+			{m.details_settings_nearby_batch()}
+			<span class="hint">{m.details_settings_nearby_batch_hint()}</span>
+		</span>
+		<span class="st-input st-input--sm st-input--select">
+			<select
+				value={accountSettings.values.nearby_batch}
+				disabled={saving}
+				onchange={(e) => save({ nearby_batch: Number(e.currentTarget.value) as NearbyBatch })}
+			>
+				{#each NEARBY_BATCHES as batch (batch)}
+					<option value={batch}>{batch}</option>
+				{/each}
+			</select>
+			<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
 		</span>
 	</label>
 	{#if error}

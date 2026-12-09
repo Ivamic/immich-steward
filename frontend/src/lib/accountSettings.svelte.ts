@@ -20,6 +20,8 @@ const DEFAULTS: AccountSettings = {
 	masks_groups: ['person', 'animal'],
 	street_shown: false,
 	nearby_shown: false,
+	nearby_radius_m: 250,
+	nearby_batch: 25,
 	ui_mode: 'work',
 	// Until the settings arrive the app does not ask for the mode.
 	ui_mode_chosen: true,

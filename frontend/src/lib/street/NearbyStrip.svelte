@@ -1,6 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!-- The account's own photos near the point of the photo card (D-318): those with a location
-     within the radius, the most alike first, compared with the photo point by point on a worker.
+     within the radius, nearest first, compared with the photo point by point on a worker a
+     batch at a time (the radius and the batch are the account's settings).
      The other view of the place beside the street-level images (`StreetStrip`), in the same row
      and strip; nothing leaves the server. A click shows the pair with the points both show, and
      can put the point where the other photo was taken. -->
@@ -107,14 +108,17 @@
 		return () => clearTimeout(timer);
 	});
 
-	const comparing = $derived(found?.status === 'queued' || found?.status === 'running');
+	// The comparison asked for here, while a worker is at it. One of the photo queued by itself
+	// in the background does not hold the button: a press joins it, or follows it.
+	const busy = $derived(found?.status === 'queued' || found?.status === 'running');
+	const comparing = $derived(requested !== null && busy);
 
 	// Asked again while a worker is at it; each answer starts the next wait.
 	$effect(() => {
 		const id = assetId;
 		const at = point;
-		const current = found;
-		if (!id || !at || !(current?.status === 'queued' || current?.status === 'running')) return;
+		if (!id || !at || !comparing) return;
+		void found;
 		const search = asked;
 		const timer = setTimeout(async () => {
 			try {
@@ -159,7 +163,7 @@
 	}
 
 	// Compared: those showing the very place first, then by the points; else as the core gave
-	// them (the most alike first).
+	// them (nearest first).
 	const ordered = $derived(
 		[...photos].sort(
 			(a, b) =>
@@ -256,7 +260,9 @@
 				onclick={() => startCompare()}
 			>
 				<Icon name="scan-search" size={14} />
-				{m.nearby_compare()}
+				{anyCompared && fresh.length
+					? m.nearby_compare_more({ count: fresh.length })
+					: m.nearby_compare()}
 			</button>
 		{/if}
 		{#if shown}
@@ -264,7 +270,10 @@
 				{#if !point}
 					{m.nearby_no_point()}
 				{:else if photos.length}
-					{m.nearby_found({ count: photos.length, radius: meters.format(radius) })}
+					{m.nearby_found({ count: found?.total ?? photos.length, radius: meters.format(radius) })}
+					{#if found?.left}
+						<span>{m.nearby_left({ count: found.left })}</span>
+					{/if}
 				{:else if loading || !found}
 					{m.nearby_loading()}
 				{:else}
@@ -272,7 +281,7 @@
 				{/if}
 				{#if comparing}
 					<span>{found?.workers ? m.nearby_comparing() : m.nearby_compare_no_worker()}</span>
-				{:else if found?.status === 'failed'}
+				{:else if requested && found?.status === 'failed'}
 					<span class="problem">{m.nearby_compare_failed()}</span>
 				{:else if anyCompared}
 					<span>{m.nearby_compare_done({ sure: sureCount, maybe: maybeCount })}</span>

@@ -5,7 +5,9 @@ import { expect, test } from '@playwright/test';
 import { fakeCore, library } from './fake-api.js';
 
 const photos = library();
-const [photo, alike, other] = photos.filter((p) => p.type === 'IMAGE' && !p.spherical && !p.live);
+const [photo, alike, other, next] = photos.filter(
+	(p) => p.type === 'IMAGE' && !p.spherical && !p.live
+);
 photo.location = { lat: 48.8584, lon: 2.2945 };
 
 const near = (id: string, file: string, distance: number, similarity: number) => ({
@@ -30,14 +32,19 @@ const found = {
 	error_code: null,
 	workers: 1,
 	radius_m: 250,
+	total: 3,
+	left: 1,
 	photos: [near(other.id, 'other.jpg', 40, 0.6), near(alike.id, 'alike.jpg', 120, 0.4)]
 };
 const compared = {
 	...found,
 	status: 'done',
+	left: 0,
 	photos: [
 		{ ...found.photos[0], details: 12 },
-		{ ...found.photos[1], details: 180, confirmed: true, lines: [[0.4, 0.5, 0.6, 0.5]] }
+		{ ...found.photos[1], details: 180, confirmed: true, lines: [[0.4, 0.5, 0.6, 0.5]] },
+		// The next batch, nearest first.
+		near(next.id, 'next.jpg', 200, 0.9)
 	]
 };
 
@@ -54,7 +61,8 @@ test('own photos near the point are compared and the same place comes first', as
 		'aria-pressed',
 		'false'
 	);
-	await expect(page.getByText('2 photos within 250 m')).toBeVisible();
+	await expect(page.getByText('3 photos within 250 m')).toBeVisible();
+	await expect(page.getByText('1 more after these')).toBeVisible();
 	const shots = page.locator('.st-strip-shot');
 	await expect(shots.first()).toHaveAttribute('id', `nearby-own:${other.id}`);
 
@@ -62,11 +70,13 @@ test('own photos near the point are compared and the same place comes first', as
 	await expect(page.getByText('Compared: the same scene in 1, maybe in 0')).toBeVisible();
 	await expect(shots.first()).toHaveAttribute('id', `nearby-own:${alike.id}`);
 	await expect(shots.first()).toHaveClass(/sure/);
+	await expect(shots).toHaveCount(3);
+	await expect(page.getByRole('button', { name: 'Compare 1 more' })).toBeEnabled();
 
 	await shots.first().click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByText('180 points of one scene in both')).toBeVisible();
-	await expect(dialog.getByText('1 / 2')).toBeVisible();
+	await expect(dialog.getByText('1 / 3')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Put the point here' }).click();
 	await expect(dialog).toHaveCount(0);
 });
@@ -83,4 +93,17 @@ test('switching to the street-level images turns the own photos off', async ({ p
 		'false'
 	);
 	await expect(page.locator('[id^="nearby-"]')).toHaveCount(0);
+});
+
+test('a comparison of the photo queued in the background does not hold the button', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await fakeCore(page, photos, {
+		nearby: { found: { ...found, status: 'queued', workers: 0 }, compared }
+	});
+	await page.goto(`/photo/${photo.id}`);
+
+	await expect(page.getByRole('button', { name: 'Compare details' })).toBeEnabled();
+	await expect(page.getByText('Waiting for a worker')).toHaveCount(0);
 });

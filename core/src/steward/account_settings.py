@@ -59,6 +59,10 @@ DEFAULTS: dict[str, Any] = {
     # (`steward.nearby`, D-318): the other view of the same place as the street-level images, and
     # never both at once. Nothing leaves the server.
     "nearby_shown": False,
+    # How far from the point those photos are looked for, and how many of the ones not compared
+    # yet one press compares (a pair takes a fraction of a second on a GPU, seconds on a CPU).
+    "nearby_radius_m": 250,
+    "nearby_batch": 25,
     # How the app is used (D-253, D-254): "work" — finding and checking places, everything shown;
     # "view" — looking at the library, the tools of the work out of the way (the gallery shows
     # all the photos without the hints, the card the photo first).

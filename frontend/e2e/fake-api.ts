@@ -76,6 +76,8 @@ const SETTINGS = {
 	details_candidates_manual: 5,
 	street_shown: false,
 	nearby_shown: false,
+	nearby_radius_m: 250,
+	nearby_batch: 25,
 	ui_mode: 'work',
 	ui_mode_chosen: true,
 	filter_folded_work: false,

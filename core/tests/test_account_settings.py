@@ -19,6 +19,8 @@ DEFAULTS = {
     "details_candidates_manual": 5,
     "street_shown": False,
     "nearby_shown": False,
+    "nearby_radius_m": 250,
+    "nearby_batch": 25,
     "ui_mode": "work",
     "ui_mode_chosen": False,
     "filter_folded_work": False,

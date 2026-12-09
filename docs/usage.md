@@ -287,15 +287,20 @@ images come through the app server and are not kept ([privacy](privacy.md)).
 ### Your photos nearby
 
 *Beta*, as the street-level images. **Your photos nearby**, beside **Street-level images** under
-the map, shows your own photos with a location within 250 m of the point instead: the ten most alike
-first, as [similar photos](#suggestions) are, with or without the photos of your partners
-as the suggestions are. Many of them never come up among the similar photos, which are chosen
-from the whole library. The app remembers which of the two is shown, if any.
+the map, shows your own photos with a location near the point instead, with or without the photos
+of your partners as the [suggestions](#suggestions) are. Many of them never come up among the
+similar photos, which are chosen by how alike they look in the whole library; so these are taken
+nearest first (of those about as far, the most alike first). The app remembers which of the two
+is shown, if any.
 
+- The strip shows the photos already compared with this one, then the next ones not compared
+  yet: 25 at a time, within 250 m. Both are in **Settings → Matching details** (100 m to 1 km; 10,
+  25 or 50 at a time).
 - **Compare details** has a [worker](workers.md) with the module **Matching details** compare the
-  photo point by point with those not compared yet, as [for the similar photos](#confirmed-by-details). The very same
-  scene is marked ✓ (*maybe* from 50 points) and goes first; the window draws lines between the
-  points both show.
+  photo point by point with those not compared yet, as
+  [for the similar photos](#confirmed-by-details); then **Compare N more** takes the next ones, as
+  long as there are any within the radius. The very same scene is marked ✓ (*maybe* from 50
+  points) and goes first; the window draws lines between the points both show.
 - A photo found the same scene this way is also suggested under **Similar photos** with its
   location, as if it had been found among them.
 - **Put the point here** moves the point to where that photo was taken; **Open the photo** opens

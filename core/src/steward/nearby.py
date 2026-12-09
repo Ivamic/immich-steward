@@ -5,9 +5,10 @@
 library; a photo taken from the other side of the street, in another season, or sharing only one
 house with the photo is not among the first of them, though it was taken a few steps away. Given
 a point (the one picked in the card, or the location of the photo) this takes the photos with a
-location around it, the most alike first, as the street-level images are taken
-(`steward.street`), and the `details` module of a worker compares the photo with them. Nothing
-leaves the home network.
+location around it, nearest first, as the street-level images are taken (`steward.street`), and
+the `details` module of a worker compares the photo with them a batch at a time. The nearest, not
+the most alike: the most alike were compared already among the similar photos. Nothing leaves
+the home network.
 """
 
 import math
@@ -16,7 +17,7 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, exists, or_, select
+from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import marks, partners, worker_queue
@@ -26,12 +27,14 @@ from steward.modules import similar
 from steward.modules.time_neighbors import distance_m
 
 MODULE_ID = "details"
-# How far from the point the photos are taken, and how many of them, the most alike first.
+# How far from the point the photos are taken, and how many of those not compared yet at a time
+# (the account's settings `nearby_radius_m` and `nearby_batch`).
 RADIUS_M = 250.0
-CANDIDATES = 10
-# Read from the square around the circle, the most alike first, then cut to the circle: a corner
-# of the square is a fifth of it.
-POOL = 50
+BATCH = 25
+# Read from the square around the circle, nearest first, then cut to the circle.
+POOL = 500
+# Photos about as far from the point: the most alike of them first.
+STEP_M = 10.0
 EARTH_M = 6_371_000.0
 
 
@@ -75,6 +78,15 @@ async def vector_of(db: AsyncSession, asset_id: UUID) -> Any:
     )
 
 
+@dataclass
+class Around:
+    # The photos compared with the photo already, then the next batch of those not compared yet.
+    photos: list[NearPhoto]
+    # The photos within the radius, and of them those not compared yet beyond the batch.
+    total: int
+    left: int
+
+
 async def around(
     db: AsyncSession,
     asset: Asset,
@@ -82,12 +94,13 @@ async def around(
     longitude: float,
     with_partners: bool = True,
     radius_m: float = RADIUS_M,
-    limit: int = CANDIDATES,
-) -> list[NearPhoto]:
+    batch: int = BATCH,
+) -> Around:
     """The photos with a location within `radius_m` of the point, of the account and of the
-    partners it takes suggestions from (`with_partners`, D-269): the most alike first (those
-    without a vector after them, nearest first), with what the photo shares with each. A photo
-    marked as showing no sign of a place, one in the locked folder or in the trash is left out."""
+    partners it takes suggestions from (`with_partners`, D-269), nearest first: every one
+    compared with the photo already, with what the two share, and the `batch` nearest of the
+    others (about as far: the most alike first). A photo marked as showing no sign of a place,
+    one in the locked folder or in the trash is left out."""
     south, west, north, east = square(latitude, longitude, radius_m)
     query = await vector_of(db, asset.id)
     columns: list[Any] = [
@@ -100,10 +113,15 @@ async def around(
         Asset.thumbhash,
         exists().where(LocationChange.asset_id == Asset.id, LocationChange.status == "applied"),
     ]
-    # <#> is the negative inner product: the most alike first.
-    distance = Embedding.vector.max_inner_product(query) if query is not None else None
-    if distance is not None:
-        columns.append((-distance).label("similarity"))
+    # <#> is the negative inner product.
+    alike = Embedding.vector.max_inner_product(query) if query is not None else None
+    if alike is not None:
+        columns.append((-alike).label("similarity"))
+    # Nearest first on the plane of the point: as the circle for a few kilometres.
+    stretch = math.cos(math.radians(latitude))
+    near = func.power(Asset.latitude - latitude, 2) + func.power(
+        (Asset.longitude - longitude) * stretch, 2
+    )
     statement = (
         select(*columns)
         .where(
@@ -116,9 +134,10 @@ async def around(
             Asset.longitude.between(west, east),
             ~marks.is_marked(),
         )
+        .order_by(near, Asset.id)
         .limit(POOL)
     )
-    if distance is not None:
+    if alike is not None:
         statement = statement.outerjoin(
             Embedding,
             and_(
@@ -126,9 +145,7 @@ async def around(
                 Embedding.module_id == similar.MODULE_ID,
                 Embedding.region.is_(False),
             ),
-        ).order_by(distance.asc().nulls_last(), Asset.id)
-    else:
-        statement = statement.order_by(Asset.id)
+        )
     found: list[NearPhoto] = []
     for row in await db.execute(statement):
         away = distance_m(latitude, longitude, row[3], row[4])
@@ -142,19 +159,31 @@ async def around(
                 latitude=row[3],
                 longitude=row[4],
                 distance_m=away,
-                similarity=row[8] if distance is not None else None,
+                similarity=row[8] if alike is not None else None,
                 local_taken_at=row[5],
                 version=row[6],
                 estimated=bool(row[7]),
             )
         )
-    found.sort(key=lambda p: (p.similarity is None, -(p.similarity or 0.0), p.distance_m))
-    found = found[:limit]
+    found.sort(
+        key=lambda p: (
+            int(p.distance_m // STEP_M),
+            p.similarity is None,
+            -(p.similarity or 0.0),
+            p.distance_m,
+        )
+    )
     known = await compared(db, asset.id, [p.asset_id for p in found])
     for photo in found:
         if photo.asset_id in known:
             photo.shared, photo.lines = known[photo.asset_id]
-    return found
+    fresh = [p for p in found if p.shared is None]
+    chosen = {p.asset_id for p in fresh[:batch]}
+    return Around(
+        photos=[p for p in found if p.shared is not None or p.asset_id in chosen],
+        total=len(found),
+        left=max(0, len(fresh) - batch),
+    )
 
 
 async def compared(
@@ -191,11 +220,13 @@ async def compare(
     latitude: float,
     longitude: float,
     with_partners: bool = True,
+    radius_m: float = RADIUS_M,
+    batch: int = BATCH,
 ) -> ModuleRun | None:
-    """Queues the comparison of the photo with the photos near the point it was not compared
-    with yet, ahead of the background; None when there is none left."""
-    found = await around(db, asset, latitude, longitude, with_partners)
-    fresh = [photo.asset_id for photo in found if photo.shared is None]
+    """Queues the comparison of the photo with the next batch of the photos near the point it was
+    not compared with yet, ahead of the background; None when there is none left."""
+    found = await around(db, asset, latitude, longitude, with_partners, radius_m, batch)
+    fresh = [photo.asset_id for photo in found.photos if photo.shared is None]
     if not fresh:
         return None
     return await worker_queue.enqueue_pairs(db, asset, MODULE_ID, fresh, worker_queue.PRIORITY_USER)

@@ -166,8 +166,9 @@ STREET_MODULE = "street"
 STREET_OTHERS = 40
 # The most answers kept for a photo, from all its comparisons together.
 STREET_KEPT = 200
-# Photos one job compares its photo with, at most.
-MAX_OTHERS = 30
+# Photos one job compares its photo with, at most: the most similar photos (`details`, as the
+# settings allow) or a batch of the photos near a point (`steward.nearby`).
+MAX_OTHERS = 50
 
 
 async def enqueue_pairs(

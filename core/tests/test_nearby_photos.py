@@ -13,8 +13,9 @@ from test_embeddings import encoded, run_module, start_worker
 from test_similar_search import QUERY, similar, similar_to_query
 from test_worker_api import db_call
 
+from steward import nearby as nearby_photos
 from steward import worker_queue
-from steward.models import DetailMatch, Job
+from steward.models import Asset, DetailMatch, Job
 
 POINT = {"latitude": 35.0, "longitude": 139.0}
 
@@ -105,20 +106,26 @@ def detail_jobs(client: TestClient, asset_id: str) -> list[dict[str, Any]]:
     return found
 
 
-def test_the_photos_within_the_radius_the_most_alike_first(
+def test_the_photos_within_the_radius_nearest_first(
     signed_in: TestClient, library: Library
 ) -> None:
     found = nearby(signed_in, library["query.jpg"])
 
     # Not the photo itself, not beyond the circle (also in the corners of the square), not one
-    # marked as showing no sign of a place; one without a vector after those with.
-    assert files(found) == ["near-200.jpg", "near-100.jpg", "no-vector.jpg"]
-    assert (found["status"], found["radius_m"]) == ("none", 250.0)
-    first = found["photos"][0]
-    assert first["distance_m"] == pytest.approx(200, abs=1)
-    assert first["similarity"] == pytest.approx(0.6, abs=0.01)
-    assert (first["details"], first["confirmed"], first["lines"]) == (None, False, [])
-    assert found["photos"][2]["similarity"] is None
+    # marked as showing no sign of a place; the nearest first, not the most alike: those were
+    # compared among the similar photos.
+    assert files(found) == ["no-vector.jpg", "near-100.jpg", "near-200.jpg"]
+    assert (found["status"], found["radius_m"], found["total"], found["left"]) == (
+        "none",
+        250.0,
+        3,
+        0,
+    )
+    last = found["photos"][2]
+    assert last["distance_m"] == pytest.approx(200, abs=1)
+    assert last["similarity"] == pytest.approx(0.6, abs=0.01)
+    assert (last["details"], last["confirmed"], last["lines"]) == (None, False, [])
+    assert found["photos"][0]["similarity"] is None
 
 
 def test_a_photo_without_its_vector_gets_the_nearest_first(
@@ -133,8 +140,36 @@ def test_a_photo_without_its_vector_gets_the_nearest_first(
 def test_another_point_another_set(signed_in: TestClient, library: Library) -> None:
     found = nearby(signed_in, library["query.jpg"], near(290))
 
-    # 110, 219, 190 and 240 m away.
-    assert files(found) == ["far-400.jpg", "corner.jpg", "near-100.jpg", "no-vector.jpg"]
+    # 110, 190, 219 and 240 m away.
+    assert files(found) == ["far-400.jpg", "near-100.jpg", "corner.jpg", "no-vector.jpg"]
+
+
+def test_the_radius_is_the_accounts(signed_in: TestClient, library: Library) -> None:
+    assert signed_in.put("/api/settings", json={"nearby_radius_m": 500}).is_success
+
+    found = nearby(signed_in, library["query.jpg"])
+
+    assert (found["radius_m"], found["total"]) == (500.0, 5)
+    assert files(found)[-2:] == ["corner.jpg", "far-400.jpg"]
+    # Only the choices the settings show.
+    assert signed_in.put("/api/settings", json={"nearby_radius_m": 300}).status_code == 422
+    assert signed_in.put("/api/settings", json={"nearby_batch": 100}).status_code == 422
+
+
+def test_the_compared_photos_then_a_batch_of_the_others(
+    signed_in: TestClient, library: Library
+) -> None:
+    query = library["query.jpg"]
+    compared(signed_in, query, library["near-100.jpg"], 30, [])
+
+    async def work(db: Any) -> nearby_photos.Around:
+        asset = await db.get(Asset, UUID(query))
+        return await nearby_photos.around(db, asset, POINT["latitude"], POINT["longitude"], batch=1)
+
+    found: nearby_photos.Around = db_call(signed_in, work)
+
+    assert [p.file_name for p in found.photos] == ["no-vector.jpg", "near-100.jpg"]
+    assert (found.total, found.left) == (3, 1)
 
 
 def test_compare_queues_the_photos_not_compared_yet_ahead_of_the_background(
@@ -149,7 +184,7 @@ def test_compare_queues_the_photos_not_compared_yet_ahead_of_the_background(
     assert response.json()["status"] == "queued"
     assert detail_jobs(signed_in, query) == [
         {
-            "others": [library["near-200.jpg"], library["no-vector.jpg"]],
+            "others": [library["no-vector.jpg"], library["near-200.jpg"]],
             "priority": worker_queue.PRIORITY_USER,
         }
     ]

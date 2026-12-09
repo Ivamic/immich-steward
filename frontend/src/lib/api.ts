@@ -953,6 +953,9 @@ export interface AccountSettings {
 	street_shown: boolean;
 	/** The account's own photos near the point in the photo card (D-318); never both at once. */
 	nearby_shown: boolean;
+	/** How far from the point the own photos are looked for, and how many compared at a time. */
+	nearby_radius_m: NearbyRadius;
+	nearby_batch: NearbyBatch;
 	/** How the app is used (D-254): finding places, or looking at the library. */
 	ui_mode: UiMode;
 	/** Whether the account chose its mode: the first visit asks (D-271). Saving `ui_mode` sets it. */
@@ -1757,10 +1760,20 @@ export interface NearbyPhotos {
 	/** Active workers that run the module: none, and the comparison waits. */
 	workers: number;
 	radius_m: number;
+	/** The photos within the radius, and of them those not compared yet beyond the ones given. */
+	total: number;
+	left: number;
+	/** Nearest first: those compared with the photo already, then the next batch of the others. */
 	photos: NearbyPhoto[];
 }
 
-/** The photos with a location near the point, the most alike first. */
+/** The choices of the settings for the own photos near the point. */
+export const NEARBY_RADII = [100, 250, 500, 1000] as const;
+export const NEARBY_BATCHES = [10, 25, 50] as const;
+export type NearbyRadius = (typeof NEARBY_RADII)[number];
+export type NearbyBatch = (typeof NEARBY_BATCHES)[number];
+
+/** The photos with a location near the point, nearest first. */
 export const getNearby = (
 	assetId: string,
 	at: { lat: number; lon: number },

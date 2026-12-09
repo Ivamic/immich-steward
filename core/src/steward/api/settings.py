@@ -6,7 +6,7 @@ from typing import Literal
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
-from steward import account_settings, jobs, masks, view_groups, worker_queue
+from steward import account_settings, jobs, masks, view_groups
 from steward.deps import CurrentAccount, DbDep
 
 router = APIRouter(prefix="/settings")
@@ -16,6 +16,10 @@ FilterSection = Literal["sets", "todo", "hints", "content", "which", "place", "s
 # The shape of a tile of the gallery, and how the photo sits in it.
 TileShape = Literal["square", "4:3"]
 TileFit = Literal["cover", "contain"]
+# The most similar photos a photo is compared with, at most.
+DETAILS_CANDIDATES_MOST = 30
+NearbyRadius = Literal[100, 250, 500, 1000]
+NearbyBatch = Literal[10, 25, 50]
 
 
 class FilterSet(BaseModel):
@@ -43,6 +47,8 @@ class AccountSettings(BaseModel):
     details_candidates_manual: int
     street_shown: bool
     nearby_shown: bool
+    nearby_radius_m: NearbyRadius
+    nearby_batch: NearbyBatch
     ui_mode: Literal["work", "view"]
     # Whether the account chose its mode (the first visit asks, D-271): set by saving `ui_mode`.
     ui_mode_chosen: bool
@@ -74,10 +80,12 @@ class AccountSettingsIn(BaseModel):
         default=None, max_length=3
     )
     details_first: bool | None = None
-    details_candidates_auto: int | None = Field(default=None, ge=1, le=worker_queue.MAX_OTHERS)
-    details_candidates_manual: int | None = Field(default=None, ge=1, le=worker_queue.MAX_OTHERS)
+    details_candidates_auto: int | None = Field(default=None, ge=1, le=DETAILS_CANDIDATES_MOST)
+    details_candidates_manual: int | None = Field(default=None, ge=1, le=DETAILS_CANDIDATES_MOST)
     street_shown: bool | None = None
     nearby_shown: bool | None = None
+    nearby_radius_m: NearbyRadius | None = None
+    nearby_batch: NearbyBatch | None = None
     ui_mode: Literal["work", "view"] | None = None
     filter_folded_work: bool | None = None
     filter_folded_view: bool | None = None

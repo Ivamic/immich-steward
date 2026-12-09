@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-09
+
 The gallery: its tiles and its timeline. One photo tile everywhere, a view of the gallery to
 choose, a scrubber that stays smooth in a large library, Immich stacks, 360° photos as a sphere,
 Live Photos that move, and downloading.
@@ -1298,7 +1300,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/Ivamic/immich-steward/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/Ivamic/immich-steward/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/Ivamic/immich-steward/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Ivamic/immich-steward/compare/v0.15.3...v0.16.0

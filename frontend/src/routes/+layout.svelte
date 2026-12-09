@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <script lang="ts">
 	import favicon from '#lib/assets/favicon.svg';
-	import { ApiError, getMe, logout, whenSignedOut } from '#lib/api.js';
+	import { ApiError, getMe, logout, whenServerProblem, whenSignedOut } from '#lib/api.js';
 	import AccountMenu from '#lib/AccountMenu.svelte';
 	import HeaderMenu from '#lib/HeaderMenu.svelte';
 	import { m } from '#lib/paraglide/messages.js';
@@ -11,10 +11,12 @@
 	import LockedButton from '#lib/LockedButton.svelte';
 	import LockedPinDialog from '#lib/LockedPinDialog.svelte';
 	import ModeChooser from '#lib/ModeChooser.svelte';
+	import ProblemMark from '#lib/ProblemMark.svelte';
 	import ModeSwitcher from '#lib/ModeSwitcher.svelte';
 	import { mode } from '#lib/mode.svelte.js';
 	import { locked } from '#lib/locked.svelte.js';
 	import SaveNotices from '#lib/SaveNotices.svelte';
+	import { serverStatus, type ServerProblem } from '#lib/serverStatus.svelte.js';
 	import ThemeSwitcher from '#lib/ThemeSwitcher.svelte';
 	import UpdateBadge from '#lib/UpdateBadge.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
@@ -63,9 +65,27 @@
 		}
 	});
 
-	// The pages of the work (groups, processing) are not in the menu while looking at the library
-	// (D-254); a link still opens them.
-	const allPages = $derived([
+	// An answer that tells of a problem of the server: its mark in the menu at once.
+	whenServerProblem(() => serverStatus.refresh());
+
+	// The state of the server while signed in, for the mark of Status in the menu: now and then,
+	// the page itself looks again when opened.
+	const SERVER_CHECK_MS = 5 * 60_000;
+	$effect(() => {
+		if (!session.user) return;
+		serverStatus.refresh();
+		const timer = setInterval(() => serverStatus.refresh(), SERVER_CHECK_MS);
+		return () => clearInterval(timer);
+	});
+
+	// The pages of the work (groups) are not in the menu while looking at the library (D-254);
+	// a link still opens them. Status is in both modes: the state of the server is no work.
+	const allPages: {
+		href: string;
+		label: string;
+		current: boolean;
+		problem?: ServerProblem | null;
+	}[] = $derived([
 		{ href: resolve('/'), label: m.nav_gallery(), current: page.route.id === '/' },
 		{ href: resolve('/map'), label: m.nav_map(), current: page.route.id === '/map' },
 		{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
@@ -75,9 +95,10 @@
 			current: page.route.id?.startsWith('/groups') ?? false
 		},
 		{
-			href: resolve('/processing'),
-			label: m.nav_processing(),
-			current: page.route.id === '/processing'
+			href: resolve('/status'),
+			label: m.nav_status(),
+			current: page.route.id === '/status',
+			problem: serverStatus.problem
 		},
 		{
 			href: resolve('/settings'),
@@ -95,7 +116,7 @@
 			page.route.id === '/about' ? m.about_heading() : allPages.find((item) => item.current)?.label;
 		return name ? `${name} · ${m.app_title()}` : m.app_title();
 	});
-	const WORK_PAGES = [resolve('/groups'), resolve('/processing')];
+	const WORK_PAGES: string[] = [resolve('/groups')];
 
 	// The mode of the account, while signed in.
 	$effect(() => {
@@ -127,7 +148,10 @@
 		<nav class="st-header__nav">
 			{#each pages as item (item.href)}
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-				<a href={item.href} aria-current={item.current ? 'page' : undefined}>{item.label}</a>
+				<a href={item.href} aria-current={item.current ? 'page' : undefined}>
+					{item.label}
+					{#if item.problem}<ProblemMark problem={item.problem} />{/if}
+				</a>
 			{/each}
 		</nav>
 	{:else}

@@ -205,10 +205,10 @@ in qualsiasi momento.
     <td colspan="2">La mappa usa gli stessi filtri: qui le foto orizzontali senza persone, e accanto le foto dell'area in vista.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Pagina Elaborazione: la libreria, tre worker (due con scheda grafica) e l'avanzamento di ciascuno dei tre moduli"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Pagina Stato: la libreria, tre worker (due con scheda grafica) e l'avanzamento di ciascuno dei tre moduli"></td>
   </tr>
   <tr>
-    <td colspan="2">Elaborazione: la libreria e la sua sincronizzazione, i worker e cosa fanno, l'avanzamento di ogni modulo, con una pausa per le elaborazioni in background.</td>
+    <td colspan="2">Stato: la libreria e la sua sincronizzazione, i worker e cosa fanno, l'avanzamento di ogni modulo, con una pausa per le elaborazioni in background.</td>
   </tr>
 </table>
 
@@ -247,7 +247,7 @@ Poi apri `http://<il-tuo-server>:8780` e accedi con il tuo account Immich.
 GeoCLIP e le foto simili girano in un container worker facoltativo (da 2 a 4 GB di RAM con
 entrambi i modelli caricati): imposta `STEWARD_WORKER_TOKEN` in `.env` e avvia con
 `docker compose --profile worker up -d`.
-I worker possono girare anche su altri computer della tua rete: **Elaborazione → Aggiungi un
+I worker possono girare anche su altri computer della tua rete: **Stato → Aggiungi un
 dispositivo** mostra i comandi da copiare ([altro](docs/workers.md#a-worker-on-another-computer)).
 
 La [documentazione](docs/README.md) (in inglese) spiega tutto passo per passo:

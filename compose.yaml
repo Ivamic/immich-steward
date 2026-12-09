@@ -54,6 +54,8 @@ services:
   db:
     image: pgvector/pgvector:pg17
     restart: unless-stopped
+    # Large queries run in parallel through /dev/shm; Docker's 64 MB is not always enough.
+    shm_size: 256mb
     environment:
       POSTGRES_USER: "${DB_USER:-steward}"
       POSTGRES_PASSWORD: "${DB_PASSWORD:?set DB_PASSWORD in .env}"

@@ -224,7 +224,7 @@ A worker started with `docker run` or from source is configured with environment
 |---|---|---|---|
 | `STEWARD_CORE_URL` | `--core` | — | The address of the app, e.g. `http://192.168.1.10:8780`. Required. |
 | `STEWARD_WORKER_TOKEN` | — | — | The worker token from the server's `.env`. Required. Only as a variable, so that it does not show in the list of processes. |
-| `STEWARD_WORKER_NAME` | `--name` | the computer's name | The name shown on the **Processing** page. Every worker needs its own. |
+| `STEWARD_WORKER_NAME` | `--name` | the computer's name | The name shown on the **Status** page. Every worker needs its own. |
 | `STEWARD_WORKER_MODULES` | `--modules` | `similar,geoclip,details,orientation` | Modules to run; the photos of the first one go first. |
 | `STEWARD_WORKER_THREADS` | `--threads` | `2` | CPU threads for the models. |
 | `STEWARD_WORKER_MAX_LOAD` | `--max-load` | empty | Wait while the computer is busy (Linux only). |

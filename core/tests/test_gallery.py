@@ -350,7 +350,14 @@ def test_immich_stacks(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     assert readable()
     assert db_call(signed_in, stacked) == {(jpeg, True), (raw, False), (other, False)}
     assert (found("only"), found("without"), found("false")) == (3, 1, 4)
-    world = {"south": -90, "west": -180, "north": 90, "east": 180, "zoom": 2, "stacked": "only"}
+    world: dict[str, str | int] = {
+        "south": -90,
+        "west": -180,
+        "north": 90,
+        "east": 180,
+        "zoom": 2,
+        "stacked": "only",
+    }
     assert signed_in.get("/api/assets/map/cells", params=world).status_code == 200
 
     # Taken apart and made anew, without a change of the photos themselves.

@@ -13,10 +13,16 @@ export class ApiError extends Error {
 }
 
 let onSignedOut: (() => void) | null = null;
+let onServerProblem: (() => void) | null = null;
 
 /** What to do when the core says the session is over (expired, or signed out elsewhere). */
 export function whenSignedOut(handler: () => void) {
 	onSignedOut = handler;
+}
+
+/** What to do when an answer tells of a problem of the server's setup (the database's memory). */
+export function whenServerProblem(handler: () => void) {
+	onServerProblem = handler;
 }
 
 async function request<T>(
@@ -41,6 +47,7 @@ async function request<T>(
 	const data = await response.json().catch(() => null);
 	if (!response.ok) {
 		if (response.status === 401 && data?.code === 'not_authenticated') onSignedOut?.();
+		if (data?.code === 'database_shared_memory') onServerProblem?.();
 		throw new ApiError(response.status, data?.code ?? 'unexpected_error', data?.params ?? {});
 	}
 	return data as T;
@@ -52,6 +59,10 @@ export interface DatabaseHealth {
 	pgvector_version: string | null;
 	/** Machine-readable error code; translated by the UI. */
 	error: string | null;
+	/** Queries the database refused for want of shared memory since the core started (an older
+	 * core: absent); its `db` service needs a larger `shm_size`. */
+	shared_memory_errors?: number;
+	shared_memory_last_at?: string | null;
 }
 
 export interface ImmichHealth {

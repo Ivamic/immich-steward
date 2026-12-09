@@ -32,13 +32,21 @@ new major version, and its release notes say what to do.
 
 Workers on other computers are updated separately, see
 [Updating a worker](workers.md#updating-a-worker). A worker that must be updated shows up on the
-**Processing** page.
+**Status** page.
 
 Old images take disk space; remove them afterwards with:
 
 ```sh
 docker image prune
 ```
+
+### Shared memory of the database (from 0.18.0)
+
+The `compose.yaml` of 0.18.0 gives the database more shared memory (`shm_size: 256mb` under the
+`db` service). It is not needed for the update, but without it a large query sometimes fails
+with "The database ran out of shared memory", and the **Status** page says so. Add the line to
+your `compose.yaml` and run `docker compose up -d`, see
+[Troubleshooting](troubleshooting.md#the-database-ran-out-of-shared-memory).
 
 ### The cache of the worker (from 0.15.1)
 

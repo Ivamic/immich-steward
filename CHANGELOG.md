@@ -37,9 +37,21 @@ Live Photos that move, and downloading.
   Without it a warning mark beside the filter tells why it finds nothing and what to do.
 - **Filters "360°" and "Live Photo"** in "Which photos" (without / with / only), in the gallery
   and on the map, each with the mark its photos bear on the tiles.
+- **A mark in the menu when the server has a problem:** beside **Status**, red when something
+  does not work (the core, Immich, the database, pgvector), amber when a setting of the server
+  should change; on a phone on the menu button. The state is checked every few minutes.
+- **The database running out of shared memory** is recognised: PostgreSQL in Docker has 64 MB
+  of `/dev/shm`, and a large query of the gallery beside the work of the workers could need
+  more and fail with "could not resize shared memory segment". The page says so in words
+  instead of "Something went wrong", the log tells what to do, and **Status** counts these
+  failures since the database started, with the line to add to `compose.yaml`.
 
 ### Changed
 
+- **Processing is now Status**, and is in the menu in both modes: the state of the server comes
+  first (the core, Immich, the database), then the library and the workers. The old address
+  `/processing` leads to it.
+- **`compose.yaml` gives the database 256 MB of shared memory** (`shm_size: 256mb`).
 - **Map, close up:** a picture of a place has a tail under it, and the tip of the tail is where
   the photo was taken (the middle of the picture was, with nothing to show it).
 - **Choosing and the actions on the chosen photos:** the circle that chooses a whole day stands in
@@ -86,7 +98,7 @@ Live Photos that move, and downloading.
   location" of those photos change right away instead of after the daily pass, and their
   comparisons of details go ahead of the rest of the background queue. Photos of partners who
   take your photos as suggestions are looked at too.
-- **Processing page, Matching details:** the card tells which workers compare in the background
+- **Status page (Processing before), Matching details:** the card tells which workers compare in the background
   (those with a graphics card) and which take only the comparisons started by hand, warns when no
   worker with a graphics card is connected or it is outside its hours, and sums up what the
   locations saved in the last 24 hours queued.

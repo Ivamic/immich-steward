@@ -94,7 +94,7 @@
 </script>
 
 <section>
-	<h1>{m.library_heading()}</h1>
+	<h2>{m.library_heading()}</h2>
 
 	{#if library}
 		<dl class="st-mcard__stats">
@@ -199,7 +199,7 @@
 		gap: var(--space-3);
 		margin-bottom: var(--space-10);
 	}
-	h1 {
+	h2 {
 		margin: 0;
 	}
 	dl,

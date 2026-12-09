@@ -51,6 +51,49 @@ line, or set the newer version, then run `docker compose pull` and `docker compo
 typo, or a setting that was renamed (the warning then says the new name). The app ignores them, so
 fix the name for the setting to have an effect.
 
+## The server and its database
+
+The **Status** page shows the state of the core, Immich and the database; its item in the menu
+bears a mark when something is wrong (red) or a setting should change (amber).
+
+### The database ran out of shared memory
+
+A page sometimes shows an error, or "The database ran out of shared memory", and a moment later
+works again. The log of the app says:
+
+```
+could not resize shared memory segment "/PostgreSQL.…" to … bytes: No space left on device
+```
+
+The disk is not full. PostgreSQL runs a large query (the gallery with several filters, while the
+workers are busy) in parallel, through the shared memory `/dev/shm` of its container, and Docker
+gives a container only 64 MB there. The **Status** page counts these failures since the database
+last started.
+
+Give the `db` service more in `compose.yaml` (the `compose.yaml` of 0.18.0 and later has it):
+
+```yaml
+  db:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    shm_size: 256mb
+```
+
+Then recreate the database container (it is away for a few seconds):
+
+```sh
+docker compose up -d
+```
+
+Check the size, it should say `256M`:
+
+```sh
+docker compose exec db df -h /dev/shm
+```
+
+Recreating the container restarts the database, and the note on the **Status** page goes away.
+If the error comes back with 256 MB, try `512mb`.
+
 ## Signing in
 
 ### Password sign-in is refused although the password is right
@@ -106,14 +149,14 @@ The app server needs access to `photon.komoot.io` (or to the geocoder set in
 ### The GeoCLIP or similar photos queue grows, but nothing is done
 
 On its first start the worker downloads and loads the models, which takes a few minutes. The
-**Processing** page shows what each worker is doing: downloading the model, loading it into memory
+**Status** page shows what each worker is doing: downloading the model, loading it into memory
 (with the time so far), working, or waiting for jobs; it also shows when background runs are
 paused. Look at `docker compose logs --tail 40 worker`: `GeoCLIP loaded` and then `done in … s`
 lines mean it works. An error there (out of memory, no access to `huggingface.co`) tells what is
 wrong.
 
 A worker on another computer: see the [table of log messages](workers.md#check-that-it-works).
-Also look at the switches of the module on the **Processing** page: a worker with the module
+Also look at the switches of the module on the **Status** page: a worker with the module
 turned off takes none of its jobs.
 
 ### `uv sync` asks for Microsoft Visual C++ Build Tools
@@ -143,7 +186,7 @@ uv sync --python 3.12 --frozen --no-dev --package steward-worker --extra geoclip
 ### A photo card says that no worker runs the module
 
 No worker that runs this module is connected right now, or the module is turned off for the
-connected ones on the **Processing** page. Start one (see [Workers](workers.md)) or turn the module
+connected ones on the **Status** page. Start one (see [Workers](workers.md)) or turn the module
 on; the run waits in the queue until then.
 
 ### A video does not play
@@ -156,7 +199,7 @@ policy).
 
 ### Some photos failed in a module
 
-The **Processing** page lists the failed photos of each module by reason. **Show** opens them in
+The **Status** page lists the failed photos of each module by reason. **Show** opens them in
 the gallery (the photo card has a link to open the photo in Immich), and **Run again** queues them
 once more, e.g. after fixing a file in Immich. "Immich could not give the photo" usually means a
 broken or unsupported file: Immich cannot make its preview either.
@@ -224,7 +267,7 @@ set in `.env` ([Configuration](configuration.md#access-and-immich)), up to 60 mi
 
 Until the folder is connected and opened, or until the daily full sync, the app may still take them
 for timeline photos; the first time it fails to get such a photo's image it hides it. A full sync
-(**Full sync** on the **Processing** page) sets everything right at once.
+(**Full sync** on the **Status** page) sets everything right at once.
 
 ## Still stuck?
 

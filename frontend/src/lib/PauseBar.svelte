@@ -57,8 +57,7 @@
 				<Icon name="play" size={14} />
 				{m.pause_resume()}
 			</button>
-			<a class="st-btn st-btn--ghost st-btn--sm" href={resolve('/processing')}>{m.pause_manage()}</a
-			>
+			<a class="st-btn st-btn--ghost st-btn--sm" href={resolve('/status')}>{m.pause_manage()}</a>
 		</span>
 	</div>
 {/if}

@@ -9,6 +9,8 @@ export function errorMessage(error: unknown): string {
 	switch (error.code) {
 		case 'core_unreachable':
 			return m.error_core_unreachable();
+		case 'database_shared_memory':
+			return m.error_database_shared_memory();
 		case 'too_many_photos':
 			return m.error_too_many_photos({ max: String(p.max ?? '') });
 		case 'invalid_request':

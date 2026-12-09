@@ -139,7 +139,7 @@ sign in with your **Immich email and password**.
   library.
 
 Within a minute after the first sign-in the app reads your library from Immich (a few seconds
-for thousands of photos; the **Processing** page has a button to start it right away). After
+for thousands of photos; the **Status** page has a button to start it right away). After
 that it checks Immich for changes every 15 minutes.
 
 Nothing is written to Immich until you save a location for a photo or change an album. Saved

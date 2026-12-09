@@ -4,7 +4,7 @@ This page shows how to go through your photos without a location: find them in t
 look at the suggestions in the photo card, and save the right place. The app is made to be used
 mostly with the keyboard, but everything works with the mouse too.
 
-The pages are at the top: **Gallery**, **Map**, **Albums**, **Groups**, **Processing** and **Settings**. On the right are the
+The pages are at the top: **Gallery**, **Map**, **Albums**, **Groups**, **Status** and **Settings**. On the right are the
 mode, the language and the theme (light, dark, or as in your system).
 
 ## View and Work
@@ -19,8 +19,8 @@ app remembers it for your account. On the first visit the app asks which one to 
   location stays), without the filters and badges of the work, its filter panel folded at first
   and with a **Place** section (all, with a location, without one); the card shows the photo or video
   large, with its details and a small map of its place beside it. Turning photos, albums and the
-  actions on several photos stay. **Groups** and **Processing** leave the menu (a link still
-  opens them).
+  actions on several photos stay. **Groups** leaves the menu (a link still opens it);
+  **Status** stays, in both modes.
 
 In both modes, **Show in the timeline** (the calendar button in the card) opens the gallery at
 this photo with the whole library shown, also when the card was opened from the map, an album or
@@ -309,7 +309,7 @@ the place. A pair compared so is confirmed from fewer shared points (80 instead 
 - In the window of the shared details of a pair compared with masks, the masks are drawn over
   both photos (people red, animals blue, vehicles yellow).
 - **Compare again** in the block of similar photos forgets the comparisons of the photo and makes
-  them again now, with the settings of now. **Processing → Matching details → Forget the
+  them again now, with the settings of now. **Status → Matching details → Forget the
   comparisons** does that for every photo.
 - A photo that people or animals cover for the most part (75 % or more) says so in its details:
   there is next to no background to find a place on. The filter **Little background** of the
@@ -722,10 +722,17 @@ similarity by themselves. **Compare all photos again** repeats the first pass an
 **Build the groups from scratch** removes names, your changes to groups and marks on whole groups;
 marks on single photos stay, and folders stay, empty.
 
-## Processing
+## Status
 
-The **Processing** page shows how the work goes:
+The **Status** page (called Processing before 0.18) shows whether the server is well and how the
+work goes. It is there in both modes. When the server has a problem, its item in the menu bears a
+mark: red when something does not work, amber when a setting of the server should change (on a
+phone the mark is on the menu button ☰).
 
+- **Server**: the core, Immich, the database and its pgvector extension, each with its version
+  or what is wrong. When the database ran out of shared memory, a note says how often and gives
+  the line to add to `compose.yaml`
+  ([troubleshooting](troubleshooting.md#the-database-ran-out-of-shared-memory)).
 - **Library**: how many photos and videos there are, how many have no location, when the app
   last read your library from Immich and when it does next. **Sync now** reads the changes right
   away; **Full sync** also notices photos deleted in Immich. *Similar photos in the gallery*: the
@@ -784,7 +791,7 @@ Immich opens that folder only to a signed-in session with your PIN code, never t
 
 While the folder is **open**, its photos are synced and processed, and the gallery and the map show
 them with the **Locked folder** filter, with a lock on each tile. While it is **closed**, they are
-nowhere in the app and workers do not get them (**Processing** says how many wait); they still help
+nowhere in the app and workers do not get them (**Status** says how many wait); they still help
 other photos as similar photos or time neighbors, but such a hint shows a lock instead of the photo,
 with no name and no link. Locked photos are not put into groups. A photo that leaves the timeline
 while the folder is closed is hidden until it is opened again: then the app sees whether it was

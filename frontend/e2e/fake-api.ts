@@ -192,13 +192,34 @@ const PIXEL = Buffer.from(
 	'base64'
 );
 
+/** The state of a healthy server (`/api/health`); a test changes what it needs. */
+export function healthy() {
+	return {
+		status: 'ok',
+		version: '0.18.0',
+		database: {
+			ok: true,
+			server_version: '17.6',
+			pgvector_version: '0.8.1',
+			error: null,
+			shared_memory_errors: 0,
+			shared_memory_last_at: null
+		},
+		immich: { configured: true, reachable: true, version: '2.6.0', supported: true }
+	};
+}
+
 /** Answers the requests of the app to the core from the library; what it does not know is 404. */
 export async function fakeCore(
 	page: Page,
 	photos: FakePhoto[] = library(),
-	{ stacksReadable = true }: { stacksReadable?: boolean } = {}
+	{
+		stacksReadable = true,
+		health = healthy(),
+		mode = 'work'
+	}: { stacksReadable?: boolean; health?: object; mode?: 'work' | 'view' } = {}
 ) {
-	const settings: Record<string, unknown> = { ...SETTINGS };
+	const settings: Record<string, unknown> = { ...SETTINGS, ui_mode: mode };
 	const json = (route: Route, body: unknown, status = 200) =>
 		route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -210,6 +231,7 @@ export async function fakeCore(
 
 		if (path === '/api/auth/me')
 			return json(route, { id: 'u1', name: 'Test', email: 't@example.org' });
+		if (path === '/api/health') return json(route, health);
 		if (path === '/api/settings' && method === 'GET') return json(route, settings);
 		if (path === '/api/settings' && method === 'PUT') {
 			Object.assign(settings, route.request().postDataJSON());

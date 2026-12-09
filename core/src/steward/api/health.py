@@ -2,6 +2,7 @@
 """Health endpoint: application version, database and Immich status."""
 
 import asyncio
+from datetime import datetime
 from typing import Literal
 
 from fastapi import APIRouter, Request
@@ -25,6 +26,10 @@ class DatabaseHealth(BaseModel):
     pgvector_version: str | None
     # Machine-readable error class name; the UI maps it to a translated message.
     error: str | None
+    # Queries refused for want of shared memory since the database last started
+    # (`steward.db_problems`): the db service needs a larger `shm_size`.
+    shared_memory_errors: int = 0
+    shared_memory_last_at: datetime | None = None
 
 
 class ImmichHealth(BaseModel):
@@ -60,6 +65,7 @@ async def health(
     request: Request, settings: SettingsDep, immich_factory: ImmichFactoryDep
 ) -> Health:
     db = await check_database(request.app.state.engine)
+    shared_memory = request.app.state.db_problems.shared_memory(since=db.started_at)
     immich = await check_immich(settings, immich_factory)
     healthy = db.ok and bool(db.pgvector_version) and immich.reachable and bool(immich.supported)
     return Health(
@@ -70,6 +76,8 @@ async def health(
             server_version=db.server_version,
             pgvector_version=db.pgvector_version,
             error=db.error,
+            shared_memory_errors=shared_memory.count,
+            shared_memory_last_at=shared_memory.last_at,
         ),
         immich=immich,
     )

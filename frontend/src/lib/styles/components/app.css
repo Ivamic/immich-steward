@@ -46,6 +46,24 @@
 	outline: none;
 	box-shadow: var(--focus-ring);
 }
+/* A problem behind a page (Status: the server): a mark on the corner of its item, which moves
+   nothing when it shows up. Red: something does not work; amber: a setting to change. */
+.st-header__nav a {
+	position: relative;
+}
+.st-navmark {
+	display: inline-flex;
+	color: var(--color-warning);
+}
+.st-navmark--error {
+	color: var(--color-danger);
+}
+.st-header__nav .st-navmark,
+.st-headmenu__mark {
+	position: absolute;
+	top: 1px;
+	inset-inline-end: -3px;
+}
 .st-header__end {
 	display: flex;
 	align-items: center;
@@ -56,6 +74,10 @@
    language and the theme, on a phone the pages too. Signed out there is no menu: nothing hides. */
 .st-headmenu {
 	position: relative;
+	display: none;
+}
+/* The pages are in the menu on a phone only: the mark of a page shows on its button then. */
+.st-headmenu__mark {
 	display: none;
 }
 .st-headmenu__panel {
@@ -126,6 +148,9 @@
 	}
 	.st-headmenu__pages {
 		display: flex;
+	}
+	.st-headmenu__mark {
+		display: inline-flex;
 	}
 }
 .st-brand {

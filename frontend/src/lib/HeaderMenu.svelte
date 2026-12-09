@@ -10,6 +10,8 @@
 	import { getLocale, locales, setLocale, type Locale } from '#lib/paraglide/runtime.js';
 	import { locked } from '#lib/locked.svelte.js';
 	import ModeSwitcher from '#lib/ModeSwitcher.svelte';
+	import ProblemMark from '#lib/ProblemMark.svelte';
+	import type { ServerProblem } from '#lib/serverStatus.svelte.js';
 	import ThemeSwitcher from '#lib/ThemeSwitcher.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { resolve } from '$app/paths';
@@ -18,6 +20,8 @@
 		href: string;
 		label: string;
 		current: boolean;
+		/** A problem behind the page: a mark beside it, and on the menu button on a phone. */
+		problem?: ServerProblem | null;
 	}
 
 	let {
@@ -37,6 +41,14 @@
 	} = $props();
 
 	let open = $state(false);
+	// The worst problem behind the pages, for the button: an error before a warning.
+	const problem = $derived(
+		pages.some((p) => p.problem === 'error')
+			? 'error'
+			: pages.some((p) => p.problem === 'warning')
+				? 'warning'
+				: null
+	);
 	let root: HTMLDivElement | undefined = $state();
 	const current = getLocale();
 	const letter = $derived(user.trim().charAt(0).toLocaleUpperCase() || '?');
@@ -67,6 +79,7 @@
 	>
 		<Icon name="menu" size={18} />
 	</button>
+	{#if problem}<ProblemMark {problem} class="st-headmenu__mark" />{/if}
 	{#if open}
 		<div class="st-menu st-headmenu__panel">
 			<div class="st-headmenu__user" title={user}>
@@ -113,6 +126,7 @@
 						onclick={() => (open = false)}
 					>
 						<span class="st-menu__label">{page.label}</span>
+						{#if page.problem}<ProblemMark problem={page.problem} />{/if}
 					</a>
 				{/each}
 				<!-- eslint-enable svelte/no-navigation-without-resolve -->

@@ -211,10 +211,10 @@ und lassen sich jederzeit herunterladen.
     <td colspan="2">Die Karte nutzt dieselben Filter: hier Querformat-Fotos ohne Personen, daneben die Fotos des sichtbaren Bereichs.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Verarbeitung: die Mediathek, drei Worker (zwei mit Grafikkarte) und der Fortschritt jedes der drei Module"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Status: die Mediathek, drei Worker (zwei mit Grafikkarte) und der Fortschritt jedes der drei Module"></td>
   </tr>
   <tr>
-    <td colspan="2">Verarbeitung: die Mediathek und ihre Synchronisierung, die Worker und was sie tun, der Fortschritt jedes Moduls und eine Pause für die Hintergrundläufe.</td>
+    <td colspan="2">Status: die Mediathek und ihre Synchronisierung, die Worker und was sie tun, der Fortschritt jedes Moduls und eine Pause für die Hintergrundläufe.</td>
   </tr>
 </table>
 
@@ -254,7 +254,7 @@ Die Images werden aus der GitHub Container Registry geladen (`ghcr.io/ivamic/imm
 GeoCLIP und ähnliche Fotos laufen in einem optionalen Worker-Container (2 bis 4 GB RAM, wenn
 beide Modelle geladen sind): Setze `STEWARD_WORKER_TOKEN` in `.env` und starte mit
 `docker compose --profile worker up -d`.
-Worker können auch auf anderen Computern in deinem Netzwerk laufen: **Verarbeitung → Gerät
+Worker können auch auf anderen Computern in deinem Netzwerk laufen: **Status → Gerät
 hinzufügen** zeigt die Befehle zum Kopieren ([mehr](docs/workers.md#a-worker-on-another-computer)).
 
 Die [Dokumentation](docs/README.md) (auf Englisch) erklärt alles Schritt für Schritt:

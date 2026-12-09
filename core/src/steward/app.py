@@ -13,6 +13,7 @@ from pathlib import Path
 import httpx2
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import async_sessionmaker
 from starlette.exceptions import HTTPException
 from starlette.responses import Response
@@ -41,6 +42,7 @@ from steward.api import locked as locked_api
 from steward.api import settings as settings_api
 from steward.config import Settings, environment_warnings, get_settings
 from steward.db import create_engine
+from steward.db_problems import DatabaseProblems, database_error_handler, watch
 from steward.deps import ImmichClientFactory
 from steward.errors import ApiError, api_error_handler, validation_error_handler
 from steward.immich import ImmichClient
@@ -101,6 +103,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.engine = create_engine(settings.database_url)
+        watch(app.state.engine, app.state.db_problems)
         app.state.sessionmaker = async_sessionmaker(app.state.engine, expire_on_commit=False)
         app.state.thumbnails = (
             ThumbnailFetcher(settings.immich_url, immich_transport) if settings.immich_url else None
@@ -136,6 +139,8 @@ def create_app(
     app = FastAPI(title="immich-steward", version=__version__, lifespan=lifespan)
     app.state.settings = settings
     app.state.worker_refusals = WorkerRefusals()
+    # What the database refused that the admin can fix (its shared memory), for the Status page.
+    app.state.db_problems = DatabaseProblems()
     app.state.immich_factory = immich_factory
     # Satellite map providers (key checks, usage); tests replace them with a fake.
     app.state.map_transport = None
@@ -145,6 +150,7 @@ def create_app(
     app.state.update_transport = None
     app.add_exception_handler(ApiError, api_error_handler)
     app.add_exception_handler(RequestValidationError, validation_error_handler)
+    app.add_exception_handler(DBAPIError, database_error_handler)
     app.include_router(health.router, prefix="/api")
     app.include_router(auth.router, prefix="/api")
     app.include_router(library.router, prefix="/api")

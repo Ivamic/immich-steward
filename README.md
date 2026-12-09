@@ -196,10 +196,10 @@ time.
     <td colspan="2">The map takes the same filters: here landscape photos without people, and the photos of the area in view beside it.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Processing page: the library, three workers (two with a graphics card) and the progress of each of the three modules"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Status page: the library, three workers (two with a graphics card) and the progress of each of the three modules"></td>
   </tr>
   <tr>
-    <td colspan="2">Processing: the library and its sync, the workers and what they do, the progress of each module, with a pause for the background runs.</td>
+    <td colspan="2">Status: the library and its sync, the workers and what they do, the progress of each module, with a pause for the background runs.</td>
   </tr>
 </table>
 
@@ -237,7 +237,7 @@ Then open `http://<your-server>:8780` and sign in with your Immich account.
 GeoCLIP and similar photos run in an optional worker container (2 to 4 GB of RAM with both
 models loaded): set `STEWARD_WORKER_TOKEN` in `.env` and start with
 `docker compose --profile worker up -d`.
-Workers can also run on other computers in your network: **Processing → Add a device** shows
+Workers can also run on other computers in your network: **Status → Add a device** shows
 the commands to copy ([more](docs/workers.md#a-worker-on-another-computer)).
 
 The [documentation](docs/README.md) explains it all step by step:

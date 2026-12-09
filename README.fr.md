@@ -213,10 +213,10 @@ peuvent être téléchargées à tout moment.
     <td colspan="2">La carte prend les mêmes filtres : ici les photos en paysage sans personnes, et à côté les photos de la zone visible.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Page Traitement : la photothèque, trois workers (deux avec une carte graphique) et l'avancement de chacun des trois modules"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Page État : la photothèque, trois workers (deux avec une carte graphique) et l'avancement de chacun des trois modules"></td>
   </tr>
   <tr>
-    <td colspan="2">Traitement : la photothèque et sa synchronisation, les workers et ce qu'ils font, l'avancement de chaque module, avec une pause pour les traitements en arrière-plan.</td>
+    <td colspan="2">État : la photothèque et sa synchronisation, les workers et ce qu'ils font, l'avancement de chaque module, avec une pause pour les traitements en arrière-plan.</td>
   </tr>
 </table>
 
@@ -255,7 +255,7 @@ Ouvrez ensuite `http://<votre-serveur>:8780` et connectez-vous avec votre compte
 GeoCLIP et les photos similaires tournent dans un conteneur worker facultatif (2 à 4 Go de RAM
 avec les deux modèles chargés) : définissez `STEWARD_WORKER_TOKEN` dans `.env` et lancez
 `docker compose --profile worker up -d`.
-Les workers peuvent aussi tourner sur d'autres ordinateurs de votre réseau : **Traitement →
+Les workers peuvent aussi tourner sur d'autres ordinateurs de votre réseau : **État →
 Ajouter un appareil** montre les commandes à copier ([plus](docs/workers.md#a-worker-on-another-computer)).
 
 La [documentation](docs/README.md) (en anglais) explique tout pas à pas :

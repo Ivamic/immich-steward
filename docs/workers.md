@@ -70,7 +70,7 @@ To start it:
    ```
 
    From now on use `--profile worker` with the other `docker compose` commands too (pull, down).
-3. Open the **Processing** page: the worker is listed under *Workers*, with the progress of the
+3. Open the **Status** page: the worker is listed under *Workers*, with the progress of the
    modules.
 
 How fast it works and how much it takes from Immich is set in `.env`: the number of CPU threads,
@@ -84,7 +84,7 @@ from the photo card), the modules look at it again.
 
 ## A worker on another computer
 
-The quickest way: **Processing → Add a device** shows the commands below with your address, a
+The quickest way: **Status → Add a device** shows the commands below with your address, a
 name and (for an administrator of Immich) the token filled in.
 
 A worker does not have to run on the server. It can run on any computer in your home network: a
@@ -141,7 +141,7 @@ docker run -d --name steward-worker --restart unless-stopped `
 With `--restart unless-stopped`, the worker starts again together with Docker, e.g. after a
 reboot, until you stop it.
 
-- `STEWARD_WORKER_NAME` is the name shown on the **Processing** page. The app tells workers apart
+- `STEWARD_WORKER_NAME` is the name shown on the **Status** page. The app tells workers apart
   by their names, so give every worker its own name (not `server`, which the worker on the server
   uses). A second worker with the name of a running one is refused until the first stops.
 - `STEWARD_WORKER_THREADS` is the number of CPU threads for the models: more is faster, but leaves
@@ -150,7 +150,7 @@ reboot, until you stop it.
 - The worker runs all its modules, the photos of similar photos first;
   `-e STEWARD_WORKER_MODULES=geoclip,similar` changes the order, `geoclip` alone limits it to one
   module. On a computer short of memory, add `-e STEWARD_WORKER_ONE_MODEL=true`. Without a
-  restart, the **Processing** page turns a module of a worker off and on (its switches): e.g.
+  restart, the **Status** page turns a module of a worker off and on (its switches): e.g.
   GeoCLIP only on the computer with a graphics card.
 - On Linux, `-e STEWARD_WORKER_MAX_LOAD=0.8` makes the worker wait while the computer is busy.
 
@@ -164,7 +164,7 @@ docker logs --tail 20 steward-worker
 
 | In the log | Meaning |
 |---|---|
-| `registered with the core as …` | Connected. The worker is listed on the **Processing** page. |
+| `registered with the core as …` | Connected. The worker is listed on the **Status** page. |
 | `GeoCLIP loaded on cpu …` or `MegaLoc loaded on cpu …`, then `job … done in … s` | Working on photos. The first load takes a few minutes (the model is downloaded). |
 | `HTTP 401 worker_unauthorized` | The token differs from `STEWARD_WORKER_TOKEN` on the server. |
 | `HTTP 503 workers_disabled` | The app has no worker token: set `STEWARD_WORKER_TOKEN` on the server and run `docker compose up -d` there. |
@@ -325,7 +325,7 @@ the worker uses the graphics card; `loaded on cpu` means PyTorch did not find it
 driver with `nvidia-smi`). The other messages are the same as in the
 [table above](#check-that-it-works).
 
-Stop the worker with **Ctrl+C**. Its current photo goes back to the queue, and the **Processing**
+Stop the worker with **Ctrl+C**. Its current photo goes back to the queue, and the **Status**
 page shows the worker as not connected right away.
 
 To update it, see [Updating a worker](#updating-a-worker).
@@ -387,7 +387,7 @@ downloaded models: the folders `models--openai--clip-vit-large-patch14` and
 
 **When.** Within a major version an older worker keeps working with a newer app, but it does not
 have what the new release brought (e.g. a new module). When a release changes the worker, the
-**Processing** page marks older workers with "version … available", and they say so in their
+**Status** page marks older workers with "version … available", and they say so in their
 log; releases that do not change the worker ask nothing. A worker that is too old for the app is
 shown there as not connected, with the reason.
 
@@ -501,7 +501,7 @@ edited in Immich, and the worker downloads the photo only when its cache lacks s
 
 ## Schedule
 
-A worker can be given the hours it works in, for example only at night on a laptop or a server that is busy during the day. On the **Processing** page, open **Schedule** on the worker and paint the hours of the week (drag across the grid): painted hours it takes jobs, the others it waits. **Always** paints every hour, **Clear** none.
+A worker can be given the hours it works in, for example only at night on a laptop or a server that is busy during the day. On the **Status** page, open **Schedule** on the worker and paint the hours of the week (drag across the grid): painted hours it takes jobs, the others it waits. **Always** paints every hour, **Clear** none.
 
 - Outside its hours the worker gets no background jobs; a job it already has it finishes. What you start yourself (**Run** in a photo card, a rotation) it still takes at once.
 - The hours are those of the server's clock. The window shows the time zone and the time on the server now; set [`TZ`](configuration.md#workers-the-app-side) in `.env` to your zone, otherwise the server counts in UTC.

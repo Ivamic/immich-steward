@@ -25,10 +25,10 @@
 	import type { StreetMark } from '#lib/map/markers.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import BetaBadge from '#lib/ui/BetaBadge.svelte';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import PairView from '#lib/ui/PairView.svelte';
+	import type { Snippet } from 'svelte';
 	import PanoPair from './PanoPair.svelte';
 
 	let {
@@ -39,7 +39,8 @@
 		// eslint-disable-next-line no-useless-assignment -- bound: the map of the card reads it
 		marks = $bindable([]),
 		onpick,
-		ondirection
+		ondirection,
+		switcher
 	}: {
 		/** The photo of the card, compared with the images on a worker; null: none yet. */
 		assetId: string | null;
@@ -55,6 +56,8 @@
 		onpick: (point: LatLon, direction: Direction | null) => void;
 		/** "Take the direction": the way the photo looks by the images matched, the point kept. */
 		ondirection?: (direction: Direction) => void;
+		/** What shows or hides the images, at the start of the row (`PlaceLookups`). */
+		switcher: Snippet;
 	} = $props();
 
 	// Asked once the point stopped moving for this long.
@@ -262,13 +265,13 @@
 		}
 	});
 
-	async function toggle() {
-		await accountSettings.set({ street_shown: !shown });
-		if (!accountSettings.values.street_shown) {
+	// Hidden: nothing stays picked or open.
+	$effect(() => {
+		if (!shown) {
 			active = null;
 			opened = null;
 		}
-	}
+	});
 
 	function open(image: StreetImage) {
 		active = key(image);
@@ -377,19 +380,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- links to the providers -->
 <section class="street">
 	<div class="head">
-		<button
-			type="button"
-			class="st-btn st-btn--sm"
-			class:st-btn--secondary={shown}
-			class:st-btn--ghost={!shown}
-			aria-pressed={shown}
-			title={m.street_toggle_hint()}
-			onclick={toggle}
-		>
-			<Icon name="camera" size={14} />
-			{m.street_toggle()}
-		</button>
-		<BetaBadge />
+		{@render switcher()}
 		{#if shown && assetId && images.length}
 			<button
 				type="button"
@@ -486,14 +477,14 @@
 	{/if}
 	{#if shown && point && !noSource}
 		<!-- Its place is kept while it waits: the map above keeps its size. -->
-		<ul class="strip" class:loading class:empty={!images.length}>
+		<ul class="st-strip" class:loading class:empty={!images.length}>
 			{#each ordered as image (key(image))}
 				{@const found = matchOf.get(key(image))}
 				<li>
 					<button
 						type="button"
 						id="street-{key(image)}"
-						class="shot"
+						class="st-strip-shot"
 						class:active={active === key(image)}
 						class:sure={sure(found)}
 						class:maybe={maybe(found)}
@@ -505,11 +496,13 @@
 					>
 						<img src={streetImageUrl(image)} alt="" loading="lazy" />
 						{#if sure(found)}
-							<span class="mark sure">{m.street_match_sure({ count: found?.inliers ?? 0 })}</span>
+							<span class="st-strip-mark sure"
+								>{m.street_match_sure({ count: found?.inliers ?? 0 })}</span
+							>
 						{:else if maybe(found)}
-							<span class="mark maybe">{m.street_match_maybe()}</span>
+							<span class="st-strip-mark maybe">{m.street_match_maybe()}</span>
 						{/if}
-						<span class="meta">
+						<span class="st-strip-meta">
 							{#if image.heading !== null && !image.pano}
 								<span class="arrow" style:transform={arrow(image.heading)} aria-hidden="true"
 									>↑</span
@@ -669,75 +662,6 @@
 	.error {
 		margin: 0;
 		color: var(--color-danger-text);
-	}
-	.strip {
-		display: flex;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0 0 var(--space-1);
-		list-style: none;
-		overflow-x: auto;
-	}
-	.strip.loading {
-		opacity: 0.6;
-	}
-	/* The height of a row of images: kept while there are none yet. */
-	.strip.empty {
-		min-height: calc(6rem + 1.75rem);
-	}
-	.shot {
-		position: relative;
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
-		padding: 2px;
-		border: 2px solid transparent;
-		border-radius: var(--radius-md);
-		background: none;
-		cursor: pointer;
-	}
-	/* Matched with the photo: in the colours of the map. */
-	.shot.sure {
-		border-color: #8250df;
-	}
-	.shot.maybe {
-		border-color: #9a6700;
-	}
-	.shot.active {
-		border-color: #bc4c00;
-	}
-	.shot img {
-		display: block;
-		width: 9rem;
-		height: 6rem;
-		object-fit: cover;
-		border-radius: var(--radius-sm);
-		background: var(--color-surface-sunken, var(--color-surface));
-	}
-	/* What the comparison found, on the image. */
-	.mark {
-		position: absolute;
-		top: 6px;
-		left: 6px;
-		padding: 0 var(--space-1-5);
-		border-radius: var(--radius-sm);
-		font-size: var(--text-xs, var(--text-sm));
-		font-weight: var(--weight-medium);
-		color: #ffffff;
-	}
-	/* The colours of the matched images on the map. */
-	.mark.sure {
-		background: #8250df;
-	}
-	.mark.maybe {
-		background: #9a6700;
-	}
-	.meta {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		font-size: var(--text-xs, var(--text-sm));
-		color: var(--color-text-muted);
 	}
 	.arrow {
 		display: inline-block;

@@ -19,6 +19,7 @@ const DEFAULTS: AccountSettings = {
 	masks_enabled: true,
 	masks_groups: ['person', 'animal'],
 	street_shown: false,
+	nearby_shown: false,
 	ui_mode: 'work',
 	// Until the settings arrive the app does not ask for the mode.
 	ui_mode_chosen: true,

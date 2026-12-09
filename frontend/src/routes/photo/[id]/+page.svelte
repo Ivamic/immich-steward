@@ -49,7 +49,7 @@
 	import PauseBar from '#lib/PauseBar.svelte';
 	import { backPath } from '#lib/backTo.js';
 	import { directionText } from '#lib/direction.js';
-	import StreetStrip from '#lib/street/StreetStrip.svelte';
+	import PlaceLookups from '#lib/street/PlaceLookups.svelte';
 	import type { StreetMark } from '#lib/map/markers.js';
 	import { atPhoto, filterFromUrl, filterToUrl, timelineAt } from '#lib/gallery/filter.js';
 	import { mode } from '#lib/mode.svelte.js';
@@ -1130,8 +1130,9 @@
 					{/if}
 				</div>
 				{#if !looking}
-					<StreetStrip
+					<PlaceLookups
 						assetId={asset?.id ?? null}
+						withoutPartners={!!asset && cameraFilter.withoutPartners === asset.id}
 						point={picked ?? current}
 						photo={asset ? thumbnailUrl(id, 'preview', turn, version) : null}
 						bind:active={streetActive}

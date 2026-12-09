@@ -15,7 +15,8 @@ photos taken shortly before and after, and you can pick points on the map yourse
   photos. The search runs when you open a photo, so it always includes the locations you have
   set since.
 - **Matching details** confirms what similar photos found: it compares a photo with its most
-  similar photos point by point ([usage](usage.md#confirmed-by-details)). It suggests no
+  similar photos point by point ([usage](usage.md#confirmed-by-details)), and, when you press
+  **Compare details**, with your photos near its point ([usage](usage.md#your-photos-nearby)). It suggests no
   places itself. By itself it runs only on a worker with a graphics card; a comparison
   started from a photo card runs on any worker. Before it compares, it leaves out the people and
   animals of both photos ([usage](usage.md#people-and-animals-in-the-details)): it needs a worker

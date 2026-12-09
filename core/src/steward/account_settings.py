@@ -55,6 +55,10 @@ DEFAULTS: dict[str, Any] = {
     # so asked from the switched-on sources, only while this is on. Off by default: nothing
     # leaves the server until the user turns it on.
     "street_shown": False,
+    # The account's own photos near the point in the photo card, to compare point by point
+    # (`steward.nearby`, D-318): the other view of the same place as the street-level images, and
+    # never both at once. Nothing leaves the server.
+    "nearby_shown": False,
     # How the app is used (D-253, D-254): "work" — finding and checking places, everything shown;
     # "view" — looking at the library, the tools of the work out of the way (the gallery shows
     # all the photos without the hints, the card the photo first).

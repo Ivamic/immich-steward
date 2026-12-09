@@ -951,6 +951,8 @@ export interface AccountSettings {
 	masks_groups: MaskGroup[];
 	/** Street-level images near the point in the photo card (D-244). */
 	street_shown: boolean;
+	/** The account's own photos near the point in the photo card (D-318); never both at once. */
+	nearby_shown: boolean;
 	/** How the app is used (D-254): finding places, or looking at the library. */
 	ui_mode: UiMode;
 	/** Whether the account chose its mode: the first visit asks (D-271). Saving `ui_mode` sets it. */
@@ -1724,6 +1726,62 @@ export const compareStreet = (assetId: string, images: string[]) =>
 	request<StreetComparison>('POST', `/api/street/compare/${assetId}`, { images });
 export const getStreetComparison = (assetId: string) =>
 	request<StreetComparison>('GET', `/api/street/compare/${assetId}`);
+
+/** A photo with a location near the point of the card, of the account or of a partner (D-318). */
+export interface NearbyPhoto {
+	asset_id: string;
+	file_name: string;
+	latitude: number;
+	longitude: number;
+	distance_m: number;
+	/** How alike the two look; null when either has no vector yet. */
+	similarity: number | null;
+	local_taken_at: string;
+	version: string | null;
+	/** The location was written by this app. */
+	estimated: boolean;
+	/** A partner's photo: whose; null for the account's own. */
+	partner: string | null;
+	/** Points shared with the photo; null when the two were not compared. */
+	details: number | null;
+	masked: boolean | null;
+	confirmed: boolean;
+	/** x, y in the photo and x, y in the other photo, 0..1 of their sides. */
+	lines: [number, number, number, number][];
+}
+
+export interface NearbyPhotos {
+	/** The newest comparison of the photo point by point. */
+	status: 'none' | 'queued' | 'running' | 'done' | 'failed';
+	error_code: string | null;
+	/** Active workers that run the module: none, and the comparison waits. */
+	workers: number;
+	radius_m: number;
+	photos: NearbyPhoto[];
+}
+
+/** The photos with a location near the point, the most alike first. */
+export const getNearby = (
+	assetId: string,
+	at: { lat: number; lon: number },
+	withoutPartners = false
+) =>
+	request<NearbyPhotos>(
+		'GET',
+		`/api/nearby/${assetId}?latitude=${at.lat}&longitude=${at.lon}` +
+			(withoutPartners ? '&without_partners=true' : '')
+	);
+/** Compares the photo point by point with those near the point not compared yet, on a worker. */
+export const compareNearby = (
+	assetId: string,
+	at: { lat: number; lon: number },
+	withoutPartners = false
+) =>
+	request<NearbyPhotos>('POST', `/api/nearby/${assetId}/compare`, {
+		latitude: at.lat,
+		longitude: at.lon,
+		without_partners: withoutPartners
+	});
 
 /** A user who shares their photos with this one through Immich (D-269). */
 export interface Partner {

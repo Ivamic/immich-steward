@@ -75,6 +75,7 @@ const SETTINGS = {
 	details_candidates_auto: 20,
 	details_candidates_manual: 5,
 	street_shown: false,
+	nearby_shown: false,
 	ui_mode: 'work',
 	ui_mode_chosen: true,
 	filter_folded_work: false,
@@ -217,20 +218,26 @@ export async function fakeCore(
 		stacksReadable = true,
 		health = healthy(),
 		mode = 'work',
-		street
+		street,
+		nearby
 	}: {
 		stacksReadable?: boolean;
 		health?: object;
 		mode?: 'work' | 'view';
 		/** Street-level images near every point (Mapillary), and the worker's comparison. */
 		street?: { images: object[]; comparison: object };
+		/** The account's own photos near the point (D-318): as found, and once compared. */
+		nearby?: { found: object; compared: object };
 	} = {}
 ) {
 	const settings: Record<string, unknown> = {
 		...SETTINGS,
 		ui_mode: mode,
-		street_shown: Boolean(street)
+		street_shown: Boolean(street),
+		nearby_shown: Boolean(nearby)
 	};
+	// Compared once the card asked for it.
+	let nearbyCompared = false;
 	const json = (route: Route, body: unknown, status = 200) =>
 		route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -253,6 +260,10 @@ export async function fakeCore(
 		if (street && path.startsWith('/api/street/image/'))
 			return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		if (street && path.startsWith('/api/street/compare/')) return json(route, street.comparison);
+		if (nearby && path.startsWith('/api/nearby/')) {
+			if (method === 'POST') nearbyCompared = true;
+			return json(route, nearbyCompared ? nearby.compared : nearby.found);
+		}
 		if (path === '/api/settings' && method === 'GET') return json(route, settings);
 		if (path === '/api/settings' && method === 'PUT') {
 			Object.assign(settings, route.request().postDataJSON());

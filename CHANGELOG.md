@@ -7,6 +7,13 @@ between releases.
 
 ## [Unreleased]
 
+### Added
+
+- **Your photos nearby** (*beta*), a tab beside the street-level images under the map of the
+  card: your own photos with a location within 250 m of the point, the most alike first, compared
+  with the photo point by point on a worker (module **Matching details**). A photo found the same
+  scene is also suggested under **Similar photos**.
+
 ## [0.18.0] - 2026-12-09
 
 The gallery: its tiles and its timeline. One photo tile everywhere, a view of the gallery to

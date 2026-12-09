@@ -18,6 +18,7 @@ DEFAULTS = {
     "details_candidates_auto": 20,
     "details_candidates_manual": 5,
     "street_shown": False,
+    "nearby_shown": False,
     "ui_mode": "work",
     "ui_mode_chosen": False,
     "filter_folded_work": False,

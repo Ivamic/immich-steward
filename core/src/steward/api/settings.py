@@ -42,6 +42,7 @@ class AccountSettings(BaseModel):
     details_candidates_auto: int
     details_candidates_manual: int
     street_shown: bool
+    nearby_shown: bool
     ui_mode: Literal["work", "view"]
     # Whether the account chose its mode (the first visit asks, D-271): set by saving `ui_mode`.
     ui_mode_chosen: bool
@@ -76,6 +77,7 @@ class AccountSettingsIn(BaseModel):
     details_candidates_auto: int | None = Field(default=None, ge=1, le=worker_queue.MAX_OTHERS)
     details_candidates_manual: int | None = Field(default=None, ge=1, le=worker_queue.MAX_OTHERS)
     street_shown: bool | None = None
+    nearby_shown: bool | None = None
     ui_mode: Literal["work", "view"] | None = None
     filter_folded_work: bool | None = None
     filter_folded_view: bool | None = None

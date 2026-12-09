@@ -15,13 +15,20 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import and_, bindparam, or_, select, text
+from sqlalchemy import and_, bindparam, exists, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import account_settings, partners
+from steward import account_settings, marks, partners
 from steward.config import Settings
-from steward.masks import Shared, is_confirmed
-from steward.models import EMBEDDING_DIM, DetailMatch, Embedding, ModuleRun
+from steward.masks import Shared, enough, is_confirmed
+from steward.models import (
+    EMBEDDING_DIM,
+    Asset,
+    DetailMatch,
+    Embedding,
+    LocationChange,
+    ModuleRun,
+)
 from steward.modules.base import Candidate
 from steward.modules.time_neighbors import distance_m
 
@@ -234,6 +241,79 @@ async def search(
     return [n for n in found if include_estimated or not n.estimated]
 
 
+async def confirmed_beyond(
+    db: AsyncSession,
+    run: ModuleRun,
+    account_id: UUID,
+    include_estimated: bool,
+    found: list[Neighbor],
+    personal: Mapping[str, Any],
+    with_partners: bool = True,
+) -> list[Neighbor]:
+    """The photos with a location that share enough details with the photo (`enough`) but are
+    not among the `found` most similar: compared with it as photos near a point
+    (`steward.nearby`, D-318), they confirm a place the search by look alone does not reach.
+    Most similar first; the same photos left out as by the search."""
+    asset_id = run.asset_id
+    shown = {n.asset_id for n in found}
+    rows = await db.execute(
+        select(DetailMatch.asset_id, DetailMatch.other_id).where(
+            or_(DetailMatch.asset_id == asset_id, DetailMatch.other_id == asset_id),
+            enough(personal),
+        )
+    )
+    others = {second if first == asset_id else first for first, second in rows} - shown
+    if not others:
+        return []
+    query = await db.scalar(select(Embedding.vector).where(Embedding.run_id == run.id))
+    distance = Embedding.vector.max_inner_product(query) if query is not None else None
+    columns: list[Any] = [
+        Asset.id,
+        Asset.latitude,
+        Asset.longitude,
+        Asset.local_taken_at,
+        Asset.original_file_name,
+        exists().where(LocationChange.asset_id == Asset.id, LocationChange.status == "applied"),
+        Asset.thumbhash,
+        Asset.account_id,
+    ]
+    if distance is not None:
+        columns.append(-distance)
+    statement = select(*columns).where(
+        Asset.id.in_(list(others)),
+        Asset.latitude.is_not(None),
+        Asset.longitude.is_not(None),
+        Asset.is_trashed.is_(False),
+        partners.readable(account_id, with_partners),
+        ~marks.is_marked(),
+    )
+    if distance is not None:
+        statement = statement.outerjoin(
+            Embedding,
+            and_(
+                Embedding.asset_id == Asset.id,
+                Embedding.module_id == MODULE_ID,
+                Embedding.region.is_(False),
+            ),
+        )
+    beyond = [
+        Neighbor(
+            asset_id=row[0],
+            similarity=float(row[8] or 0.0) if distance is not None else 0.0,
+            latitude=row[1],
+            longitude=row[2],
+            local_taken_at=row[3],
+            file_name=row[4],
+            estimated=bool(row[5]),
+            version=row[6],
+            account_id=row[7],
+        )
+        for row in await db.execute(statement)
+    ]
+    beyond = [n for n in beyond if include_estimated or not n.estimated]
+    return sorted(beyond, key=lambda n: (-n.similarity, str(n.asset_id)))
+
+
 async def detail_inliers(
     db: AsyncSession, asset_id: UUID, others: list[UUID]
 ) -> dict[UUID, Shared]:
@@ -266,8 +346,12 @@ def candidates(
     details: Mapping[UUID, Shared] | None = None,
     personal: Mapping[str, Any] | None = None,
     partner_names: Mapping[UUID, str] | None = None,
+    beyond: list[Neighbor] | None = None,
 ) -> list[Candidate]:
     """Groups the neighbors by place, best first; drops the groups below the display minimum.
+
+    `beyond`: photos confirmed by details that are not among the most similar
+    (`confirmed_beyond`): grouped after them, they do not change the spread of the photo.
 
     `details`: what the photo shares with the neighbors it was compared with. A group with a
     neighbor that shares enough points (`masks.is_confirmed`: 100 by default, 80 when people and
@@ -277,7 +361,7 @@ def candidates(
     details = details or {}
     personal = dict(account_settings.DEFAULTS) | dict(personal or {})
     groups: list[list[Neighbor]] = []
-    for neighbor in found:  # most similar first
+    for neighbor in [*found, *(beyond or [])]:  # most similar first
         for group in groups:
             seed = group[0]
             if distance_m(seed.latitude, seed.longitude, neighbor.latitude, neighbor.longitude) <= (
@@ -371,13 +455,17 @@ async def suggest(
     with_partners: bool = True,
 ) -> list[Candidate]:
     found = await neighbors(db, run, account_id, settings.similar_include_estimated, with_partners)
-    # The details were compared on the whole photos: they say nothing about a part.
-    details = (
-        await detail_inliers(db, run.asset_id, [n.asset_id for n in found])
-        if run.region is None
-        else None
-    )
     personal = await account_settings.get_all(db, account_id)
-    others = {n.account_id for n in found if n.account_id and n.account_id != account_id}
+    # The details were compared on the whole photos: they say nothing about a part.
+    details = None
+    beyond: list[Neighbor] = []
+    if run.region is None:
+        beyond = await confirmed_beyond(
+            db, run, account_id, settings.similar_include_estimated, found, personal, with_partners
+        )
+        details = await detail_inliers(db, run.asset_id, [n.asset_id for n in [*found, *beyond]])
+    others = {
+        n.account_id for n in [*found, *beyond] if n.account_id and n.account_id != account_id
+    }
     names = await partners.names(db, others)
-    return candidates(found, taken_at, settings, details, personal, names)
+    return candidates(found, taken_at, settings, details, personal, names, beyond)

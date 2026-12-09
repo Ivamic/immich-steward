@@ -1,0 +1,72 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* A strip of pictures near the point of the photo card, to compare with the photo: the
+   street-level images and the account's own photos nearby (D-244, D-318). */
+.st-strip {
+	display: flex;
+	gap: var(--space-2);
+	margin: 0;
+	padding: 0 0 var(--space-1);
+	list-style: none;
+	overflow-x: auto;
+}
+.st-strip.loading {
+	opacity: 0.6;
+}
+/* The height of a row of pictures: kept while there are none yet. */
+.st-strip.empty {
+	min-height: calc(6rem + 1.75rem);
+}
+.st-strip-shot {
+	position: relative;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding: 2px;
+	border: 2px solid transparent;
+	border-radius: var(--radius-md);
+	background: none;
+	cursor: pointer;
+}
+/* Matched with the photo: in the colours of the map. */
+.st-strip-shot.sure {
+	border-color: #8250df;
+}
+.st-strip-shot.maybe {
+	border-color: #9a6700;
+}
+.st-strip-shot.active {
+	border-color: #bc4c00;
+}
+.st-strip-shot img {
+	display: block;
+	width: 9rem;
+	height: 6rem;
+	object-fit: cover;
+	border-radius: var(--radius-sm);
+	background: var(--color-surface-sunken, var(--color-surface));
+}
+/* What the comparison found, on the picture. */
+.st-strip-mark {
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	padding: 0 var(--space-1-5);
+	border-radius: var(--radius-sm);
+	font-size: var(--text-xs, var(--text-sm));
+	font-weight: var(--weight-medium);
+	color: #ffffff;
+}
+.st-strip-mark.sure {
+	background: #8250df;
+}
+.st-strip-mark.maybe {
+	background: #9a6700;
+}
+.st-strip-meta {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	max-width: 9rem;
+	font-size: var(--text-xs, var(--text-sm));
+	color: var(--color-text-muted);
+}

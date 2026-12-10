@@ -87,8 +87,16 @@
 			.catch((e) => (error = errorMessage(e)));
 	});
 
+	// Opened to the left of the button where the window has no room on the right.
+	let leftward = $state(false);
+
 	function toggle() {
-		if (!open) month = monthOf(date);
+		if (!open) {
+			month = monthOf(date);
+			const box = root?.getBoundingClientRect();
+			// The width of the panel (17rem) and a margin.
+			leftward = !!box && box.left + 18 * 16 > window.innerWidth;
+		}
 		open = !open;
 	}
 
@@ -140,7 +148,7 @@
 		<Icon name="calendar" size={14} />{label}
 	</button>
 	{#if open}
-		<div class="st-menu panel" role="dialog" aria-label={m.day_pick_date()}>
+		<div class="st-menu panel" class:leftward role="dialog" aria-label={m.day_pick_date()}>
 			<div class="head">
 				<button
 					type="button"
@@ -220,10 +228,15 @@
 	.calendar {
 		position: relative;
 	}
+	.panel.leftward {
+		right: 0;
+		left: auto;
+	}
 	.panel {
 		position: absolute;
 		top: calc(100% + var(--space-1));
 		left: 0;
+		z-index: 10;
 		width: 17rem;
 		max-width: calc(100vw - 2rem);
 		max-height: none;

@@ -650,10 +650,6 @@
 				<Icon name="chevrons-right" size={16} />
 			</button>
 		</nav>
-		<label class="st-check st-check--sm pin-photo">
-			<input type="checkbox" bind:checked={pinPhoto} />
-			{m.day_pin_photo()}
-		</label>
 		<DayCalendar
 			{date}
 			first={day?.first ?? null}
@@ -664,6 +660,10 @@
 		{#if error}
 			<p class="error" role="alert">{error}</p>
 		{/if}
+		<label class="st-check st-check--sm pin-photo">
+			<input type="checkbox" bind:checked={pinPhoto} />
+			{m.day_pin_photo()}
+		</label>
 	</header>
 
 	<div class="main">

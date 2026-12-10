@@ -88,6 +88,11 @@
 	}[] = $derived([
 		{ href: resolve('/'), label: m.nav_gallery(), current: page.route.id === '/' },
 		{ href: resolve('/map'), label: m.nav_map(), current: page.route.id === '/map' },
+		{
+			href: resolve('/day'),
+			label: m.nav_day(),
+			current: page.route.id?.startsWith('/day') ?? false
+		},
 		{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
 		{
 			href: resolve('/groups'),
@@ -116,7 +121,7 @@
 			page.route.id === '/about' ? m.about_heading() : allPages.find((item) => item.current)?.label;
 		return name ? `${name} · ${m.app_title()}` : m.app_title();
 	});
-	const WORK_PAGES: string[] = [resolve('/groups')];
+	const WORK_PAGES: string[] = [resolve('/groups'), resolve('/day')];
 
 	// The mode of the account, while signed in.
 	$effect(() => {
@@ -206,6 +211,7 @@
 	class:wide={page.route.id === '/' ||
 		page.route.id === '/map' ||
 		page.route.id === '/photo/[id]' ||
+		page.route.id?.startsWith('/day') ||
 		page.route.id?.startsWith('/groups')}
 >
 	{#if session.checked}

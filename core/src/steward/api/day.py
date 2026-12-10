@@ -2,14 +2,24 @@
 """The Day on the map: the photos of all the cameras of a day on one time (`steward.day`, D-319)."""
 
 from datetime import date, datetime
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
+from steward import account_settings, clocks
 from steward import day as days
-from steward.api.clocks import PeriodOut, period_out
-from steward.deps import CurrentAccount, DbDep
+from steward.api.assets import AssetItem
+from steward.api.clocks import PeriodOut, owner_of, period_out
+from steward.deps import CurrentAccount, DbDep, SettingsDep
+from steward.errors import ApiError
+from steward.gallery import (
+    details_confirmed_ids,
+    geoclip_confident_ids,
+    nearby_levels,
+    similar_confident_ids,
+)
 
 router = APIRouter(prefix="/day")
 
@@ -40,6 +50,8 @@ class DayPhotoOut(BaseModel):
     overlap: bool
     # Other copies of the same file (the same time, or whole hours off), shown as this one.
     copies: list[UUID]
+    # For its tile, as the gallery shows it (the hints of a photo without a location too).
+    item: AssetItem
 
 
 class SuggestionOut(BaseModel):
@@ -88,17 +100,65 @@ class DayOut(BaseModel):
     photos: list[DayPhotoOut]
     suggestions: list[SuggestionOut]
     cuts: list[CutOut]
+    # How far the time of the day is from UTC (the photos with a zone tell it); None: unknown.
+    utc_offset_s: int | None
     previous: date | None
     next: date | None
     previous_unlocated: date | None
     next_unlocated: date | None
 
 
+class TripOut(BaseModel):
+    # By the clock of the camera: from the start of the first day to the end of the last.
+    valid_from: datetime
+    valid_to: datetime
+
+
+@router.get("/{day}/trip")
+async def get_trip(
+    day: date, camera: str, account: CurrentAccount, db: DbDep, owner_id: UUID | None = None
+) -> TripOut:
+    """The journey of the camera around the day: the days it took photos on one after another
+    (with at most two days without one between them)."""
+    valid_from, valid_to = await days.trip(
+        db, await owner_of(db, account.id, owner_id), camera, day
+    )
+    return TripOut(valid_from=valid_from, valid_to=valid_to)
+
+
+class LatestOut(BaseModel):
+    # The latest day with a photo without a location; None: every photo has one.
+    day: date | None
+
+
+@router.get("")
+async def latest_day(account: CurrentAccount, db: DbDep) -> LatestOut:
+    """Where the Day opens from the menu."""
+    return LatestOut(day=await days.latest_unlocated(db, account.id))
+
+
 @router.get("/{day}")
 async def get_day(
-    day: date, account: CurrentAccount, db: DbDep, without_partners: bool = False
+    day: date,
+    account: CurrentAccount,
+    db: DbDep,
+    settings: SettingsDep,
+    without_partners: bool = False,
+    trying: Annotated[list[str] | None, Query(max_length=20)] = None,
 ) -> DayOut:
-    found = await days.load(db, account.id, day, not without_partners)
+    """The day; `trying`: shifts being tried, each "owner id|seconds|camera" (not set)."""
+    tried: dict[tuple[UUID, str], int] = {}
+    for value in trying or []:
+        try:
+            owner, shift, camera = value.split("|", 2)
+            owner_id, shift_s = UUID(owner), int(shift)
+        except ValueError as error:
+            raise ApiError(422, "clock_trying_invalid") from error
+        if abs(shift_s) > clocks.MAX_SHIFT_S:
+            raise ApiError(422, "clock_trying_invalid")
+        tried[(await owner_of(db, account.id, owner_id), camera)] = shift_s
+    found = await days.load(db, account.id, day, not without_partners, tried)
+    items = await _items(db, account.id, settings, found)
     return DayOut(
         day=found.day,
         start=found.start,
@@ -144,13 +204,34 @@ async def get_day(
                 else None,
                 overlap=p.overlap,
                 copies=p.copies,
+                item=items[p.asset_id],
             )
             for p in found.photos
         ],
         suggestions=[SuggestionOut(**s.__dict__) for s in found.suggestions],
         cuts=[CutOut(**c.__dict__) for c in found.cuts],
+        utc_offset_s=found.utc_offset_s,
         previous=found.previous,
         next=found.next,
         previous_unlocated=found.previous_unlocated,
         next_unlocated=found.next_unlocated,
     )
+
+
+async def _items(
+    db: DbDep, account_id: UUID, settings: SettingsDep, found: days.Day
+) -> dict[UUID, AssetItem]:
+    """The tiles of the photos, with the hints the gallery shows on those without a location."""
+    assets = [p.asset for p in found.photos if p.asset is not None]
+    ids = [a.id for a in assets if a.latitude is None]
+    confident = await geoclip_confident_ids(db, ids, settings.geoclip_confident_from)
+    nearby = await nearby_levels(db, ids, settings.time_neighbors_nearby_minutes)
+    similar = await similar_confident_ids(db, ids, settings.similar_confident_from)
+    personal = await account_settings.get_all(db, account_id)
+    confirmed = await details_confirmed_ids(db, ids, personal)
+    return {
+        a.id: AssetItem.of(
+            a, a.id in confident, nearby.get(a.id), a.id in similar, a.id in confirmed
+        )
+        for a in assets
+    }

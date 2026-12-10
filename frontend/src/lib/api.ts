@@ -1827,3 +1827,105 @@ export const getPartners = () => request<PartnerList>('GET', '/api/partners');
 /** Takes a partner's photos with a location as suggestions, or leaves them out. */
 export const setPartnerUsed = (accountId: string, used: boolean) =>
 	request<void>('PUT', `/api/partners/${accountId}`, { used });
+
+// The Day on the map (D-319): the photos of all the cameras of a day on one time.
+
+/** A shift of the clock of a camera over a period by its clock (`valid_*` without a zone). */
+export interface ClockPeriod {
+	id: string;
+	/** Whose camera; `mine`: the account set it (not the owner of a partner's camera). */
+	owner_id: string;
+	mine: boolean;
+	/** Make + separator + model, as the filter "Camera". */
+	camera: string;
+	valid_from: string | null;
+	valid_to: string | null;
+	/** At the start of the period; the clock goes off by `drift_s_per_day` a day since. */
+	shift_s: number;
+	drift_s_per_day: number;
+	relative_to: string | null;
+	source: 'manual' | 'carried' | 'pairs' | 'clock_photo' | string;
+}
+
+export interface DayPhoto {
+	asset_id: string;
+	file_name: string;
+	type: string;
+	owner_id: string;
+	camera: string;
+	/** What the clock of the camera showed, and the time of the day it is laid on. */
+	clock: string;
+	time: string;
+	shift_s: number;
+	period_id: string | null;
+	/** A partner's camera: the shift its owner set, where the account set another one. */
+	owner_shift_s: number | null;
+	latitude: number | null;
+	longitude: number | null;
+	/** camera: as recorded; steward: written by this app (`place_source`: manual or a module). */
+	place: 'camera' | 'steward' | null;
+	place_source: string | null;
+	version: string | null;
+	/** A partner's photo: whose. */
+	partner: string | null;
+	/** The evening before or the morning after. */
+	overlap: boolean;
+	/** Other copies of the same file, shown as this one. */
+	copies: string[];
+	item: AssetItem;
+}
+
+export interface DaySuggestion {
+	asset_id: string;
+	latitude: number;
+	longitude: number;
+	radius_m: number;
+	before: string | null;
+	after: string | null;
+	gap_s: number;
+}
+
+export interface DayCamera {
+	owner_id: string;
+	camera: string;
+	label: string;
+	photos: number;
+	located: number;
+	periods: ClockPeriod[];
+	/** The shift of a day near, offered; `idle_days`: the camera took nothing that long before. */
+	carry: { period: ClockPeriod; days: number; idle_days: number | null } | null;
+	/** A partner's camera the account set another shift for than its owner did. */
+	differs: boolean;
+}
+
+export interface DayCut {
+	owner_id: string;
+	camera: string;
+	before: string;
+	after: string;
+	step_s: number;
+}
+
+export interface Day {
+	day: string;
+	/** The day with the evening before and the morning after. */
+	start: string;
+	end: string;
+	cameras: DayCamera[];
+	photos: DayPhoto[];
+	suggestions: DaySuggestion[];
+	cuts: DayCut[];
+	/** How far the time of the day is from UTC; null: unknown. */
+	utc_offset_s: number | null;
+	previous: string | null;
+	next: string | null;
+	previous_unlocated: string | null;
+	next_unlocated: string | null;
+}
+
+export const getLatestDay = () => request<{ day: string | null }>('GET', '/api/day');
+
+export function getDay(day: string, withoutPartners = false) {
+	const query = withoutPartners ? '?without_partners=true' : '';
+	return request<Day>('GET', `/api/day/${day}${query}`);
+}

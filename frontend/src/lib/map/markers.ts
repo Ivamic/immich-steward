@@ -13,6 +13,23 @@ export interface MapDot {
 	color?: string;
 }
 
+/** The way of a camera through a day (the Day, D-319): a line through its located photos. */
+export interface MapWay {
+	id: string;
+	/** As `rgb()`: map layers take no CSS variables. */
+	color: string;
+	points: { lat: number; lon: number }[];
+}
+
+/** A point offered for a photo without a location (the Day): a ring in the color of its camera. */
+export interface MapRing {
+	id: string;
+	lat: number;
+	lon: number;
+	color: string;
+	chosen: boolean;
+}
+
 /** A street-level image on the map (D-244): its point, which way it looks, the one picked. */
 export interface StreetMark {
 	/** "source:id". */

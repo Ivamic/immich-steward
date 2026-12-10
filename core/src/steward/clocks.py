@@ -42,6 +42,8 @@ MAX_DRIFT_S_PER_DAY = 600.0
 DAY_S = 24 * 3600
 
 Key = tuple[uuid.UUID, str]
+# The id of a shift being tried (`Clocks.trying`), not set.
+TRYING = uuid.UUID(int=0)
 
 
 @dataclass(frozen=True)
@@ -131,9 +133,36 @@ class Clocks:
                 owners[key].append(period)
         self._mine = {key: _sorted(of) for key, of in mine.items()}
         self._owners = {key: _sorted(of) for key, of in owners.items()}
+        self._trying: dict[Key, Period] = {}
+
+    def trying(
+        self,
+        owner_id: uuid.UUID,
+        camera: str,
+        shift_s: int,
+        valid_from: datetime | None,
+        valid_to: datetime | None,
+    ) -> None:
+        """A shift being tried on the camera over these times of its clock, before it is set:
+        it wins over every period there (the Day shows the photos as they would lie)."""
+        self._trying[(owner_id, camera)] = Period(
+            id=TRYING,
+            account_id=self.account_id,
+            owner_id=owner_id,
+            camera=camera,
+            valid_from=valid_from,
+            valid_to=valid_to,
+            shift_s=shift_s,
+            drift_s_per_day=0.0,
+            relative_to=None,
+            source="manual",
+        )
 
     def shift(self, owner_id: uuid.UUID, camera: str, clock: datetime) -> Shift:
         key = (owner_id, camera)
+        tried = self._trying.get(key)
+        if tried is not None and tried.covers(clock):
+            return Shift(tried, tried.shift_s)
         mine = next((p for p in self._mine.get(key, ()) if p.covers(clock)), None)
         theirs = next((p for p in self._owners.get(key, ()) if p.covers(clock)), None)
         if mine is None:
@@ -159,6 +188,7 @@ class Clocks:
     def all(self) -> Iterator[Period]:
         for of in (*self._mine.values(), *self._owners.values()):
             yield from of
+        yield from self._trying.values()
 
     def keys(self) -> set[Key]:
         return set(self._mine) | set(self._owners)

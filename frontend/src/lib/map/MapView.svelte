@@ -35,7 +35,7 @@
 		type TrackPoint
 	} from '#lib/api.js';
 	import type { LatLon } from '#lib/coords.js';
-	import type { MapCell, MapDot, MapViewState, StreetMark } from './markers.js';
+	import type { MapCell, MapDot, MapRing, MapViewState, MapWay, StreetMark } from './markers.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		formatDelta,
@@ -96,7 +96,11 @@
 		pictures = false,
 		streets = [],
 		onstreet = () => {},
-		direction = null
+		direction = null,
+		ways = [],
+		rings = [],
+		onring = () => {},
+		pickBesideDots = false
 	}: {
 		styleUrl: string;
 		/** The map style for the dark theme; null: `styleUrl`, dimmed. */
@@ -142,6 +146,13 @@
 			accuracy: number;
 			faded?: boolean;
 		} | null;
+		/** Lines through points, under the dots (the ways of the cameras of a day). */
+		ways?: MapWay[];
+		/** Rings over the dots (points offered for photos without a location), and a click on one. */
+		rings?: MapRing[];
+		onring?: (id: string) => void;
+		/** With dots, a click beside them picks a point too (not only a click on one). */
+		pickBesideDots?: boolean;
 	} = $props();
 
 	setWorkerUrl(workerUrl);
@@ -580,9 +591,72 @@
 			// Thin white dashes over the colored route: marks the segment, keeps its colors visible.
 			paint: { 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [2, 2] }
 		});
+		addWayLayers(instance);
 		addDotLayers(instance);
+		addRingLayers(instance);
 		addStreetLayers(instance);
 	}
+
+	const WAYS = 'steward-ways';
+	const RINGS = 'steward-rings';
+
+	function addWayLayers(instance: MapLibreMap) {
+		instance.addSource(WAYS, { type: 'geojson', data: EMPTY });
+		instance.addLayer({
+			id: WAYS,
+			type: 'line',
+			source: WAYS,
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8 }
+		});
+	}
+
+	function addRingLayers(instance: MapLibreMap) {
+		instance.addSource(RINGS, { type: 'geojson', data: EMPTY });
+		instance.addLayer({
+			id: RINGS,
+			type: 'circle',
+			source: RINGS,
+			paint: {
+				'circle-radius': ['case', ['get', 'chosen'], 9, 6],
+				'circle-color': '#ffffff',
+				'circle-opacity': ['case', ['get', 'chosen'], 0.6, 0.25],
+				'circle-stroke-color': ['get', 'color'],
+				'circle-stroke-width': ['case', ['get', 'chosen'], 3.5, 2.5]
+			}
+		});
+	}
+
+	$effect(() => {
+		const features: Feature[] = ways
+			.filter((way) => way.points.length > 1)
+			.map((way) => ({
+				type: 'Feature',
+				geometry: {
+					type: 'LineString',
+					coordinates: way.points.map((point) => [point.lon, point.lat])
+				},
+				properties: { id: way.id, color: way.color }
+			}));
+		if (!map || !ready) return;
+		(map.getSource(WAYS) as GeoJSONSource | undefined)?.setData({
+			type: 'FeatureCollection',
+			features
+		});
+	});
+
+	$effect(() => {
+		const features: Feature[] = rings.map((ring) => ({
+			type: 'Feature',
+			geometry: { type: 'Point', coordinates: [ring.lon, ring.lat] },
+			properties: { id: ring.id, color: ring.color, chosen: ring.chosen }
+		}));
+		if (!map || !ready) return;
+		(map.getSource(RINGS) as GeoJSONSource | undefined)?.setData({
+			type: 'FeatureCollection',
+			features
+		});
+	});
 
 	function addStreetLayers(instance: MapLibreMap) {
 		instance.addSource(STREETS, { type: 'geojson', data: EMPTY });
@@ -1178,9 +1252,19 @@
 			if (cell) oncell(cell);
 			return;
 		}
+		if (rings.length) {
+			const [ring] = instance.queryRenderedFeatures(event.point, { layers: [RINGS] });
+			if (ring) {
+				onring(ring.properties.id as string);
+				return;
+			}
+		}
 		if (dots.length) {
-			clickedDots(instance, event);
-			return;
+			const onDot = instance.queryRenderedFeatures(event.point, { layers: [DOT_CIRCLES] });
+			if (onDot.length || !pickBesideDots) {
+				clickedDots(instance, event);
+				return;
+			}
 		}
 		// A click on a "before"/"after" label pins its photo (handled by the label itself).
 		if ((event.originalEvent.target as HTMLElement | null)?.closest?.('.steward-tag')) return;

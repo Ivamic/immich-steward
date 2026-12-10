@@ -72,7 +72,7 @@ def _naive(value: datetime | None) -> datetime | None:
     return value.replace(tzinfo=None) if value is not None else None
 
 
-async def _owner(db: AsyncSession, account_id: UUID, owner_id: UUID | None) -> UUID:
+async def owner_of(db: AsyncSession, account_id: UUID, owner_id: UUID | None) -> UUID:
     """The owner of the camera: the account, or a partner whose photos it uses."""
     if owner_id is None or owner_id == account_id:
         return account_id
@@ -115,7 +115,7 @@ async def list_periods(
 async def set_period(body: PeriodIn, account: CurrentAccount, db: DbDep) -> list[PeriodOut]:
     """Sets the shift of a camera over a period; the periods of the account it overlaps are cut.
     Answers the periods of the camera."""
-    owner = await _owner(db, account.id, body.owner_id)
+    owner = await owner_of(db, account.id, body.owner_id)
     try:
         await clocks.set_period(
             db,
@@ -144,7 +144,7 @@ async def reset_camera(
 ) -> Response:
     """Forgets the periods the account set for a camera: a partner's camera goes back to what
     its owner set."""
-    await clocks.reset(db, account.id, await _owner(db, account.id, owner_id), camera)
+    await clocks.reset(db, account.id, await owner_of(db, account.id, owner_id), camera)
     return Response(status_code=204)
 
 

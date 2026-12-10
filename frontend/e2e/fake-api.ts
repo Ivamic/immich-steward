@@ -221,7 +221,8 @@ export async function fakeCore(
 		health = healthy(),
 		mode = 'work',
 		street,
-		nearby
+		nearby,
+		days
 	}: {
 		stacksReadable?: boolean;
 		health?: object;
@@ -230,6 +231,8 @@ export async function fakeCore(
 		street?: { images: object[]; comparison: object };
 		/** The account's own photos near the point (D-318): as found, and once compared. */
 		nearby?: { found: object; compared: object };
+		/** The Day on the map (D-319): by date; the latest one with a photo without a location. */
+		days?: { latest: string | null; by: Record<string, object> };
 	} = {}
 ) {
 	const settings: Record<string, unknown> = {
@@ -265,6 +268,12 @@ export async function fakeCore(
 		if (nearby && path.startsWith('/api/nearby/')) {
 			if (method === 'POST') nearbyCompared = true;
 			return json(route, nearbyCompared ? nearby.compared : nearby.found);
+		}
+		if (days && path === '/api/day') return json(route, { day: days.latest });
+		const dayPath = path.match(/^\/api\/day\/(\d{4}-\d{2}-\d{2})$/);
+		if (days && dayPath) {
+			const found = days.by[dayPath[1]];
+			return found ? json(route, found) : json(route, { code: 'not_found' }, 404);
 		}
 		if (path === '/api/settings' && method === 'GET') return json(route, settings);
 		if (path === '/api/settings' && method === 'PUT') {

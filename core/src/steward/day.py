@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import ColumnElement, Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import clocks, partners
+from steward import clocks, gallery, partners
 from steward.clocks import Clocks, Period
 from steward.models import Asset, LocationChange
 from steward.modules.time_neighbors import (
@@ -55,6 +55,8 @@ CARRY_DAYS = 30
 # A camera that took nothing for longer than this before the day (after it, for a shift of a
 # later day) may have lost its time in between: the shift is offered with a word of it.
 IDLE_DAYS = 2
+# A journey is looked for this far around the day.
+TRIP_MOST = 120
 # The file numbers go on, the time goes back more than this: the clock was set back.
 STEP_BACK = timedelta(minutes=2)
 SAME_STEP = timedelta(minutes=3)
@@ -100,6 +102,8 @@ class DayPhoto:
     overlap: bool
     # Other copies of the same file, laid on it (`file_key`).
     copies: list[uuid.UUID] = field(default_factory=list)
+    # The photo itself, for its tile.
+    asset: Asset | None = None
 
     @property
     def located(self) -> bool:
@@ -168,6 +172,9 @@ class Day:
     suggestions: list[Suggestion]
     cuts: list[Cut]
     partner_names: dict[uuid.UUID, str]
+    # How far the time of the day is from UTC, in seconds, as the photos with a zone of the day
+    # tell it (most phones); None without one: then the longitude tells it roughly.
+    utc_offset_s: int | None = None
     # The days next to it with photos, and with photos without a location (by the clocks).
     previous: date | None = None
     next: date | None = None
@@ -186,11 +193,20 @@ def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[boo
 
 
 async def load(
-    db: AsyncSession, account_id: uuid.UUID, day: date, with_partners: bool = True
+    db: AsyncSession,
+    account_id: uuid.UUID,
+    day: date,
+    with_partners: bool = True,
+    trying: dict[clocks.Key, int] | None = None,
 ) -> Day:
+    """The day; `trying`: shifts being tried on cameras, (owner, camera) -> seconds, over the
+    day and its overlap (not set: the Day shows how the photos would lie)."""
     start = datetime.combine(day, time()) - OVERLAP
     end = datetime.combine(day + timedelta(days=1), time()) + OVERLAP
     known = await clocks.load(db, account_id, with_partners)
+    for (owner_id, camera), shift_s in (trying or {}).items():
+        moved = timedelta(seconds=shift_s)
+        known.trying(owner_id, camera, shift_s, start - moved, end - moved)
     rows = (
         await db.scalars(
             select(Asset)
@@ -230,6 +246,7 @@ async def load(
                 place_source=source,
                 version=asset.thumbhash,
                 overlap=not day_start <= laid < day_end,
+                asset=asset,
             )
         )
     photos = merge_copies(photos)
@@ -244,9 +261,58 @@ async def load(
         suggestions=suggest(photos),
         cuts=cuts(photos),
         partner_names=names,
+        utc_offset_s=utc_offset(photos),
     )
     await _neighbor_days(db, account_id, with_partners, result)
     return result
+
+
+def utc_offset(photos: list[DayPhoto]) -> int | None:
+    """The offset from UTC of the time of the day: the middle one of the photos of the day with a
+    zone (their clock is the time of the place; Immich keeps the moment in UTC as well)."""
+    offsets = sorted(
+        round((p.time - p.asset.file_created_at.replace(tzinfo=None)).total_seconds() / 60) * 60
+        for p in photos
+        if p.asset is not None and p.asset.time_zone and p.asset.file_created_at is not None
+    )
+    return offsets[len(offsets) // 2] if offsets else None
+
+
+async def trip(
+    db: AsyncSession, owner_id: uuid.UUID, camera: str, day: date
+) -> tuple[datetime, datetime]:
+    """The days of the journey of the camera around the day, by its clock: the days it took
+    photos on one after another, with at most `IDLE_DAYS` without one between them. From the
+    start of the first to the end of the last (the day itself when it took none on it)."""
+    shown = [Asset.account_id == owner_id, clocks.camera_is(camera), Asset.is_trashed.is_(False)]
+    taken = func.date(Asset.local_taken_at)
+    days = set(
+        await db.scalars(
+            select(taken)
+            .where(
+                *shown,
+                Asset.local_taken_at >= datetime.combine(day - timedelta(days=TRIP_MOST), time()),
+                Asset.local_taken_at < datetime.combine(day + timedelta(days=TRIP_MOST), time()),
+            )
+            .distinct()
+        )
+    )
+    first = last = day
+    while any(first - timedelta(days=n) in days for n in range(1, IDLE_DAYS + 2)):
+        first = max(d for d in days if first - timedelta(days=IDLE_DAYS + 1) <= d < first)
+    while any(last + timedelta(days=n) in days for n in range(1, IDLE_DAYS + 2)):
+        last = min(d for d in days if last < d <= last + timedelta(days=IDLE_DAYS + 1))
+    return datetime.combine(first, time()), datetime.combine(last + timedelta(days=1), time())
+
+
+async def latest_unlocated(db: AsyncSession, account_id: uuid.UUID) -> date | None:
+    """The latest day with a photo of the account without a location (by its clock)."""
+    return await _day_of(
+        db,
+        select(func.max(Asset.local_taken_at)).where(
+            *_shown(account_id, False), Asset.latitude.is_(None), ~gallery.is_scan()
+        ),
+    )
 
 
 async def _places(db: AsyncSession, located: list[uuid.UUID]) -> dict[uuid.UUID, str]:

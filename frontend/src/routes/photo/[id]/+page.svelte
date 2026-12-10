@@ -104,9 +104,15 @@
 	// Opened from turned photos, the trash or the candidates: back there.
 	const fromPage = $derived(page.url.searchParams.get('from'));
 	const pageBack = $derived(backPath(fromPage));
+	// Opened from the Day on the map: back to that day.
+	const fromDay = $derived.by(() => {
+		const day = page.url.searchParams.get('day');
+		return day && /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : null;
+	});
 	const stepQuery = $derived.by((): `?${string}` => {
 		if (pageBack) return `${query}&from=${encodeURIComponent(fromPage ?? '')}`;
 		if (fromMap) return `${query}&map=${encodeURIComponent(fromMap)}`;
+		if (fromDay) return `${query}&day=${fromDay}`;
 		if (fromFolder) return `${query}&folder=${encodeURIComponent(fromFolder)}`;
 		if (!fromGroup) return query;
 		const view = groupView ? `&${groupView.slice(1)}` : '';
@@ -118,16 +124,20 @@
 			? resolve(pageBack)
 			: fromMap
 				? resolve(`/map${query}&map=${encodeURIComponent(fromMap)}`)
-				: fromFolder
-					? resolve('/groups/folders/[id]', { id: fromFolder })
-					: fromGroup
-						? resolve(`/groups/[id]${groupView}`, { id: fromGroup })
-						: resolve(`/${atPhoto(query, id)}`)
+				: fromDay
+					? resolve('/day/[date]', { date: fromDay })
+					: fromFolder
+						? resolve('/groups/folders/[id]', { id: fromFolder })
+						: fromGroup
+							? resolve(`/groups/[id]${groupView}`, { id: fromGroup })
+							: resolve(`/${atPhoto(query, id)}`)
 	);
 
 	// The gallery is named; any other page the photo was opened from, not.
 	const backLabel = $derived(
-		pageBack || fromMap || fromFolder || fromGroup ? m.photo_back_there() : m.photo_back()
+		pageBack || fromMap || fromDay || fromFolder || fromGroup
+			? m.photo_back_there()
+			: m.photo_back()
 	);
 
 	let asset = $state<AssetDetail | null>(null);

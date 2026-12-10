@@ -522,3 +522,64 @@ def test_the_gallery_mark_takes_a_shifted_neighbor(
     shift(signed_in, "2024-05-14T12:00:00", "2024-05-14T12:30:00", 30 * 60)
 
     assert _nearby_marks(signed_in)["PHONE_4.HEIC"] == "other_camera"
+
+
+def test_the_day_opens_on_the_latest_without_a_location(
+    signed_in: TestClient, library: Library
+) -> None:
+    assert signed_in.get("/api/day").json() == {"day": "2024-05-15"}
+
+    found = day(signed_in)
+    tile = photos(found)["IMG_0050.JPG"]["item"]
+    assert (tile["id"], tile["has_location"], tile["nearby"]) == (
+        library["IMG_0050.JPG"],
+        False,
+        "other_camera",
+    )
+    # No photo with a zone in the fake library.
+    assert found["utc_offset_s"] is None
+
+
+def test_the_offset_from_utc_of_the_day(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    fake_immich.add_asset(
+        taken="2024-05-14T10:00:00",
+        originalFileName="zoned.heic",
+        exif=PHONE | {"timeZone": "UTC+2"},
+        fileCreatedAt="2024-05-14T08:00:00Z",
+    )
+    sync(signed_in)
+
+    assert day(signed_in)["utc_offset_s"] == 7200
+
+
+def test_a_shift_is_tried_before_it_is_set(signed_in: TestClient, library: Library) -> None:
+    owner = day(signed_in)["cameras"][0]["owner_id"]
+    tried = f"{owner}|{-FAST_S}|{CANON_ID}"
+
+    found = signed_in.get("/api/day/2024-05-14", params={"trying": tried}).json()
+
+    shown = photos(found)["IMG_0050.JPG"]
+    assert (shown["time"], shown["shift_s"]) == ("2024-05-14T10:00:00", -FAST_S)
+    assert suggestion(found, library["IMG_0050.JPG"])["before"] == library["PHONE_1.HEIC"]
+    # Nothing set.
+    assert signed_in.get("/api/clocks").json() == []
+    assert photos(day(signed_in))["IMG_0050.JPG"]["shift_s"] == 0
+    # It wins over a period set.
+    shift(signed_in, None, None, 600)
+    found = signed_in.get("/api/day/2024-05-14", params={"trying": tried}).json()
+    assert photos(found)["IMG_0050.JPG"]["shift_s"] == -FAST_S
+    bad = signed_in.get("/api/day/2024-05-14", params={"trying": "x|1|y"})
+    assert (bad.status_code, bad.json()["code"]) == (422, "clock_trying_invalid")
+
+
+def test_the_journey_of_a_camera(
+    signed_in: TestClient, fake_immich: FakeImmich, library: Library
+) -> None:
+    # The Canon took photos on the 10th, the 14th and the 15th; and the 17th, two days on.
+    fake_immich.add_asset(taken="2024-05-17T09:00:00", originalFileName="IMG_0400.JPG", exif=CANON)
+    sync(signed_in, full=True)
+
+    trip = signed_in.get("/api/day/2024-05-14/trip", params={"camera": CANON_ID}).json()
+
+    # Three days without one before the 14th: the 10th is another journey.
+    assert trip == {"valid_from": "2024-05-14T00:00:00", "valid_to": "2024-05-18T00:00:00"}

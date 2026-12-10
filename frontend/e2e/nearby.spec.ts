@@ -44,7 +44,13 @@ const compared = {
 	left: 0,
 	photos: [
 		{ ...found.photos[0], details: 12 },
-		{ ...found.photos[1], details: 180, confirmed: true, lines: [[0.4, 0.5, 0.6, 0.5]] },
+		{
+			...found.photos[1],
+			details: 180,
+			masked: true,
+			confirmed: true,
+			lines: [[0.4, 0.5, 0.6, 0.5]]
+		},
 		// The next batch: not alike by the look, after the alike.
 		{ ...near(next.id, 'next.jpg', 200, 0.04), alike: false }
 	]
@@ -80,6 +86,12 @@ test('own photos near the point are compared and the same place comes first', as
 	await shots.first().click();
 	const dialog = page.getByRole('dialog');
 	await expect(dialog.getByText('180 points of one scene in both')).toBeVisible();
+	// Compared with masks: they are drawn over both, as for the similar photos.
+	await expect(
+		dialog.getByText('Points on people and animals (colored) were not counted.')
+	).toBeVisible();
+	await expect(dialog.locator(`img.mask[src="/api/assets/${alike.id}/mask.png"]`)).toHaveCount(1);
+	await expect(dialog.locator(`img.mask[src="/api/assets/${photo.id}/mask.png"]`)).toHaveCount(1);
 	await expect(dialog.getByText('1 / 3')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Put the point here' }).click();
 	await expect(dialog).toHaveCount(0);

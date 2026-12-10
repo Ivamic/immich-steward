@@ -938,6 +938,7 @@
 	"details_again": "Compare again",
 	"details_again_hint": "Forget the comparisons of this photo and compare it again now, with the settings of now",
 	"details_dialog_masked": "Points on people and animals (colored) were not counted.",
+	"details_dialog_unmasked": "Compared without masks: points on people may count.",
 	"photo_little_background": "People or animals cover most of the photo: there is next to no background to find a place on.",
 	"filter_little_background": "Little background",
 	"filter_little_background_hint": "Photos that people or animals cover for the most part (75 % or more): hardly any place to find on them",

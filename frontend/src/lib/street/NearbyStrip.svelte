@@ -10,6 +10,7 @@
 	import {
 		compareNearby,
 		getNearby,
+		maskUrl,
 		thumbnailUrl,
 		type NearbyPhoto,
 		type NearbyPhotos
@@ -345,17 +346,28 @@
 	<Dialog title={p.file_name} icon="images" full onclose={() => (opened = null)}>
 		{#if photo}
 			<PairView
-				first={{ src: photo, alt: m.street_your_photo(), caption: m.street_your_photo() }}
+				first={{
+					src: assetId ? thumbnailUrl(assetId, 'preview') : photo,
+					alt: m.street_your_photo(),
+					caption: m.street_your_photo(),
+					mask: assetId && p.masked ? maskUrl(assetId) : null
+				}}
 				second={{
 					src: thumbnailUrl(p.asset_id, 'preview', 0, p.version),
 					alt: m.nearby_photo_alt(),
-					caption: describe(p)
+					caption: describe(p),
+					mask: p.masked ? maskUrl(p.asset_id) : null
 				}}
 				lines={p.details !== null ? p.lines : []}
 			>
 				{#snippet note()}
 					{#if p.details !== null}
 						{m.street_match_note({ count: p.details })}
+						{#if p.masked}
+							{m.details_dialog_masked()}
+						{:else if p.masked === null}
+							{m.details_dialog_unmasked()}
+						{/if}
 					{:else if p.similarity !== null}
 						{m.street_similarity({ percent: Math.round(Math.max(0, p.similarity) * 100) })}
 					{/if}

@@ -938,6 +938,7 @@
 	"details_again": "Comparer à nouveau",
 	"details_again_hint": "Oublier les comparaisons de cette photo et la comparer à nouveau maintenant, avec les réglages actuels",
 	"details_dialog_masked": "Les points sur les personnes et les animaux (en couleur) n’ont pas été comptés.",
+	"details_dialog_unmasked": "Comparé sans masques : des points sur des personnes peuvent compter.",
 	"photo_little_background": "Des personnes ou des animaux couvrent presque toute la photo : il n’y a presque pas de fond où trouver un lieu.",
 	"filter_little_background": "Peu de fond",
 	"filter_little_background_hint": "Photos couvertes en majeure partie (75 % ou plus) par des personnes ou des animaux : on n’y trouve guère de lieu",

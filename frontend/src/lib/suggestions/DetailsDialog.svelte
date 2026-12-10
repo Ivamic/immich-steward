@@ -57,6 +57,8 @@
 				})}
 				{#if pair.masked}
 					{m.details_dialog_masked()}
+				{:else if pair.masked === null}
+					{m.details_dialog_unmasked()}
 				{/if}
 			{:else if !error}
 				{m.details_dialog_loading()}

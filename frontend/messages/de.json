@@ -938,6 +938,7 @@
 	"details_again": "Neu vergleichen",
 	"details_again_hint": "Die Vergleiche dieses Fotos vergessen und es jetzt neu vergleichen, mit den jetzigen Einstellungen",
 	"details_dialog_masked": "Punkte auf Menschen und Tieren (eingefärbt) wurden nicht gezählt.",
+	"details_dialog_unmasked": "Ohne Masken verglichen: Punkte auf Personen können mitzählen.",
 	"photo_little_background": "Menschen oder Tiere bedecken fast das ganze Foto: Es gibt kaum Hintergrund, an dem sich ein Ort finden ließe.",
 	"filter_little_background": "Kaum Hintergrund",
 	"filter_little_background_hint": "Fotos, die größtenteils (75 % oder mehr) von Menschen oder Tieren bedeckt sind: Kaum ein Ort zu finden",

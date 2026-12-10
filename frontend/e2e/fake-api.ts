@@ -333,6 +333,8 @@ export async function fakeCore(
 		}
 		const thumbnail = path.match(/^\/api\/assets\/([^/]+)\/thumbnail$/);
 		if (thumbnail) return route.fulfill({ contentType: 'image/png', body: PIXEL });
+		if (/^\/api\/assets\/[^/]+\/mask\.png$/.test(path))
+			return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
 		if (asset) {
 			const p = photos.find((photo) => photo.id === asset[1]);

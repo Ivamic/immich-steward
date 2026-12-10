@@ -25,6 +25,7 @@ const near = (id: string, file: string, distance: number, similarity: number) =>
 	masked: false,
 	confirmed: false,
 	recheck: false,
+	alike: true,
 	lines: []
 });
 
@@ -44,8 +45,8 @@ const compared = {
 	photos: [
 		{ ...found.photos[0], details: 12 },
 		{ ...found.photos[1], details: 180, confirmed: true, lines: [[0.4, 0.5, 0.6, 0.5]] },
-		// The next batch, nearest first.
-		near(next.id, 'next.jpg', 200, 0.9)
+		// The next batch: not alike by the look, after the alike.
+		{ ...near(next.id, 'next.jpg', 200, 0.04), alike: false }
 	]
 };
 
@@ -72,6 +73,8 @@ test('own photos near the point are compared and the same place comes first', as
 	await expect(shots.first()).toHaveAttribute('id', `nearby-own:${alike.id}`);
 	await expect(shots.first()).toHaveClass(/sure/);
 	await expect(shots).toHaveCount(3);
+	await expect(page.locator('.st-strip-divider')).toHaveText('less alike');
+	await expect(page.locator('.st-strip > li').nth(2)).toHaveClass('st-strip-divider');
 	await expect(page.getByRole('button', { name: 'Compare 1 more' })).toBeEnabled();
 
 	await shots.first().click();

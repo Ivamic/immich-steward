@@ -41,6 +41,8 @@ class NearbyPhotoOut(BaseModel):
     confirmed: bool
     # Compared with other masks than the account's now: compared again with the next batch.
     recheck: bool = False
+    # Alike enough to go first; the others come after them (`nearby.ALIKE_FROM`).
+    alike: bool = True
     lines: list[tuple[float, float, float, float]]
 
 
@@ -123,6 +125,7 @@ async def _out(
                 masked=p.shared.masked if p.shared else None,
                 confirmed=masks.is_confirmed(p.shared, personal),
                 recheck=p.stale,
+                alike=p.alike,
                 lines=p.lines or [],
             )
             for p in found

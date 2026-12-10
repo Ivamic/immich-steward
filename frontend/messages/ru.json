@@ -1188,6 +1188,7 @@
 	"nearby_compare": "Сверить детали",
 	"nearby_compare_more": "Сверить ещё {count}",
 	"nearby_left": "дальше ещё {count}",
+	"nearby_unlike": "менее похожие",
 	"nearby_compare_hint": "Воркер по точкам проверит, какие из этих фото показывают то же место. Фото остаются на вашем сервере.",
 	"nearby_compare_all_done": "Все показанные фото уже сверены",
 	"nearby_comparing": "Сверяем…",

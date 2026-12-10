@@ -179,6 +179,9 @@
 	const anyCompared = $derived(photos.some((p) => p.details !== null));
 	const anyMatch = $derived(sureCount + maybeCount > 0);
 	const level = (p: NearbyPhoto): 0 | 1 | 2 => (sure(p) ? 2 : maybe(p) ? 1 : 0);
+	// Where the photos not alike by the look begin (after the alike, unless nothing matched
+	// among those): marked in the strip.
+	const unlikeFrom = $derived(ordered.findIndex((p) => !p.alike && level(p) === 0));
 
 	$effect(() => {
 		marks = shown
@@ -296,7 +299,10 @@
 	{/if}
 	{#if shown && point}
 		<ul class="st-strip" class:loading class:empty={!photos.length}>
-			{#each ordered as p (key(p))}
+			{#each ordered as p, i (key(p))}
+				{#if i > 0 && i === unlikeFrom}
+					<li class="st-strip-divider">{m.nearby_unlike()}</li>
+				{/if}
 				<li>
 					<button
 						type="button"

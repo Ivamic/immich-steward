@@ -1188,6 +1188,7 @@
 	"nearby_compare": "Confronta i dettagli",
 	"nearby_compare_more": "Confronta altre {count}",
 	"nearby_left": "poi altre {count}",
+	"nearby_unlike": "meno simili",
 	"nearby_compare_hint": "Un worker verifica punto per punto quali di queste foto mostrano lo stesso luogo di questa. Le foto restano sul tuo server.",
 	"nearby_compare_all_done": "Tutte le foto mostrate sono confrontate",
 	"nearby_comparing": "Confronto in corso…",

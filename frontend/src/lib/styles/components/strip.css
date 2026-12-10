@@ -70,3 +70,18 @@
 	font-size: var(--text-xs, var(--text-sm));
 	color: var(--color-text-muted);
 }
+
+/* Where the pictures less alike begin, as a narrow label standing between them. */
+.st-strip-divider {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	padding: 0 var(--space-1);
+	border-inline-start: 1px dashed var(--color-border);
+	font-size: var(--text-xs, var(--text-sm));
+	color: var(--color-text-muted);
+	writing-mode: vertical-rl;
+	transform: rotate(180deg);
+	white-space: nowrap;
+}

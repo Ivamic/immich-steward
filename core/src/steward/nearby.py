@@ -35,6 +35,12 @@ BATCH = 25
 POOL = 500
 # Photos about as far from the point: the most alike of them first.
 STEP_M = 10.0
+# From this similarity a photo is "alike": those go first, the others (another room, the inside
+# of the house instead of its yard: about as near when the point is put by eye) after them, not
+# left out. Low on purpose: a photo sharing one wall with this one, its view else another place,
+# was 0.119 with 119 points; the next room, 0.002-0.07. The pairs compared among the similar
+# photos say little here: they were chosen as alike (1 % of those of one scene below 0.186).
+ALIKE_FROM = 0.10
 EARTH_M = 6_371_000.0
 
 
@@ -62,6 +68,8 @@ class NearPhoto:
     # points that the masks may change the answer: compared again with the next batch, without
     # waiting for the background pass (`masks.requeue`).
     stale: bool = False
+    # Among the first: alike enough (`ALIKE_FROM`), or the photo has no vector to tell.
+    alike: bool = True
 
 
 def square(latitude: float, longitude: float, radius_m: float) -> tuple[float, float, float, float]:
@@ -103,7 +111,8 @@ async def around(
     recheck_from: int = masks.RECOMPUTE_FROM,
 ) -> Around:
     """The photos with a location within `radius_m` of the point, of the account and of the
-    partners it takes suggestions from (`with_partners`, D-269), nearest first: every one
+    partners it takes suggestions from (`with_partners`, D-269), those alike first (`ALIKE_FROM`),
+    then the others, each nearest first: every one
     compared with the photo already, with what the two share, and the `batch` nearest of the
     others (about as far: the most alike first) — those compared with other masks than
     `mask_key` count among them. A photo marked as showing no sign of a place,
@@ -172,8 +181,12 @@ async def around(
                 estimated=bool(row[7]),
             )
         )
+    if query is not None:
+        for photo in found:
+            photo.alike = photo.similarity is not None and photo.similarity >= ALIKE_FROM
     found.sort(
         key=lambda p: (
+            not p.alike,
             int(p.distance_m // STEP_M),
             p.similarity is None,
             -(p.similarity or 0.0),

@@ -290,8 +290,10 @@ images come through the app server and are not kept ([privacy](privacy.md)).
 the map, shows your own photos with a location near the point instead, with or without the photos
 of your partners as the [suggestions](#suggestions) are. Many of them never come up among the
 similar photos, which are chosen by how alike they look in the whole library; so these are taken
-nearest first (of those about as far, the most alike first). The app remembers which of the two
-is shown, if any.
+nearest first (of those about as far, the most alike first). Those that do not look alike at all
+— the next room, the inside of the house instead of its yard, when the point is a few steps off —
+come after the others, past a mark **less alike** in the strip. The app remembers which of the
+two is shown, if any.
 
 - The strip shows the photos already compared with this one, then the next ones not compared
   yet: 25 at a time, within 250 m. Both are in **Settings → Matching details** (100 m to 1 km; 10,

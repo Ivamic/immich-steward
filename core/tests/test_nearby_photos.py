@@ -42,6 +42,8 @@ def library(signed_in: TestClient, fake_immich: FakeImmich) -> Library:
         "corner.jpg": (near(200, 200), 0.8),
         "far-400.jpg": (near(400), 0.9),
         "no-vector.jpg": (near(50), None),
+        # Nearer than the others, another place by its look (the next room).
+        "next-room.jpg": (near(30), 0.05),
         "marked.jpg": (near(80), 0.95),
     }
     for hour, (file_name, (exif, _)) in enumerate(photos.items()):
@@ -121,20 +123,21 @@ def test_the_photos_within_the_radius_nearest_first(
     found = nearby(signed_in, library["query.jpg"])
 
     # Not the photo itself, not beyond the circle (also in the corners of the square), not one
-    # marked as showing no sign of a place; the nearest first, not the most alike: those were
-    # compared among the similar photos.
-    assert files(found) == ["no-vector.jpg", "near-100.jpg", "near-200.jpg"]
+    # marked as showing no sign of a place; the nearest first, not the most alike (those were
+    # compared among the similar photos), but those alike before the others.
+    assert files(found) == ["near-100.jpg", "near-200.jpg", "next-room.jpg", "no-vector.jpg"]
+    assert [p["alike"] for p in found["photos"]] == [True, True, False, False]
     assert (found["status"], found["radius_m"], found["total"], found["left"]) == (
         "none",
         250.0,
-        3,
+        4,
         0,
     )
-    last = found["photos"][2]
-    assert last["distance_m"] == pytest.approx(200, abs=1)
-    assert last["similarity"] == pytest.approx(0.6, abs=0.01)
-    assert (last["details"], last["confirmed"], last["lines"]) == (None, False, [])
-    assert found["photos"][0]["similarity"] is None
+    second = found["photos"][1]
+    assert second["distance_m"] == pytest.approx(200, abs=1)
+    assert second["similarity"] == pytest.approx(0.6, abs=0.01)
+    assert (second["details"], second["confirmed"], second["lines"]) == (None, False, [])
+    assert found["photos"][3]["similarity"] is None
 
 
 def test_a_photo_without_its_vector_gets_the_nearest_first(
@@ -142,7 +145,9 @@ def test_a_photo_without_its_vector_gets_the_nearest_first(
 ) -> None:
     found = nearby(signed_in, library["no-vector.jpg"])
 
-    assert files(found) == ["near-100.jpg", "near-200.jpg"]
+    # Nothing to tell the alike by: all of them are.
+    assert files(found) == ["next-room.jpg", "near-100.jpg", "near-200.jpg"]
+    assert all(p["alike"] for p in found["photos"])
     assert all(p["similarity"] is None for p in found["photos"])
 
 
@@ -158,8 +163,15 @@ def test_the_radius_is_the_accounts(signed_in: TestClient, library: Library) -> 
 
     found = nearby(signed_in, library["query.jpg"])
 
-    assert (found["radius_m"], found["total"]) == (500.0, 5)
-    assert files(found)[-2:] == ["corner.jpg", "far-400.jpg"]
+    assert (found["radius_m"], found["total"]) == (500.0, 6)
+    assert files(found) == [
+        "near-100.jpg",
+        "near-200.jpg",
+        "corner.jpg",
+        "far-400.jpg",
+        "next-room.jpg",
+        "no-vector.jpg",
+    ]
     # Only the choices the settings show.
     assert signed_in.put("/api/settings", json={"nearby_radius_m": 300}).status_code == 422
     assert signed_in.put("/api/settings", json={"nearby_batch": 100}).status_code == 422
@@ -177,8 +189,8 @@ def test_the_compared_photos_then_a_batch_of_the_others(
 
     found: nearby_photos.Around = db_call(signed_in, work)
 
-    assert [p.file_name for p in found.photos] == ["no-vector.jpg", "near-100.jpg"]
-    assert (found.total, found.left) == (3, 1)
+    assert [p.file_name for p in found.photos] == ["near-100.jpg", "near-200.jpg"]
+    assert (found.total, found.left) == (4, 2)
 
 
 def test_compare_queues_the_photos_not_compared_yet_ahead_of_the_background(
@@ -193,7 +205,11 @@ def test_compare_queues_the_photos_not_compared_yet_ahead_of_the_background(
     assert response.json()["status"] == "queued"
     assert detail_jobs(signed_in, query) == [
         {
-            "others": [library["no-vector.jpg"], library["near-200.jpg"]],
+            "others": [
+                library["near-200.jpg"],
+                library["next-room.jpg"],
+                library["no-vector.jpg"],
+            ],
             "priority": worker_queue.PRIORITY_USER,
         }
     ]
@@ -201,7 +217,7 @@ def test_compare_queues_the_photos_not_compared_yet_ahead_of_the_background(
 
 def test_nothing_left_to_compare_queues_nothing(signed_in: TestClient, library: Library) -> None:
     query = library["query.jpg"]
-    for name in ("near-100.jpg", "near-200.jpg", "no-vector.jpg"):
+    for name in ("near-100.jpg", "near-200.jpg", "next-room.jpg", "no-vector.jpg"):
         compared(signed_in, query, library[name], 20, [])
 
     assert signed_in.post(f"/api/nearby/{query}/compare", json=POINT).json()["status"] == "none"
@@ -273,12 +289,15 @@ def test_a_pair_compared_before_the_masks_is_compared_again(
 
     found = nearby(signed_in, query)
     photos = {p["file_name"]: p for p in found["photos"]}
-    assert [photos[n]["recheck"] for n in ("no-vector.jpg", "near-100.jpg", "near-200.jpg")] == [
-        False,
+    assert [photos[n]["recheck"] for n in ("near-100.jpg", "near-200.jpg", "no-vector.jpg")] == [
         False,
         True,
+        False,
     ]
     assert photos["near-200.jpg"]["details"] == 66
 
     assert signed_in.post(f"/api/nearby/{query}/compare", json=POINT).is_success
-    assert detail_jobs(signed_in, query)[0]["others"] == [library["near-200.jpg"]]
+    assert detail_jobs(signed_in, query)[0]["others"] == [
+        library["near-200.jpg"],
+        library["next-room.jpg"],
+    ]

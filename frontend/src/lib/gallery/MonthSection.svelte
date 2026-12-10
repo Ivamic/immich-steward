@@ -25,6 +25,7 @@
 	import { bulkNotices, photoWork } from './bulk.svelte.js';
 	import { galleryChanges, type Selection } from './selection.svelte.js';
 	import PhotoTile from './PhotoTile.svelte';
+	import { mode } from '#lib/mode.svelte.js';
 	import { hintsOf } from './tile.js';
 	import { scrubbing } from './scrubbing.svelte.js';
 
@@ -177,6 +178,18 @@
 							/>
 						</button>
 						{dayTitle(day)} <span class="count">{dayItems.length}</span>
+						{#if !mode.viewing}
+							<!-- The Day on the map (D-319): an icon of its own beside the date, not the date
+							     itself, which is near the check that chooses the day. -->
+							<a
+								class="day-open"
+								href={resolve('/day/[date]', { date: day })}
+								aria-label={m.day_open({ day: dayTitle(day) })}
+								title={m.day_open({ day: dayTitle(day) })}
+							>
+								<Icon name="route" size={14} />
+							</a>
+						{/if}
 					</h3>
 					<div class="grid">
 						{#each dayItems as item (item.id)}
@@ -316,6 +329,21 @@
 	}
 	.day h3 .count {
 		font-size: var(--text-xs);
+	}
+	.day-open {
+		display: inline-flex;
+		padding: 2px;
+		border-radius: var(--radius-sm, 4px);
+		color: var(--color-text-subtle);
+		opacity: 0.6;
+	}
+	.day:hover .day-open,
+	.day-open:focus-visible {
+		opacity: 1;
+	}
+	.day-open:hover {
+		color: var(--color-accent);
+		background: var(--color-surface-hover);
 	}
 	/* Chooses the whole day (D-303): in the margin left of the heading, so that the date and the tiles
 	   keep one edge; on hovering the day, and always while photos are chosen. Some of the day

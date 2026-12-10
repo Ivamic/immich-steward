@@ -1925,7 +1925,44 @@ export interface Day {
 
 export const getLatestDay = () => request<{ day: string | null }>('GET', '/api/day');
 
-export function getDay(day: string, withoutPartners = false) {
-	const query = withoutPartners ? '?without_partners=true' : '';
+/** A shift tried on a camera of the day before it is set (D-319). */
+export interface TriedShift {
+	owner_id: string;
+	camera: string;
+	shift_s: number;
+}
+
+export function getDay(day: string, withoutPartners = false, trying: TriedShift[] = []) {
+	const params = new URLSearchParams();
+	if (withoutPartners) params.set('without_partners', 'true');
+	for (const t of trying) params.append('trying', `${t.owner_id}|${t.shift_s}|${t.camera}`);
+	const query = params.size ? `?${params}` : '';
 	return request<Day>('GET', `/api/day/${day}${query}`);
+}
+
+/** The journey of a camera around a day, by its clock (the days it took photos on, in a row). */
+export function getTrip(day: string, ownerId: string, camera: string) {
+	const params = new URLSearchParams({ camera, owner_id: ownerId });
+	return request<{ valid_from: string; valid_to: string }>('GET', `/api/day/${day}/trip?${params}`);
+}
+
+export interface ClockPeriodIn {
+	camera: string;
+	owner_id: string;
+	/** By the clock of the camera, without a zone; null: no end. */
+	valid_from: string | null;
+	valid_to: string | null;
+	shift_s: number;
+	drift_s_per_day?: number;
+	source?: 'manual' | 'carried' | 'pairs' | 'clock_photo';
+}
+
+/** Sets the shift of a camera over a period; the periods of the account it overlaps are cut. */
+export const setClockPeriod = (period: ClockPeriodIn) =>
+	request<ClockPeriod[]>('POST', '/api/clocks', period);
+
+/** Forgets the periods the account set for a camera (a partner's: back to its owner's). */
+export function resetClock(ownerId: string, camera: string) {
+	const params = new URLSearchParams({ camera, owner_id: ownerId });
+	return request<void>('DELETE', `/api/clocks?${params}`);
 }

@@ -145,6 +145,16 @@
 							</g>
 						{/if}
 					{/each}
+					{#each lane.cuts ?? [] as cut (cut.t)}
+						{#if cut.t >= shown.from && cut.t <= shown.to}
+							<path
+								class="cut"
+								d="M {x(cut.t) - 5} {y} L {x(cut.t) + 5} {y} L {x(cut.t)} {y + 7} Z"
+							>
+								<title>{cut.title}</title>
+							</path>
+						{/if}
+					{/each}
 				{/each}
 				<!-- The evening before and the morning after, dimmed. -->
 				{#if dayFrom > shown.from}
@@ -261,6 +271,9 @@
 	.stroke--chosen .mark {
 		stroke: var(--color-text);
 		stroke-width: 1.5;
+	}
+	.cut {
+		fill: var(--color-warning);
 	}
 	.pointer {
 		stroke: var(--color-text-muted);

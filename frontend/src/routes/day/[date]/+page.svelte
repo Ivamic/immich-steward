@@ -7,21 +7,30 @@
 	import {
 		getDay,
 		getMapConfig,
+		getTrip,
+		resetClock,
+		setClockPeriod,
 		type Day,
 		type DayCamera,
 		type DayPhoto,
-		type MapConfig
+		type MapConfig,
+		type TriedShift
 	} from '#lib/api.js';
 	import type { LatLon } from '#lib/coords.js';
+	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import {
 		cameraColors,
 		cameraKey,
+		cameraShift,
+		carried,
 		fixes,
 		lanes,
 		located,
+		scopeRange,
 		toPlace,
-		ways as waysOf
+		ways as waysOf,
+		type Scope
 	} from '#lib/day/day.js';
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -33,12 +42,14 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { saves } from '#lib/saves.svelte.js';
-	import { formatDelta } from '#lib/suggestions/format.js';
+	import { formatDelta, formatDuration } from '#lib/suggestions/format.js';
 	import { theme } from '#lib/theme.svelte.js';
+	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import { goto } from '$app/navigation';
+	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import { untrack } from 'svelte';
 
 	const date = $derived(page.params.date ?? '');
 
@@ -49,6 +60,13 @@
 	let chosen = $state<string | null>(null);
 	let picked = $state<LatLon | null>(null);
 	let fitted = $state(false);
+	// The camera whose clock is being set, and the shift tried on it (not set until applied).
+	let tuning = $state<string | null>(null);
+	let trial = $state<TriedShift | null>(null);
+	let clockBusy = $state(false);
+	let clockError = $state<string | null>(null);
+	// Leaving with a shift tried and not set: where to, once the user says what to do with it.
+	let leaving = $state<URL | null>(null);
 
 	$effect(() => {
 		getMapConfig()
@@ -56,19 +74,159 @@
 			.catch((e) => (error = errorMessage(e)));
 	});
 
-	$effect(() => {
+	const camerasByKey = $derived(new Map((day?.cameras ?? []).map((c) => [cameraKey(c), c])));
+
+	let asked = 0;
+	/** The day again, with the shift tried if any; the chosen photo stays chosen. */
+	function load() {
 		const which = date;
+		const token = ++asked;
+		getDay(which, false, trial ? [trial] : [])
+			.then((found) => {
+				if (token !== asked) return;
+				day = found;
+				const offered = found.suggestions.find((s) => s.asset_id === chosen);
+				if (offered) picked = { lat: offered.latitude, lon: offered.longitude };
+			})
+			.catch((e) => {
+				if (token === asked) error = errorMessage(e);
+			});
+	}
+
+	$effect(() => {
+		void date;
 		day = null;
 		error = null;
 		chosen = null;
 		picked = null;
 		fitted = false;
-		getDay(which)
-			.then((found) => {
-				if (which === date) day = found;
-			})
-			.catch((e) => (error = errorMessage(e)));
+		tuning = null;
+		trial = null;
+		// The day itself, not the shift tried, starts it again.
+		untrack(load);
 	});
+
+	// A shift tried: the day as it would lie, a moment after the last click.
+	let tried = false;
+	$effect(() => {
+		const shown = trial;
+		if (!tried) {
+			tried = true;
+			return;
+		}
+		void shown;
+		const timer = setTimeout(load, 200);
+		return () => clearTimeout(timer);
+	});
+
+	const tuned = $derived(tuning ? (camerasByKey.get(tuning) ?? null) : null);
+	const tunedShift = $derived(
+		trial && tuned && cameraKey(trial) === cameraKey(tuned)
+			? trial.shift_s
+			: day && tuned
+				? cameraShift(day, tuned)
+				: 0
+	);
+
+	function tune(camera: DayCamera, shift: number | null = null) {
+		if (trial && cameraKey(trial) !== cameraKey(camera)) return;
+		tuning = cameraKey(camera);
+		clockError = null;
+		if (shift !== null)
+			trial = { owner_id: camera.owner_id, camera: camera.camera, shift_s: shift };
+	}
+
+	function tryShift(shift: number) {
+		if (!tuned) return;
+		trial = { owner_id: tuned.owner_id, camera: tuned.camera, shift_s: shift };
+	}
+
+	async function clockAction(action: () => Promise<unknown>) {
+		clockBusy = true;
+		clockError = null;
+		try {
+			await action();
+			trial = null;
+			load();
+			return true;
+		} catch (e) {
+			clockError = errorMessage(e);
+			return false;
+		} finally {
+			clockBusy = false;
+		}
+	}
+
+	async function apply(scope: Scope) {
+		const camera = tuned;
+		if (!camera) return false;
+		const shift = tunedShift;
+		return clockAction(async () => {
+			const range =
+				scope === 'trip'
+					? await getTrip(date, camera.owner_id, camera.camera)
+					: scopeRange(scope, date, shift);
+			await setClockPeriod({
+				camera: camera.camera,
+				owner_id: camera.owner_id,
+				...range,
+				shift_s: shift,
+				source: 'manual'
+			});
+		});
+	}
+
+	function carryOver(camera: DayCamera) {
+		const carry = camera.carry;
+		if (!carry) return;
+		tuning = cameraKey(camera);
+		clockAction(() =>
+			setClockPeriod({
+				camera: camera.camera,
+				owner_id: camera.owner_id,
+				...carried(carry.period, date),
+				source: 'carried'
+			})
+		);
+	}
+
+	const cut = $derived(chosen ? (day?.cuts.find((c) => c.after === chosen) ?? null) : null);
+
+	/** The clock was set back before the chosen photo: a new shift from it on, as far as the
+	 * journey goes, that much more. */
+	function cutHere() {
+		const at = photo;
+		const step = cut;
+		const camera = at ? camerasByKey.get(cameraKey(at)) : null;
+		if (!at || !step || !camera) return;
+		tuning = cameraKey(camera);
+		clockAction(async () => {
+			const journey = await getTrip(date, camera.owner_id, camera.camera);
+			await setClockPeriod({
+				camera: camera.camera,
+				owner_id: camera.owner_id,
+				valid_from: at.clock,
+				valid_to: journey.valid_to,
+				shift_s: at.shift_s - Math.round(step.step_s),
+				source: 'manual'
+			});
+		});
+	}
+
+	beforeNavigate(({ cancel, to }) => {
+		if (!trial || !to) return;
+		cancel();
+		leaving = to.url;
+	});
+
+	async function leave(how: 'apply' | 'discard') {
+		const to = leaving;
+		if (how === 'apply' && !(await apply('day'))) return;
+		trial = null;
+		leaving = null;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- where the app was going
+		if (to) goto(to);
+	}
 
 	const colors = $derived(day ? cameraColors(day) : new Map<string, string>());
 	// The map takes no CSS variables: the colors as the theme shows them now.
@@ -82,11 +240,15 @@
 		chosen ? (day?.suggestions.find((s) => s.asset_id === chosen) ?? null) : null
 	);
 	const places = $derived(day ? toPlace(day) : []);
-	const camerasByKey = $derived(new Map((day?.cameras ?? []).map((c) => [cameraKey(c), c])));
+
+	/** A partner's camera: whose; null for the account's own. */
+	function partnerOf(camera: DayCamera): string | null {
+		return day?.photos.find((p) => cameraKey(p) === cameraKey(camera))?.partner ?? null;
+	}
 
 	function cameraLabel(camera: DayCamera): string {
 		const name = camera.label || m.device_unknown();
-		const partner = day?.photos.find((p) => cameraKey(p) === cameraKey(camera))?.partner;
+		const partner = partnerOf(camera);
 		return partner ? m.day_partner_camera({ camera: name, name: partner }) : name;
 	}
 
@@ -292,20 +454,31 @@
 		{#if day}
 			<ul class="cameras" aria-label={m.day_cameras()}>
 				{#each day.cameras as camera (cameraKey(camera))}
-					<li class="camera" style:--_c={colors.get(cameraKey(camera))}>
-						<span class="swatch"></span>
-						<span>{cameraLabel(camera)}</span>
-						<span class="count">
-							{m.day_camera_count({
-								photos: String(camera.photos),
-								located: String(camera.located)
-							})}
-						</span>
-						{#if camera.differs}
-							<span class="differs" title={m.day_differs_hint()}>
-								<Icon name="triangle-alert" size={12} />{m.day_differs()}
+					<li>
+						<button
+							type="button"
+							class="camera"
+							style:--_c={colors.get(cameraKey(camera))}
+							aria-pressed={tuning === cameraKey(camera)}
+							title={m.day_clock_tune()}
+							disabled={trial !== null && cameraKey(trial) !== cameraKey(camera)}
+							onclick={() => tune(camera)}
+						>
+							<span class="swatch"></span>
+							<span>{cameraLabel(camera)}</span>
+							<span class="count">
+								{m.day_camera_count({
+									photos: String(camera.photos),
+									located: String(camera.located)
+								})}
 							</span>
-						{/if}
+							<Icon name="clock" size={12} />
+							{#if camera.differs}
+								<span class="differs" title={m.day_differs_hint()}>
+									<Icon name="triangle-alert" size={12} />{m.day_differs()}
+								</span>
+							{/if}
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -379,6 +552,14 @@
 						{#if photo.copies.length}
 							<p class="muted">{m.day_copies({ count: String(photo.copies.length) })}</p>
 						{/if}
+						{#if cut}
+							<p class="warn">
+								{m.day_cut({
+									step: formatDuration(Math.abs(cut.step_s)),
+									before: byId.get(cut.before)?.file_name ?? ''
+								})}
+							</p>
+						{/if}
 						{#if !located(photo)}
 							<p>{suggestionText()}</p>
 							{#if photo.partner === null}
@@ -401,6 +582,16 @@
 									{m.day_open_card()}
 								</a>
 							{/if}
+							{#if cut && trial === null}
+								<button
+									type="button"
+									class="st-btn st-btn--sm"
+									disabled={clockBusy}
+									onclick={cutHere}
+								>
+									{m.day_cut_apply()}
+								</button>
+							{/if}
 						</div>
 					</section>
 				{:else if places.length}
@@ -412,13 +603,62 @@
 
 	{#if day && scale}
 		<section class="scale" aria-label={m.day_timeline()}>
+			{#if tuned}
+				<ClockPanel
+					label={cameraLabel(tuned)}
+					color={colors.get(cameraKey(tuned)) ?? ''}
+					shift={tunedShift}
+					changed={trial !== null}
+					busy={clockBusy}
+					error={clockError}
+					owner={partnerOf(tuned)}
+					onshift={tryShift}
+					onapply={apply}
+					ondiscard={() => (trial = null)}
+					onreset={partnerOf(tuned) && tuned.periods.some((p) => p.mine)
+						? () => clockAction(() => resetClock(tuned.owner_id, tuned.camera))
+						: null}
+					onclose={() => {
+						trial = null;
+						tuning = null;
+					}}
+				/>
+			{/if}
+			{#each day.cameras.filter((c) => c.carry && trial === null) as camera (cameraKey(camera))}
+				{@const carry = camera.carry!}
+				<p class="carry" style:--_c={colors.get(cameraKey(camera))}>
+					<span class="swatch"></span>
+					{m.day_carry({
+						camera: cameraLabel(camera),
+						days: String(carry.days),
+						shift: formatDelta(carry.period.shift_s)
+					})}
+					{#if carry.idle_days}
+						<span class="warn">{m.day_carry_idle({ days: String(carry.idle_days) })}</span>
+					{/if}
+					<button
+						type="button"
+						class="st-btn st-btn--sm"
+						disabled={clockBusy}
+						onclick={() => carryOver(camera)}>{m.day_carry_apply()}</button
+					>
+					<button
+						type="button"
+						class="st-btn st-btn--sm"
+						disabled={clockBusy}
+						onclick={() => tune(camera, carry.period.shift_s)}>{m.day_carry_try()}</button
+					>
+				</p>
+			{/each}
 			{#if day.photos.length}
 				<DayTimeline
 					from={scale.from}
 					to={scale.to}
 					dayFrom={scale.dayFrom}
 					dayTo={scale.dayTo}
-					lanes={lanes(day, chosen, colors, cameraLabel)}
+					lanes={lanes(day, chosen, colors, cameraLabel, (step) =>
+						m.day_cut_mark({ step: formatDuration(Math.abs(step)) })
+					)}
 					light={scale.light}
 					onselect={choose}
 				/>
@@ -428,6 +668,34 @@
 		</section>
 	{/if}
 </div>
+
+{#if leaving && trial}
+	{@const camera = camerasByKey.get(cameraKey(trial))}
+	<Dialog
+		title={m.day_leave_title({ camera: camera ? cameraLabel(camera) : '' })}
+		icon="clock"
+		onclose={() => (leaving = null)}
+	>
+		<p>{m.day_leave_text({ shift: formatDelta(trial.shift_s) })}</p>
+		{#if clockError}<p class="error" role="alert">{clockError}</p>{/if}
+		{#snippet footer()}
+			<button type="button" class="st-btn st-btn--secondary" onclick={() => (leaving = null)}>
+				{m.day_leave_stay()}
+			</button>
+			<button type="button" class="st-btn" disabled={clockBusy} onclick={() => leave('discard')}>
+				{m.day_leave_discard()}
+			</button>
+			<button
+				type="button"
+				class="st-btn st-btn--primary"
+				disabled={clockBusy}
+				onclick={() => leave('apply')}
+			>
+				{m.day_leave_apply()}
+			</button>
+		{/snippet}
+	</Dialog>
+{/if}
 
 <style>
 	.day {
@@ -473,6 +741,37 @@
 		padding: 0.15rem 0.5rem;
 		border: 1px solid var(--color-border);
 		border-radius: 999px;
+		background: var(--color-surface);
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.camera:hover {
+		background: var(--color-surface-hover);
+	}
+	.camera[aria-pressed='true'] {
+		border-color: var(--_c);
+		box-shadow: inset 0 0 0 1px var(--_c);
+	}
+	.camera:disabled {
+		cursor: default;
+		opacity: 0.6;
+	}
+	.carry {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		margin: 0 0 var(--space-2);
+		font-size: var(--text-sm);
+	}
+	.warn {
+		color: var(--color-warning-text);
+	}
+	.scale {
+		display: grid;
+		gap: var(--space-2);
+		overflow-x: hidden;
 	}
 	.swatch {
 		width: 0.6rem;
@@ -538,9 +837,6 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
-	}
-	.scale {
-		overflow-x: hidden;
 	}
 	/* A phone: the map, the scale under it, the photos to place below them. */
 	@media (max-width: 50rem) {

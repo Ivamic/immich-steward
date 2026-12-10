@@ -1,0 +1,207 @@
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<!--
+  The clock of a camera of the Day (D-319, `_dev/34-day-on-map.md` 3.3): its shift moved by
+  buttons or typed, tried on the day at once (the photos move on the map and the scale), and set
+  ("Take into account") for the day, the journey, from the day on or always. Until then nothing
+  is saved.
+-->
+<script lang="ts">
+	import { m } from '#lib/paraglide/messages.js';
+	import Icon from '#lib/ui/Icon.svelte';
+	import { parseShift, shiftText, type Scope } from './day.js';
+
+	let {
+		label,
+		color,
+		shift,
+		changed,
+		busy = false,
+		error = null,
+		owner = null,
+		onshift,
+		onapply,
+		ondiscard,
+		onreset = null,
+		onclose
+	}: {
+		label: string;
+		color: string;
+		/** The shift tried (or the one the photos of the day have). */
+		shift: number;
+		/** Tried and not set yet. */
+		changed: boolean;
+		busy?: boolean;
+		error?: string | null;
+		/** A partner's camera: whose. */
+		owner?: string | null;
+		onshift: (shift: number) => void;
+		onapply: (scope: Scope) => void;
+		ondiscard: () => void;
+		/** A partner's camera the account set its own shift for: back to the owner's. */
+		onreset?: (() => void) | null;
+		onclose: () => void;
+	} = $props();
+
+	let scope = $state<Scope>('day');
+	let text = $state('');
+	let typed = $state(false);
+	$effect(() => {
+		if (!typed) text = shiftText(shift);
+	});
+	const bad = $derived(typed && parseShift(text) === null);
+
+	function typedShift() {
+		const value = parseShift(text);
+		typed = false;
+		if (value !== null && value !== shift) onshift(value);
+		else text = shiftText(shift);
+	}
+
+	const steps: [number, string][] = [
+		[-3600, m.day_clock_minus_hour()],
+		[-60, m.day_clock_minus_minute()],
+		[60, m.day_clock_plus_minute()],
+		[3600, m.day_clock_plus_hour()]
+	];
+</script>
+
+<section class="clock" style:--_c={color} aria-label={m.day_clock_of({ camera: label })}>
+	<header>
+		<span class="swatch"></span>
+		<strong>{m.day_clock_of({ camera: label })}</strong>
+		{#if owner}<span class="muted">{m.day_clock_owner({ name: owner })}</span>{/if}
+		<button
+			type="button"
+			class="st-iconbtn st-iconbtn--sm close"
+			aria-label={m.day_clock_close()}
+			title={m.day_clock_close()}
+			onclick={onclose}
+		>
+			<Icon name="x" size={14} />
+		</button>
+	</header>
+	<div class="row">
+		{#each steps.slice(0, 2) as [by, name] (by)}
+			<button
+				type="button"
+				class="st-btn st-btn--sm"
+				disabled={busy}
+				onclick={() => onshift(shift + by)}>{name}</button
+			>
+		{/each}
+		<input
+			class="st-input st-input--sm shift"
+			class:shift--bad={bad}
+			aria-label={m.day_clock_shift()}
+			title={m.day_clock_shift_hint()}
+			bind:value={text}
+			oninput={() => (typed = true)}
+			onchange={typedShift}
+			onkeydown={(e) => {
+				if (e.key === 'Enter') typedShift();
+				if (e.key === 'Escape') {
+					typed = false;
+					text = shiftText(shift);
+				}
+			}}
+		/>
+		{#each steps.slice(2) as [by, name] (by)}
+			<button
+				type="button"
+				class="st-btn st-btn--sm"
+				disabled={busy}
+				onclick={() => onshift(shift + by)}>{name}</button
+			>
+		{/each}
+	</div>
+	{#if changed}
+		<p class="muted">{m.day_clock_trying()}</p>
+	{/if}
+	<div class="row">
+		<label class="scope">
+			{m.day_clock_scope()}
+			<span class="st-input st-input--sm st-input--select">
+				<select bind:value={scope} disabled={busy}>
+					<option value="day">{m.day_clock_scope_day()}</option>
+					<option value="trip">{m.day_clock_scope_trip()}</option>
+					<option value="onward">{m.day_clock_scope_onward()}</option>
+					<option value="always">{m.day_clock_scope_always()}</option>
+				</select>
+			</span>
+		</label>
+		<button
+			type="button"
+			class="st-btn st-btn--primary st-btn--sm"
+			disabled={busy}
+			onclick={() => onapply(scope)}
+		>
+			<Icon name="check" size={14} />{m.day_clock_apply()}
+		</button>
+		{#if changed}
+			<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={ondiscard}>
+				{m.day_clock_discard()}
+			</button>
+		{/if}
+		{#if onreset}
+			<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onreset}>
+				<Icon name="rotate-ccw" size={14} />{m.day_clock_reset()}
+			</button>
+		{/if}
+	</div>
+	{#if error}<p class="error" role="alert">{error}</p>{/if}
+</section>
+
+<style>
+	.clock {
+		display: grid;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-border);
+		border-left: 4px solid var(--_c);
+		border-radius: var(--radius-md, 0.5rem);
+		background: var(--color-surface);
+		font-size: var(--text-sm);
+	}
+	header {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.close {
+		margin-left: auto;
+	}
+	.swatch {
+		width: 0.6rem;
+		height: 0.6rem;
+		border-radius: 50%;
+		background: var(--_c);
+	}
+	.row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.shift {
+		width: 8rem;
+		text-align: center;
+		font-variant-numeric: tabular-nums;
+	}
+	.shift--bad {
+		border-color: var(--color-danger);
+	}
+	.scope {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+	}
+	p {
+		margin: 0;
+	}
+	.muted {
+		color: var(--color-text-muted);
+	}
+	.error {
+		color: var(--color-danger-text);
+	}
+</style>

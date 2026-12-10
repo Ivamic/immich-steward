@@ -3,7 +3,7 @@
 // a lane per camera, and a photo without a location set on the way of the day by hand.
 import { expect, test } from '@playwright/test';
 import { day } from './day-data.js';
-import { fakeCore } from './fake-api.js';
+import { fakeCore, library } from './fake-api.js';
 
 test('a photo of the day is set on the way of the day', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
@@ -35,4 +35,65 @@ test('a photo of the day is set on the way of the day', async ({ page }) => {
 	await page.locator('body').click({ position: { x: 5, y: 5 } });
 	await page.keyboard.press('Shift+ArrowLeft');
 	await expect(page).toHaveURL(/\/day\/2024-05-10$/);
+});
+
+test('a shift of a clock is tried on the day, then taken into account', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const set: object[] = [];
+	const tried: string[][] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, set, tried }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.getByRole('button', { name: /Canon EOS 600D/ }).click();
+	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
+	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');
+
+	await clock.getByRole('button', { name: '+1 min' }).click();
+	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:06');
+	await expect(clock).toContainText('nothing is saved');
+	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-3960|Canon\u001fCanon EOS 600D']);
+
+	// Leaving asks what to do with it.
+	await page.getByRole('button', { name: /The day before with photos \(/ }).click();
+	const leave = page.getByRole('dialog');
+	await expect(leave).toContainText('The shift of Canon EOS 600D is not taken into account');
+	await leave.getByRole('button', { name: 'Stay' }).click();
+	await expect(page).toHaveURL(/2024-05-14$/);
+
+	await clock.getByRole('textbox', { name: 'Shift' }).fill('+0:30');
+	await clock.getByRole('textbox', { name: 'Shift' }).press('Enter');
+	await clock.getByRole('button', { name: 'Take into account' }).click();
+	await expect
+		.poll(() => set)
+		.toEqual([
+			{
+				camera: 'Canon\u001fCanon EOS 600D',
+				owner_id: 'u-account',
+				valid_from: '2024-05-13T23:30:00',
+				valid_to: '2024-05-14T23:30:00',
+				shift_s: 1800,
+				source: 'manual'
+			}
+		]);
+	await expect(clock).not.toContainText('nothing is saved');
+});
+
+test('the Day opens from a day of the gallery and from the card', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const photos = library();
+	await fakeCore(page, photos);
+	await page.goto('/');
+
+	const open = page.getByRole('link', { name: /on the map: every camera on one time/ }).first();
+	await expect(open).toHaveAttribute('href', /\/day\/\d{4}-\d{2}-\d{2}$/);
+	// The check that chooses the day is still there, apart from it.
+	await expect(page.getByRole('button', { name: /^Choose the photos of / }).first()).toBeAttached();
+
+	await page.goto(`/photo/${photos[0].id}`);
+	await expect(page.getByRole('link', { name: /The Day on the map/ })).toHaveAttribute(
+		'href',
+		`/day/${photos[0].local_taken_at.slice(0, 10)}`
+	);
 });

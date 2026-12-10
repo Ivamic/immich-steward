@@ -826,6 +826,18 @@
 					>{takenAt}{#if asset.time_zone}&nbsp;({asset.time_zone}){/if}</span
 				>
 			</div>
+			{#if !mode.viewing}
+				<!-- The Day on the map of the photo (D-319): every camera of that day on one time. -->
+				<Tooltip text={m.photo_open_day()} below>
+					<a
+						class="st-iconbtn st-iconbtn--sm"
+						href={resolve('/day/[date]', { date: asset.local_taken_at.slice(0, 10) })}
+						aria-label={m.photo_open_day()}
+					>
+						<Icon name="route" size={16} />
+					</a>
+				</Tooltip>
+			{/if}
 		{/if}
 		<span class="spacer"></span>
 		<Tooltip text={m.photo_previous()} keys="←" below>

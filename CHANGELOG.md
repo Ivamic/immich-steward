@@ -14,6 +14,21 @@ between releases.
   point by point on a worker (module **Matching details**) a batch at a time; the radius (250 m)
   and the batch (25) are in **Settings → Matching details**. A photo found the same scene is also
   suggested under **Similar photos**.
+- **The Day on the map** (*beta*), a new page (menu **Day**; the route icon beside a day of the
+  gallery and in the card of a photo): the photos of every camera of a day on one time. The
+  ways of the cameras on the map, a point offered on the way for each photo without a location
+  (set by hand, saved and undone as always), and a time scale with a lane per camera, the
+  evening before and the morning after included, night and twilight behind it as the sun was
+  where the photos were. Arrows go to the days next to it (with Shift: the days with photos
+  without a location).
+- **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
+  into account for the day, the journey, from the day on or always; a clock that goes off day
+  by day; the shift of a day near offered (with a word when the camera took nothing for days
+  between); where the clock seems set back within a day (the file numbers go on, the time goes
+  back), a new shift from that photo. A partner's camera takes the shift its owner set unless
+  you set your own. Nothing is written to Immich.
+- **Nearby in time** (the card, the chosen photos, the mark and filter of the gallery) takes the
+  shifts of the clocks.
 
 ## [0.18.0] - 2026-12-09
 

@@ -20,7 +20,9 @@ between releases.
   (set by hand, saved and undone as always), and a time scale with a lane per camera, the
   evening before and the morning after included, night and twilight behind it as the sun was
   where the photos were. Arrows go to the days next to it (with Shift: the days with photos
-  without a location).
+  without a location). A camera can be hidden to work with the others; the list beside the map
+  shows all the photos of the day too, with where each location comes from (the camera, set in
+  Steward, just now); a long press shows a photo large.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days
@@ -29,6 +31,10 @@ between releases.
   you set your own. Nothing is written to Immich.
 - **Nearby in time** (the card, the chosen photos, the mark and filter of the gallery) takes the
   shifts of the clocks.
+- **The date of a photo** can be marked wrong, or approximate to the day, the month or the year
+  (the calendar button beside the date in the card; **Mark the date** for the chosen photos; a
+  filter of the gallery). Such a photo is no neighbor in time of another; on the Day, one right
+  to the day is shown apart, at no time of it. Kept in Steward only.
 
 ## [0.18.0] - 2026-12-09
 

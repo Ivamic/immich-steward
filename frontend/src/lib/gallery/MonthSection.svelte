@@ -17,6 +17,7 @@
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { dateMarkText } from './dateMark.js';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -195,9 +196,24 @@
 						{#each dayItems as item (item.id)}
 							{@const work = photoWork(item.id)}
 							{@const stack = item.stack_count && item.stack_count > 1 ? item.stack_count : 0}
-							{@const marked = item.locked || (item.has_location && locationIsRare) || item.stacked}
+							{@const marked =
+								item.locked ||
+								(item.has_location && locationIsRare) ||
+								item.stacked ||
+								!!item.date_mark}
 							<!-- Bottom right, on the tiles that have something to show there. -->
 							{#snippet marks()}
+								{#if item.date_mark}
+									<!-- Its date marked wrong or rough (D-320): no neighbor in time. -->
+									<span
+										class="st-tile-marker date"
+										role="img"
+										aria-label={dateMarkText(item.date_mark)}
+										title={dateMarkText(item.date_mark)}
+									>
+										<Icon name="calendar" size={14} strokeWidth={2.25} />
+									</span>
+								{/if}
 								{#if item.stacked}
 									<!-- An Immich stack (D-312): as one photo, with how many it stands for;
 									     photo by photo, each marked. -->
@@ -407,6 +423,9 @@
 	}
 	.location {
 		color: var(--moss-600);
+	}
+	.date {
+		color: var(--color-warning-text);
 	}
 	/* An Immich stack: dark, as the count of hints ("+N"), not a hint itself. */
 	.stack {

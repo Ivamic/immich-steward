@@ -143,6 +143,8 @@ export function moduleNote(note: string): string {
 			return m.module_note_none_located();
 		case 'no_sign_of_place':
 			return m.module_note_no_sign_of_place();
+		case 'date_marked':
+			return m.module_note_date_marked();
 		default:
 			return note;
 	}

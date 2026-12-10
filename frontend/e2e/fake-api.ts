@@ -358,6 +358,14 @@ export async function fakeCore(
 		if (thumbnail) return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		if (/^\/api\/assets\/[^/]+\/mask\.png$/.test(path))
 			return route.fulfill({ contentType: 'image/png', body: PIXEL });
+		// The word on the date (D-320): kept on the photo as sent.
+		const dated = path.match(/^\/api\/assets\/([^/]+)\/date-mark$/);
+		if (dated && method === 'PUT') {
+			const p = photos.find((photo) => photo.id === dated[1]);
+			if (!p) return json(route, { code: 'not_found' }, 404);
+			const { mark } = route.request().postDataJSON() as { mark: string | null };
+			return json(route, { ...detail(p, photos), date_mark: mark });
+		}
 		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
 		if (asset) {
 			const p = photos.find((photo) => photo.id === asset[1]);

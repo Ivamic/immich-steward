@@ -92,6 +92,7 @@ MARKS = (
     "stacked",
     "spherical",
     "live",
+    "date_marked",
     "failed",
 )
 # The confident hints of a photo without a location; "hinted" is any of them.
@@ -196,6 +197,9 @@ class GalleryFilter:
         if name == "live":
             # A Live Photo: Immich keeps its moving part as a hidden video.
             return Asset.live_video_id.is_not(None)
+        if name == "date_marked":
+            # Its date marked wrong or rough by the user (D-320).
+            return Asset.date_mark.is_not(None)
         if name == "failed":
             module = None if self.failed_module == ANY_MODULE else self.failed_module
             return latest_run_failed(module, self.failure)
@@ -492,6 +496,7 @@ def located_nearby(
             neighbor.latitude.is_not(None),
             neighbor.id != Asset.id,
             ~is_scan(neighbor),
+            neighbor.date_mark.is_(None),
         ]
         if same_camera:
             conditions += [
@@ -534,7 +539,7 @@ def located_nearby(
                 ),
             )
         )
-    return and_(Asset.latitude.is_(None), ~is_scan(), or_(*found))
+    return and_(Asset.latitude.is_(None), ~is_scan(), Asset.date_mark.is_(None), or_(*found))
 
 
 async def nearby_levels(

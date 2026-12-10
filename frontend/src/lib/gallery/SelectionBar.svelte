@@ -8,6 +8,7 @@
      where in the mode "work" downloading and opening in Immich are too. -->
 <script lang="ts">
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
+	import DateMarkDialog from './DateMarkDialog.svelte';
 	import { takeOutOfAlbum } from '#lib/albums/albums.js';
 	import {
 		askDownload,
@@ -16,9 +17,11 @@
 		inImmichUrl,
 		originalUrl,
 		rotateSelection,
+		setSelectionDateMark,
 		setSelectionReview,
 		type Album,
 		type AlbumList,
+		type DateMark,
 		type ReviewStatus
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -187,6 +190,17 @@
 					: m.review_done_not_applicable({ count: changed })
 			);
 		});
+	}
+
+	let dating = $state(false);
+
+	async function markDate(mark: DateMark | null) {
+		await act(async () => {
+			const { changed } = await setSelectionDateMark(selection.ids, mark);
+			galleryChanged();
+			bulkNotices.done(m.date_mark_done({ count: changed }));
+		});
+		dating = false;
 	}
 
 	async function act(work: () => Promise<void>) {
@@ -369,6 +383,21 @@
 				<div class="more-list" role="menu" aria-label={m.selection_more()}>
 					{#if viewing && rotation}{@render turns()}{/if}
 					{#if !viewing}{@render outward(true)}{/if}
+					{#if !viewing}
+						<button
+							type="button"
+							role="menuitem"
+							class="st-btn st-btn--ghost st-btn--sm"
+							disabled={busy}
+							onclick={() => {
+								more = false;
+								dating = true;
+							}}
+						>
+							<Icon name="calendar" size={14} />
+							{m.date_mark_open()}
+						</button>
+					{/if}
 					{#if shownAlbum && albums}
 						<button
 							type="button"
@@ -393,6 +422,17 @@
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>
+
+{#if dating}
+	<DateMarkDialog
+		mark={null}
+		count={selection.size}
+		{busy}
+		{error}
+		onsave={markDate}
+		onclose={() => (dating = false)}
+	/>
+{/if}
 
 {#if picking}
 	<AlbumPicker

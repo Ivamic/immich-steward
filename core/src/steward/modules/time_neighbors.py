@@ -51,6 +51,9 @@ class TimeNeighbors:
         asset = ctx.asset
         if is_scanner(asset.camera_make, asset.camera_model):
             return ModuleResult(note="scanner")
+        if asset.date_mark is not None:
+            # Its date is wrong or rough (D-320): no time to look around.
+            return ModuleResult(note="date_marked")
 
         window = timedelta(hours=ctx.settings.time_neighbors_window_hours)
         known = await clocks.load(ctx.db, ctx.account.id, ctx.with_partners)
@@ -75,6 +78,8 @@ class TimeNeighbors:
                         Asset.id.in_(list(ctx.pending)),
                     ),
                     Asset.id != asset.id,
+                    # A photo with a wrong or rough date is no neighbor (D-320).
+                    Asset.date_mark.is_(None),
                     clocks.reaching(known, taken - window, taken + window),
                 )
                 # Nearest by the clock; by the time of the day below (shifts are few).

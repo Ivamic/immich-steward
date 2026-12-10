@@ -21,6 +21,7 @@ from steward.models import (
     AccountSetting,
     Asset,
     AssetDirection,
+    CameraClock,
     AssetOrientation,
     LocationChange,
     ModuleRun,
@@ -82,6 +83,19 @@ def decide(client: TestClient, photos: dict[str, uuid.UUID]) -> None:
         account = await db.scalar(select(Account))
         a, b, c, d = (photos[n] for n in ("a.jpg", "b.jpg", "c.jpg", "d.jpg"))
         (await db.get(Asset, d)).review_status = "not_applicable"
+        (await db.get(Asset, c)).date_mark = "month"
+        db.add(
+            CameraClock(
+                account_id=account.id,
+                owner_id=account.id,
+                camera="Canon\x1fEOS",
+                valid_from=datetime(2024, 5, 1),
+                valid_to=None,
+                shift_s=-3600,
+                drift_s_per_day=1.5,
+                source="manual",
+            )
+        )
         batch = uuid.uuid4()
         db.add(LocationChange(asset_id=a, latitude=1.0, longitude=2.0, source="manual"))
         db.add(
@@ -131,9 +145,10 @@ def forget(client: TestClient) -> None:
             ViewGroupMember,
             ViewGroup,
             ViewFolder,
+            CameraClock,
         ):
             await db.execute(delete(model))
-        await db.execute(update(Asset).values(review_status="new"))
+        await db.execute(update(Asset).values(review_status="new", date_mark=None))
         await db.commit()
 
     db_call(client, work)
@@ -151,8 +166,12 @@ def counts(client: TestClient) -> dict[str, int]:
             ViewGroup,
             ViewGroupMember,
             ViewFolder,
+            CameraClock,
         ):
             result[model.__tablename__] = await db.scalar(select(func.count()).select_from(model))
+        result["dates_marked"] = await db.scalar(
+            select(func.count()).select_from(Asset).where(Asset.date_mark == "month")
+        )
         result["reviewed"] = await db.scalar(
             select(func.count()).select_from(Asset).where(Asset.review_status != "new")
         )
@@ -188,6 +207,8 @@ def test_a_backup_brings_back_what_the_user_decided(
     assert counts(app_client) == before
     assert report.added["location history"] == 2
     assert report.added["groups"] == 1
+    assert (report.added["date marks"], report.added["camera clocks"]) == (1, 1)
+    assert before["camera_clock"] == before["dates_marked"] == 1
 
     async def group_of(db: Any) -> tuple[str | None, str | None]:
         group = await db.scalar(select(ViewGroup))

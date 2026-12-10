@@ -192,6 +192,10 @@ class Asset(Base):
     added_at: Mapped[datetime | None]
     # The user's decision about this asset; not touched by sync. See REVIEW_STATUSES.
     review_status: Mapped[str] = mapped_column(String(16), default="new", server_default="new")
+    # The user's word on the date the photo was taken (D-320), not touched by sync: "wrong", or
+    # right only to the "day", "month" or "year"; None: as recorded. A photo with one is no
+    # neighbor in time of another (`steward.dates`).
+    date_mark: Mapped[str | None] = mapped_column(String(8))
     # The rotate job that turns the photo in Immich: while it is queued or running, the photo is
     # taken into no other turn and leaves the list of turned photos (`steward.rotation`).
     turning_job_id: Mapped[uuid.UUID | None] = mapped_column(

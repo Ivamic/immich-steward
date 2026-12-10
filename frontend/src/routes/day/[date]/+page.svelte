@@ -261,7 +261,9 @@
 		void theme.resolved;
 		return new Map([...colors].map(([key, css]) => [key, resolvedColor(css)]));
 	});
-	const byId = $derived(new Map((day?.photos ?? []).map((p) => [p.asset_id, p])));
+	const byId = $derived(
+		new Map([...(day?.photos ?? []), ...(day?.rough ?? [])].map((p) => [p.asset_id, p]))
+	);
 	const photo = $derived(chosen ? (byId.get(chosen) ?? null) : null);
 	const suggestion = $derived(
 		chosen ? (day?.suggestions.find((s) => s.asset_id === chosen) ?? null) : null
@@ -370,11 +372,12 @@
 		const next = places.find(
 			(p) => p.asset_id !== photo.asset_id && timeMs(p.time) > timeMs(photo.time)
 		);
-		day.photos = day.photos.map((p) =>
+		const set = (p: DayPhoto): DayPhoto =>
 			p.asset_id === photo.asset_id
 				? { ...p, latitude: at.lat, longitude: at.lon, place: 'steward', place_source: 'manual' }
-				: p
-		);
+				: p;
+		day.photos = day.photos.map(set);
+		day.rough = day.rough.map(set);
 		day.suggestions = day.suggestions.filter((s) => s.asset_id !== photo.asset_id);
 		if (next) choose(next.asset_id);
 		else {
@@ -633,6 +636,32 @@
 						{listing === 'place' ? m.day_to_place_none() : m.day_empty()}
 					</p>
 				{/if}
+				{#if day.rough.length}
+					<!-- Right only to the day (D-320): of the day, at no time of it. -->
+					<h3 class="apart" title={m.day_rough_hint()}>
+						{m.day_rough({ count: String(day.rough.length) })}
+					</h3>
+					<div class="tiles">
+						{#each day.rough as p (p.asset_id)}
+							<PhotoTile
+								item={p.item}
+								side={72}
+								href={cardHref(p.asset_id)}
+								chosen={p.asset_id === chosen}
+								title={p.file_name}
+								onpeek={() => (peek = p.item)}
+								onclick={(event) => {
+									if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+									event.preventDefault();
+									choose(p.asset_id);
+								}}
+							/>
+						{/each}
+					</div>
+				{/if}
+				{#if day.undated}
+					<p class="muted undated">{m.day_undated({ count: String(day.undated) })}</p>
+				{/if}
 
 				{#if photo}
 					{@const camera = camerasByKey.get(cameraKey(photo))}
@@ -867,6 +896,15 @@
 	.camera-item--hidden .camera {
 		opacity: 0.45;
 		text-decoration: line-through;
+	}
+	.apart {
+		margin: var(--space-3) 0 var(--space-2);
+		font-size: var(--text-sm);
+		font-weight: var(--weight-medium);
+	}
+	.undated {
+		margin: var(--space-2) 0 0;
+		font-size: var(--text-sm);
 	}
 	.list-tabs {
 		margin-bottom: var(--space-2);

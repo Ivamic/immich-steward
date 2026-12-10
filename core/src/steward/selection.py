@@ -143,7 +143,12 @@ async def _time_neighbors(
     db: AsyncSession, account_id: UUID, assets: list[Asset], settings: Settings
 ) -> ModuleResult:
     """The located photos just before the first chosen photo and just after the last one, on
-    the time of the day: the clocks plus the shifts the account set for them (D-319)."""
+    the time of the day: the clocks plus the shifts the account set for them (D-319). The chosen
+    photos with a wrong or rough date (D-320) do not say when."""
+    chosen = {a.id for a in assets}
+    assets = [a for a in assets if a.date_mark is None]
+    if not assets:
+        return ModuleResult(note="date_marked")
     known = await clocks.load(db, account_id, with_partners=False)
 
     def laid(asset: Asset) -> datetime:
@@ -153,7 +158,6 @@ async def _time_neighbors(
     first = min(laid(a) for a in assets)
     last = max(laid(a) for a in assets)
     window = timedelta(hours=settings.time_neighbors_window_hours)
-    chosen = {a.id for a in assets}
     # Nearest by the clock; by the time of the day below (shifts are few).
     edge = func.greatest(
         func.extract("epoch", first - Asset.local_taken_at),
@@ -169,6 +173,8 @@ async def _time_neighbors(
                 Asset.latitude.is_not(None),
                 Asset.longitude.is_not(None),
                 Asset.id.not_in(chosen),
+                # A photo with a wrong or rough date is no neighbor (D-320).
+                Asset.date_mark.is_(None),
                 clocks.reaching(known, first - window, last + window),
             )
             .order_by(edge)

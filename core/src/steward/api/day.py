@@ -102,6 +102,10 @@ class DayOut(BaseModel):
     photos: list[DayPhotoOut]
     suggestions: list[SuggestionOut]
     cuts: list[CutOut]
+    # Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
+    # many more of the day have their date marked wrong or rough, left out.
+    rough: list[DayPhotoOut]
+    undated: int
     # How far the time of the day is from UTC (the photos with a zone tell it); None: unknown.
     utc_offset_s: int | None
     previous: date | None
@@ -173,6 +177,10 @@ async def get_day(
             raise ApiError(422, "day_hide_invalid") from error
     found = await days.load(db, account.id, day, not without_partners, tried, hidden)
     items = await _items(db, account.id, settings, found)
+
+    def photo_out(p: days.DayPhoto) -> DayPhotoOut:
+        return _photo_out(p, account.id, found, items)
+
     return DayOut(
         day=found.day,
         start=found.start,
@@ -197,32 +205,9 @@ async def get_day(
             )
             for c in found.cameras
         ],
-        photos=[
-            DayPhotoOut(
-                asset_id=p.asset_id,
-                file_name=p.file_name,
-                type=p.type,
-                owner_id=p.account_id,
-                camera=p.camera,
-                clock=p.clock,
-                time=p.time,
-                shift_s=p.shift_s,
-                period_id=p.period_id,
-                owner_shift_s=p.owner_shift_s,
-                latitude=p.latitude,
-                longitude=p.longitude,
-                place=p.place,
-                place_source=p.place_source,
-                version=p.version,
-                partner=found.partner_names.get(p.account_id)
-                if p.account_id != account.id
-                else None,
-                overlap=p.overlap,
-                copies=p.copies,
-                item=items[p.asset_id],
-            )
-            for p in found.photos
-        ],
+        photos=[photo_out(p) for p in found.photos],
+        rough=[photo_out(p) for p in found.rough],
+        undated=found.undated,
         suggestions=[SuggestionOut(**s.__dict__) for s in found.suggestions],
         cuts=[CutOut(**c.__dict__) for c in found.cuts],
         utc_offset_s=found.utc_offset_s,
@@ -235,11 +220,37 @@ async def get_day(
     )
 
 
+def _photo_out(
+    p: days.DayPhoto, account_id: UUID, found: days.Day, items: dict[UUID, AssetItem]
+) -> DayPhotoOut:
+    return DayPhotoOut(
+        asset_id=p.asset_id,
+        file_name=p.file_name,
+        type=p.type,
+        owner_id=p.account_id,
+        camera=p.camera,
+        clock=p.clock,
+        time=p.time,
+        shift_s=p.shift_s,
+        period_id=p.period_id,
+        owner_shift_s=p.owner_shift_s,
+        latitude=p.latitude,
+        longitude=p.longitude,
+        place=p.place,
+        place_source=p.place_source,
+        version=p.version,
+        partner=found.partner_names.get(p.account_id) if p.account_id != account_id else None,
+        overlap=p.overlap,
+        copies=p.copies,
+        item=items[p.asset_id],
+    )
+
+
 async def _items(
     db: DbDep, account_id: UUID, settings: SettingsDep, found: days.Day
 ) -> dict[UUID, AssetItem]:
     """The tiles of the photos, with the hints the gallery shows on those without a location."""
-    assets = [p.asset for p in found.photos if p.asset is not None]
+    assets = [p.asset for p in found.photos + found.rough if p.asset is not None]
     ids = [a.id for a in assets if a.latitude is None]
     confident = await geoclip_confident_ids(db, ids, settings.geoclip_confident_from)
     nearby = await nearby_levels(db, ids, settings.time_neighbors_nearby_minutes)

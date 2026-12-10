@@ -120,3 +120,23 @@ test('a camera is hidden on the day, and stays so on the next', async ({ page })
 	await expect(page).toHaveURL(/\/day\/2024-05-10\?hide=/);
 	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Canon\u001fCanon EOS 600D']);
 });
+
+test('the date of a photo is marked rough in the card', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const photos = library();
+	await fakeCore(page, photos);
+	await page.goto(`/photo/${photos[0].id}`);
+
+	await page.getByRole('button', { name: 'Mark the date' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Date of the photo' });
+	await dialog.getByRole('radio', { name: 'Approximate' }).click();
+	await dialog.getByRole('radio', { name: 'To the month' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('.toolbar .title')).toContainText('date to the month');
+	await expect(page.getByRole('button', { name: 'Mark the date' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+});

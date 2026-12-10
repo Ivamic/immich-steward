@@ -159,6 +159,7 @@ export const MARKS = [
 	'stacked',
 	'spherical',
 	'live',
+	'date_marked',
 	'failed'
 ] as const;
 export type Mark = (typeof MARKS)[number];
@@ -228,6 +229,10 @@ export interface StackFrame {
 	primary: boolean;
 }
 
+/** The user's word on the date of a photo (D-320): wrong, or right only to the day, month or
+ * year. */
+export type DateMark = 'wrong' | 'day' | 'month' | 'year';
+
 export interface AssetItem {
 	id: string;
 	local_taken_at: string;
@@ -261,6 +266,8 @@ export interface AssetItem {
 	 * filter this one stands for. */
 	stacked?: boolean;
 	stack_count?: number | null;
+	/** The user's word on its date (D-320). */
+	date_mark?: DateMark | null;
 }
 
 export type NearbyLevel = 'same_camera' | 'other_camera';
@@ -412,6 +419,8 @@ export interface AssetDetail {
 	state: string | null;
 	country: string | null;
 	review_status: ReviewStatus;
+	/** The owner's word on its date (D-320): wrong, or right only to the day, month or year. */
+	date_mark?: DateMark | null;
 	/** The albums the photo is in; `can_change_photos`: it can be taken out of it here. */
 	albums: { id: string; name: string; can_change_photos: boolean }[];
 	/** Newest first. */
@@ -1071,6 +1080,8 @@ export const getAsset = (id: string, filter: GalleryFilter) =>
 	request<AssetDetail>('GET', `/api/assets/${id}${filterQuery(filter)}`);
 export const setReview = (id: string, status: ReviewStatus, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/review${filterQuery(filter)}`, { status });
+export const setDateMark = (id: string, mark: DateMark | null, filter: GalleryFilter) =>
+	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, { mark });
 export const setLocation = (
 	id: string,
 	point: { lat: number; lon: number },
@@ -1199,6 +1210,12 @@ export async function undoSelectionLocation(batchIds: string[]): Promise<Selecti
 export async function setSelectionReview(ids: string[], status: ReviewStatus) {
 	const answers = await inBatches(ids, (part) =>
 		request<{ changed: number }>('PUT', '/api/selection/review', { ids: part, status })
+	);
+	return { changed: sum(answers, (a) => a.changed) };
+}
+export async function setSelectionDateMark(ids: string[], mark: DateMark | null) {
+	const answers = await inBatches(ids, (part) =>
+		request<{ changed: number }>('PUT', '/api/selection/date-mark', { ids: part, mark })
 	);
 	return { changed: sum(answers, (a) => a.changed) };
 }
@@ -1917,6 +1934,10 @@ export interface Day {
 	photos: DayPhoto[];
 	suggestions: DaySuggestion[];
 	cuts: DayCut[];
+	/** Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
+	 * many more of the day have their date marked wrong or rough, left out. */
+	rough: DayPhoto[];
+	undated: number;
 	/** How far the time of the day is from UTC; null: unknown. */
 	utc_offset_s: number | null;
 	previous: string | null;

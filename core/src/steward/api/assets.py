@@ -33,6 +33,7 @@ from steward import (
 )
 from steward.albums import WRITE_ROLES
 from steward.config import Settings
+from steward.dates import DateMark, date_mark_of
 from steward.deps import (
     CurrentAccount,
     DbDep,
@@ -149,6 +150,7 @@ async def gallery_filter(
     stacked: PresenceParam = "false",
     spherical: PresenceParam = "false",
     live: PresenceParam = "false",
+    date_marked: PresenceParam = "false",
     failed: PresenceParam = "false",
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
@@ -168,6 +170,7 @@ async def gallery_filter(
         "stacked": stacked,
         "spherical": spherical,
         "live": live,
+        "date_marked": date_marked,
         # A module named alone: its failed runs only, as older links say.
         "failed": "only" if failed_module and failed == "false" else failed,
     }
@@ -216,6 +219,7 @@ def map_filter(
     stacked: PresenceParam = "false",
     spherical: PresenceParam = "false",
     live: PresenceParam = "false",
+    date_marked: PresenceParam = "false",
 ) -> GalleryFilter:
     """The filters of the gallery that mean something for photos with a location (D-207, D-289):
     what to show, the hints and the failed runs are about photos without one, the little
@@ -227,6 +231,7 @@ def map_filter(
         "stacked": stacked,
         "spherical": spherical,
         "live": live,
+        "date_marked": date_marked,
     }
     return GalleryFilter(
         type=type,
@@ -302,6 +307,8 @@ class AssetItem(BaseModel):
     # filter this one stands for (None: stacks shown photo by photo).
     stacked: bool = False
     stack_count: int | None = None
+    # The user's word on its date (D-320): wrong, or right only to the day, month or year.
+    date_mark: DateMark | None = None
 
     @classmethod
     def of(
@@ -332,6 +339,7 @@ class AssetItem(BaseModel):
             version=asset.thumbhash,
             locked=asset.visibility == "locked",
             stacked=asset.stack_id is not None,
+            date_mark=date_mark_of(asset),
         )
 
 
@@ -405,6 +413,8 @@ class AssetDetail(BaseModel):
     state: str | None
     country: str | None
     review_status: str
+    # The owner's word on its date (D-320): wrong, or right only to the day, month or year.
+    date_mark: DateMark | None = None
     albums: list[AlbumRef]
     # Newest first.
     location_history: list[LocationChangeItem]
@@ -924,6 +934,7 @@ async def _detail(
         state=asset.state,
         country=asset.country,
         review_status=asset.review_status,
+        date_mark=date_mark_of(asset),
         albums=[
             AlbumRef(id=a.id, name=a.name, can_change_photos=a.role in WRITE_ROLES) for a in albums
         ],
@@ -1012,8 +1023,9 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         city=asset.city,
         state=asset.state,
         country=asset.country,
-        # How far the partner got with it is theirs.
+        # How far the partner got with it is theirs; the word on its date is of the photo.
         review_status="new",
+        date_mark=date_mark_of(asset),
         albums=[],
         location_history=[],
         can_undo=False,
@@ -1041,6 +1053,28 @@ async def set_review(
     """Marks the photo as skipped / not applicable, or returns it to the to-do list."""
     asset = await _own_asset(db, account, asset_id)
     asset.review_status = body.status
+    await db.commit()
+    return await _detail(db, account, asset, filters, settings)
+
+
+class DateMarkUpdate(BaseModel):
+    # None: the date is as recorded.
+    mark: DateMark | None
+
+
+@router.put("/{asset_id}/date-mark")
+async def set_date_mark(
+    asset_id: UUID,
+    body: DateMarkUpdate,
+    account: CurrentAccount,
+    db: DbDep,
+    filters: FilterDep,
+    settings: SettingsDep,
+) -> AssetDetail:
+    """Marks the date of the photo wrong or rough (D-320), or as recorded again: a photo with a
+    mark is no neighbor in time of another."""
+    asset = await _own_asset(db, account, asset_id)
+    asset.date_mark = body.mark
     await db.commit()
     return await _detail(db, account, asset, filters, settings)
 

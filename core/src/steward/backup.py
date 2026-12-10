@@ -45,6 +45,7 @@ from steward.models import (
     Asset,
     AssetDirection,
     AssetOrientation,
+    CameraClock,
     LocationChange,
     MapAuto,
     MapSourceSetting,
@@ -247,6 +248,36 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
                 select(Asset.immich_id, Asset.review_status).where(
                     Asset.account_id == aid, Asset.review_status != "new"
                 )
+            )
+        ],
+        # The word on the dates (D-320).
+        "date_marks": [
+            {"photo": str(immich_id), "mark": mark}
+            for immich_id, mark in await db.execute(
+                select(Asset.immich_id, Asset.date_mark).where(
+                    Asset.account_id == aid, Asset.date_mark.is_not(None)
+                )
+            )
+        ],
+        # The shifts of the clocks of the cameras (D-319): of the account's own cameras and of
+        # those of partners, by whose they are.
+        "camera_clocks": [
+            {
+                "owner": str(owner),
+                "camera": c.camera,
+                "valid_from": _iso(c.valid_from),
+                "valid_to": _iso(c.valid_to),
+                "shift_s": c.shift_s,
+                "drift_s_per_day": c.drift_s_per_day,
+                "relative_to": c.relative_to,
+                "source": c.source,
+                "created_at": _iso(c.created_at),
+            }
+            for c, owner in await db.execute(
+                select(CameraClock, Account.immich_user_id)
+                .join(Account, Account.id == CameraClock.owner_id)
+                .where(CameraClock.account_id == aid)
+                .order_by(CameraClock.created_at)
             )
         ],
         "location_changes": [
@@ -661,6 +692,20 @@ async def _restore_account(
         else:
             report.count("reviews", "present")
 
+    for r in saved.get("date_marks", []):
+        asset_id = find("date marks", r["photo"])
+        if asset_id is None:
+            continue
+        asset = await db.get(Asset, asset_id)
+        assert asset is not None
+        if asset.date_mark is None:
+            asset.date_mark = r["mark"]
+            report.count("date marks", "added")
+        else:
+            report.count("date marks", "present")
+
+    await _restore_clocks(db, aid, saved.get("camera_clocks", []), report)
+
     for r in saved.get("location_changes", []):
         asset_id = find("location history", r["photo"])
         if asset_id is None:
@@ -756,6 +801,52 @@ async def _restore_account(
         )
     await db.flush()
     await _restore_groups(db, aid, saved.get("groups", []), find, report)
+
+
+async def _restore_clocks(
+    db: AsyncSession, account_id: uuid.UUID, clocks: list[dict[str, Any]], report: Report
+) -> None:
+    """The periods of the clocks as they were: a period of the same camera over the same times
+    is there already (whatever its shift: it may be newer than the backup)."""
+    owners: dict[str, uuid.UUID] = {
+        str(immich_user_id): owner_id
+        for owner_id, immich_user_id in await db.execute(select(Account.id, Account.immich_user_id))
+    }
+    for r in clocks:
+        owner_id = owners.get(r["owner"])
+        if owner_id is None:
+            # A partner not signed in yet: a restore run again later adds them.
+            if r["owner"] not in report.accounts_missing:
+                report.accounts_missing.append(r["owner"])
+            continue
+        valid_from, valid_to = _dt(r["valid_from"]), _dt(r["valid_to"])
+        there = await db.scalar(
+            select(CameraClock.id).where(
+                CameraClock.account_id == account_id,
+                CameraClock.owner_id == owner_id,
+                CameraClock.camera == r["camera"],
+                CameraClock.valid_from.is_not_distinct_from(valid_from),
+                CameraClock.valid_to.is_not_distinct_from(valid_to),
+            )
+        )
+        if there is not None:
+            report.count("camera clocks", "present")
+            continue
+        db.add(
+            CameraClock(
+                account_id=account_id,
+                owner_id=owner_id,
+                camera=r["camera"],
+                valid_from=valid_from,
+                valid_to=valid_to,
+                shift_s=r["shift_s"],
+                drift_s_per_day=r["drift_s_per_day"],
+                relative_to=r["relative_to"],
+                source=r["source"],
+                created_at=_dt(r["created_at"]),
+            )
+        )
+        report.count("camera clocks", "added")
 
 
 async def _restore_groups(

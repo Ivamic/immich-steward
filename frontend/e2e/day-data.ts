@@ -99,6 +99,8 @@ export const day = {
 		}
 	],
 	cuts: [],
+	rough: [],
+	undated: 0,
 	utc_offset_s: 3600,
 	previous: '2024-05-10',
 	next: null,

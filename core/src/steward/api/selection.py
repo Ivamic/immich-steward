@@ -29,6 +29,7 @@ from steward.api.assets import (
     _tier,
 )
 from steward.api.library import JobOut
+from steward.dates import DateMark
 from steward.deps import (
     CurrentAccount,
     DbDep,
@@ -91,6 +92,12 @@ class SelectionReview(BaseModel):
 
 class ReviewChanged(BaseModel):
     changed: int
+
+
+class SelectionDateMark(BaseModel):
+    ids: AssetIds
+    # None: the dates are as recorded.
+    mark: DateMark | None
 
 
 class SelectionRotate(BaseModel):
@@ -235,6 +242,20 @@ async def set_review(body: SelectionReview, account: CurrentAccount, db: DbDep) 
     changed = [a for a in assets if a.review_status != body.status]
     for asset in changed:
         asset.review_status = body.status
+    await db.commit()
+    return ReviewChanged(changed=len(changed))
+
+
+@router.put("/date-mark")
+async def set_date_mark(
+    body: SelectionDateMark, account: CurrentAccount, db: DbDep
+) -> ReviewChanged:
+    """Marks the dates of the chosen photos wrong or rough (D-320), or as recorded again; the
+    photos of partners are left as they are."""
+    assets = await _own_assets(db, account, body.ids)
+    changed = [a for a in assets if a.date_mark != body.mark]
+    for asset in changed:
+        asset.date_mark = body.mark
     await db.commit()
     return ReviewChanged(changed=len(changed))
 

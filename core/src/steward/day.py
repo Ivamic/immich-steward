@@ -25,11 +25,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 
-from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import clocks, gallery, partners
 from steward.clocks import Clocks, Period
+from steward.dates import DAY_MARK
 from steward.models import Asset, LocationChange
 from steward.modules.time_neighbors import (
     BASE_RADIUS_M,
@@ -183,9 +184,17 @@ class Day:
     next: date | None = None
     previous_unlocated: date | None = None
     next_unlocated: date | None = None
+    # Photos whose date the user marked right only to the day (D-320): of the day, at no time of
+    # it; and how many more have their date marked wrong or rough (month, year), left out.
+    rough: list[DayPhoto] = field(default_factory=list)
+    undated: int = 0
     # The first and the last day with photos at all: how far a calendar goes.
     first: date | None = None
     last: date | None = None
+
+
+def _has_day() -> ColumnElement[bool]:
+    return or_(Asset.date_mark.is_(None), Asset.date_mark == DAY_MARK)
 
 
 def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[bool]]:
@@ -228,15 +237,22 @@ async def load(
     day_start = datetime.combine(day, time())
     day_end = day_start + timedelta(days=1)
     photos: list[DayPhoto] = []
+    rough: list[DayPhoto] = []
+    undated = 0
     for asset in assets:
         camera = camera_value(asset.camera_make, asset.camera_model)
         shift = known.shift(asset.account_id, camera, asset.local_taken_at)
         laid = asset.local_taken_at + timedelta(seconds=shift.shift_s)
         if not start <= laid < end:
             continue
+        if asset.date_mark is not None and not day_start <= laid < day_end:
+            continue
+        if asset.date_mark not in (None, DAY_MARK):
+            undated += 1
+            continue
         located = asset.latitude is not None and asset.longitude is not None
         source = places.get(asset.id)
-        photos.append(
+        (photos if asset.date_mark is None else rough).append(
             DayPhoto(
                 asset_id=asset.id,
                 account_id=asset.account_id,
@@ -274,6 +290,8 @@ async def load(
         cuts=cuts(shown),
         partner_names=names,
         utc_offset_s=utc_offset(photos),
+        rough=rough,
+        undated=undated,
     )
     await _neighbor_days(db, account_id, with_partners, result)
     return result
@@ -322,7 +340,7 @@ async def latest_unlocated(db: AsyncSession, account_id: uuid.UUID) -> date | No
     return await _day_of(
         db,
         select(func.max(Asset.local_taken_at)).where(
-            *_shown(account_id, False), Asset.latitude.is_(None), ~gallery.is_scan()
+            *_shown(account_id, False), Asset.latitude.is_(None), ~gallery.is_scan(), _has_day()
         ),
     )
 
@@ -536,7 +554,8 @@ async def _neighbor_days(
     day_start = datetime.combine(result.day, time())
     day_end = day_start + timedelta(days=1)
     shown = _shown(account_id, with_partners)
-    unlocated = Asset.latitude.is_(None)
+    # A photo with a wrong or rough date has no day to place it on; one right to the day has.
+    unlocated = and_(Asset.latitude.is_(None), _has_day())
     result.previous = await _day_of(
         db, select(func.max(Asset.local_taken_at)).where(*shown, Asset.local_taken_at < day_start)
     )

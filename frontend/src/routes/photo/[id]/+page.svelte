@@ -20,6 +20,7 @@
 		restorePhotos,
 		rotateInImmich,
 		runModule,
+		setDateMark,
 		setReview,
 		setSelectionLocation,
 		getDownloadAllowed,
@@ -35,6 +36,7 @@
 		type MapConfig,
 		type ModuleSuggestions,
 		type Region,
+		type DateMark,
 		type ReviewStatus,
 		type Turn,
 		compareDetailsAgain
@@ -42,6 +44,8 @@
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
 	import { albumGalleryQuery, takeOutOfAlbum } from '#lib/albums/albums.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
+	import DateMarkDialog from '#lib/gallery/DateMarkDialog.svelte';
+	import { dateMarkText } from '#lib/gallery/dateMark.js';
 	import { formatCoordinates, metersBetween, parseCoordinates, type LatLon } from '#lib/coords.js';
 	import { errorMessage } from '#lib/errors.js';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
@@ -703,6 +707,24 @@
 		}
 	}
 
+	// The window of the word on the date (D-320).
+	let dating = $state(false);
+	let datingError = $state<string | null>(null);
+
+	async function saveDateMark(mark: DateMark | null) {
+		if (!asset || busy) return;
+		busy = true;
+		datingError = null;
+		try {
+			asset = await setDateMark(asset.id, mark, filter);
+			dating = false;
+		} catch (e) {
+			datingError = errorMessage(e);
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function review(status: ReviewStatus) {
 		if (!asset || busy || asset.review_status === status) return;
 		busy = true;
@@ -823,9 +845,27 @@
 			<div class="title">
 				<strong>{asset.file_name}</strong>
 				<span
-					>{takenAt}{#if asset.time_zone}&nbsp;({asset.time_zone}){/if}</span
+					>{takenAt}{#if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_mark}<em
+							class="date-mark">&nbsp;· {dateMarkText(asset.date_mark)}</em
+						>{/if}</span
 				>
 			</div>
+			{#if !mode.viewing && !asset.partner}
+				<Tooltip text={m.date_mark_open()} below>
+					<button
+						type="button"
+						class="st-iconbtn st-iconbtn--sm"
+						aria-label={m.date_mark_open()}
+						aria-pressed={!!asset.date_mark}
+						onclick={() => {
+							datingError = null;
+							dating = true;
+						}}
+					>
+						<Icon name="calendar" size={16} />
+					</button>
+				</Tooltip>
+			{/if}
 			{#if !mode.viewing}
 				<!-- The Day on the map of the photo (D-319): every camera of that day on one time. -->
 				<Tooltip text={m.photo_open_day()} below>
@@ -1590,6 +1630,16 @@
 	/>
 {/if}
 
+{#if dating && asset}
+	<DateMarkDialog
+		mark={asset.date_mark ?? null}
+		{busy}
+		error={datingError}
+		onsave={saveDateMark}
+		onclose={() => (dating = false)}
+	/>
+{/if}
+
 {#if keysOpen}
 	<KeysDialog onclose={() => (keysOpen = false)} />
 {/if}
@@ -1684,6 +1734,10 @@
 	.title span {
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);
+	}
+	.date-mark {
+		font-style: normal;
+		color: var(--color-warning-text);
 	}
 	.spacer {
 		flex: 1;

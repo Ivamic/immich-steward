@@ -25,6 +25,7 @@
 		onreset = null,
 		from = null,
 		onwhole = null,
+		timed = false,
 		onclose
 	}: {
 		label: string;
@@ -46,6 +47,8 @@
 		from?: string | null;
 		/** Back to the shift of the whole scope, not from the photo. */
 		onwhole?: (() => void) | null;
+		/** Its photos are laid by the moment they were taken: no shift is needed. */
+		timed?: boolean;
 		onclose: () => void;
 	} = $props();
 
@@ -121,6 +124,9 @@
 			>
 		{/each}
 	</div>
+	{#if timed}
+		<p class="muted">{m.day_clock_timed()}</p>
+	{/if}
 	{#if from}
 		<p class="from">
 			<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}

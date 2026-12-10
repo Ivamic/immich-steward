@@ -1010,6 +1010,7 @@
 						: null}
 					from={tuneFrom ? `${tuneFrom.file_name}, ${tuneFrom.clock.slice(11, 19)}` : null}
 					onwhole={tuneWhole}
+					timed={tuned.timed ?? false}
 					onclose={() => {
 						trial = null;
 						tuning = null;

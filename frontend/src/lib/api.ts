@@ -1951,6 +1951,8 @@ export interface DayCamera {
 	differs: boolean;
 	/** Hidden on the Day: its photos are not in it. */
 	hidden: boolean;
+	/** Its photos are laid by the moment they were taken (their zone is in their files). */
+	timed?: boolean;
 }
 
 export interface DayCut {

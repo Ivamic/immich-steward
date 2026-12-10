@@ -5,6 +5,8 @@ Times are compared by the camera clock (`local_taken_at`, D-045): most old camer
 zone, and one camera's clock is consistent with itself. Other cameras count with a lower weight,
 since their clocks may be off or set to another zone. Where the account set how far off a clock
 is (`steward.clocks`, D-319), the photos of that camera are taken at their clock plus the shift.
+Two photos whose zones are in their files (`camera_clock.moment`, D-322) are compared by the
+moments they were taken: a phone that changed its zone on the way stays in order.
 """
 
 import math
@@ -14,7 +16,7 @@ from typing import Literal
 
 from sqlalchemy import and_, func, or_, select
 
-from steward import clocks, partners, place_marks
+from steward import camera_clock, clocks, partners, place_marks
 from steward.gallery import CAMERA_SEPARATOR, SCANNER
 from steward.models import Asset, LocationChange
 from steward.modules.base import (
@@ -60,10 +62,16 @@ class TimeNeighbors:
         own = camera_value(asset.camera_make, asset.camera_model)
         shift_s = known.shift(asset.account_id, own, asset.local_taken_at).shift_s
         taken = asset.local_taken_at + timedelta(seconds=shift_s)
+        own_moment = camera_clock.moment(asset.clock_zone, asset.taken_at)
 
         def laid(n: Asset) -> float:
-            """Seconds from the asset to the photo, both on the time of the day."""
+            """Seconds from the asset to the photo, both on the time of the day: by their
+            moments when both are known, else by their clocks; with the shifts of both."""
             camera = camera_value(n.camera_make, n.camera_model)
+            moment = camera_clock.moment(n.clock_zone, n.taken_at)
+            if own_moment is not None and moment is not None:
+                other_s = known.shift(n.account_id, camera, n.local_taken_at).shift_s
+                return (moment - own_moment).total_seconds() + other_s - shift_s
             return (known.time(n.account_id, camera, n.local_taken_at) - taken).total_seconds()
 
         rows = (
@@ -80,7 +88,12 @@ class TimeNeighbors:
                     Asset.id != asset.id,
                     # A photo with a wrong or rough date is no neighbor (D-320).
                     Asset.date_mark.is_(None),
-                    clocks.reaching(known, taken - window, taken + window),
+                    # By its clock, a photo with a moment known may lie hours from it.
+                    clocks.reaching(
+                        known,
+                        taken - window - camera_clock.ZONE_SLACK,
+                        taken + window + camera_clock.ZONE_SLACK,
+                    ),
                 )
                 # Nearest by the clock; by the time of the day below (shifts are few).
                 .order_by(func.abs(func.extract("epoch", Asset.local_taken_at - taken)))

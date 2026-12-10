@@ -44,6 +44,11 @@ between releases.
   shift there by hand (a camera set to another zone during a journey), tried on the photos from
   it on, those before keeping theirs. A partner's camera takes the shift its owner set unless
   you set your own. Nothing is written to Immich.
+- **Photos with their time zone lie by the moment they were taken:** on the Day, in its
+  calendar and in Nearby in time, a photo whose zone is in its file (most phones) is laid by
+  when it was taken, in the zone of the day, so a phone that changed its zone on the way (a
+  flight) stays in order without a shift; its clock panel says so. Cameras without a zone go by
+  their clock and its shift as before.
 - **Nearby in time** (the card, the chosen photos, the mark and filter of the gallery) takes the
   shifts of the clocks.
 - **The date of a photo** can be marked wrong, or approximate to the day, the month or the year

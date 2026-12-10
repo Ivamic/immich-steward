@@ -541,15 +541,52 @@ def test_the_day_opens_on_the_latest_without_a_location(
 
 
 def test_the_offset_from_utc_of_the_day(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    # Immich has the moment in UTC and the time of the place.
     fake_immich.add_asset(
-        taken="2024-05-14T10:00:00",
+        taken="2024-05-14T08:00:00",
+        localDateTime="2024-05-14T10:00:00Z",
         originalFileName="zoned.heic",
         exif=PHONE | {"timeZone": "UTC+2"},
-        fileCreatedAt="2024-05-14T08:00:00Z",
     )
     sync(signed_in)
 
     assert day(signed_in)["utc_offset_s"] == 7200
+
+
+def test_a_phone_that_changed_its_zone_lies_by_the_moment(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    def zoned(name: str, utc: str, local: str, zone: str) -> None:
+        fake_immich.add_asset(
+            taken=f"2024-05-14T{utc}",
+            localDateTime=f"2024-05-14T{local}Z",
+            originalFileName=name,
+            exif=PHONE | {"timeZone": zone} | A,
+        )
+
+    # Flown east between them: two hours apart, though its clock went on by four.
+    zoned("PHONE_1.HEIC", "08:00:00", "09:00:00", "UTC+1")
+    zoned("PHONE_2.HEIC", "10:00:00", "13:00:00", "UTC+3")
+    zoned("PHONE_3.HEIC", "11:00:00", "14:00:00", "UTC+3")
+    fake_immich.add_asset(taken="2024-05-14T12:30:00", originalFileName="IMG_0001.JPG", exif=CANON)
+    sync(signed_in)
+
+    found = day(signed_in)
+    times = {p["file_name"]: p["time"][11:16] for p in found["photos"]}
+    # On the time of the day: that of most of its photos, UTC+3.
+    assert times == {
+        "PHONE_1.HEIC": "11:00",
+        "IMG_0001.JPG": "12:30",
+        "PHONE_2.HEIC": "13:00",
+        "PHONE_3.HEIC": "14:00",
+    }
+    assert [p["file_name"] for p in found["photos"]][0] == "PHONE_1.HEIC"
+    assert found["utc_offset_s"] == 3 * 3600
+    timed = {c["label"]: c["timed"] for c in found["cameras"]}
+    assert timed == {"Apple iPhone 15 Pro Max": True, "Canon EOS 600D": False}
+    # The calendar counts them on the same day.
+    days = signed_in.get("/api/day/month/2024-05").json()["days"]
+    assert [(d["day"], d["photos"]) for d in days] == [("2024-05-14", 4)]
 
 
 def test_a_shift_is_tried_before_it_is_set(signed_in: TestClient, library: Library) -> None:

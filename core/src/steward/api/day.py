@@ -85,6 +85,9 @@ class DayCameraOut(BaseModel):
     differs: bool
     # Hidden: its photos are not in the day.
     hidden: bool
+    # Its photos are laid by the moment they were taken (their zone is in their files): no
+    # shift is needed to line it up.
+    timed: bool = False
 
 
 class CutOut(BaseModel):
@@ -231,6 +234,7 @@ async def get_day(
                 else None,
                 differs=c.differs,
                 hidden=c.hidden,
+                timed=c.timed,
             )
             for c in found.cameras
         ],

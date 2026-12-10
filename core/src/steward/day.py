@@ -22,8 +22,10 @@ import itertools
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
+from typing import Any
 
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -107,6 +109,8 @@ class DayPhoto:
     asset: Asset | None = None
     # How precise the location is (`place_marks`), None when exact or without one.
     place_mark: str | None = None
+    # Laid by its moment (`camera_clock.moment`), not by its clock.
+    timed: bool = False
 
     @property
     def located(self) -> bool:
@@ -166,6 +170,8 @@ class DayCamera:
     # Hidden on the Day: its photos are left out of the day (the way, the points offered); the
     # camera itself is still listed.
     hidden: bool = False
+    # Every photo of it on the day is laid by its moment: its zone is in its files (D-322).
+    timed: bool = False
 
 
 @dataclass
@@ -231,12 +237,19 @@ async def load(
     rows = (
         await db.scalars(
             select(Asset)
-            .where(*_shown(account_id, with_partners), clocks.reaching(known, start, end))
+            .where(
+                *_shown(account_id, with_partners),
+                # A photo with its moment known lies by it: maybe hours from its clock.
+                clocks.reaching(
+                    known, start - camera_clock.ZONE_SLACK, end + camera_clock.ZONE_SLACK
+                ),
+            )
             .order_by(Asset.local_taken_at, Asset.id)
             .limit(MOST)
         )
     ).all()
     assets = [a for a in rows if not is_scanner(a.camera_make, a.camera_model)]
+    offsets = _offsets(assets)
     places = await _places(db, [a.id for a in assets if a.latitude is not None])
     day_start = datetime.combine(day, time())
     day_end = day_start + timedelta(days=1)
@@ -246,7 +259,8 @@ async def load(
     for asset in assets:
         camera = camera_value(asset.camera_make, asset.camera_model)
         shift = known.shift(asset.account_id, camera, asset.local_taken_at)
-        laid = asset.local_taken_at + timedelta(seconds=shift.shift_s)
+        when = camera_clock.moment(asset.clock_zone, asset.taken_at)
+        laid = camera_clock.lay(asset.local_taken_at, when, shift.shift_s, offsets)
         if not start <= laid < end:
             continue
         if asset.date_mark is not None and not day_start <= laid < day_end:
@@ -276,6 +290,7 @@ async def load(
                 place_mark=asset.place_mark if located else None,
                 overlap=not day_start <= laid < day_end,
                 asset=asset,
+                timed=when is not None,
             )
         )
     photos = merge_copies(photos)
@@ -294,7 +309,7 @@ async def load(
         suggestions=suggest(shown),
         cuts=cuts(shown),
         partner_names=names,
-        utc_offset_s=utc_offset(photos),
+        utc_offset_s=offsets.get(day),
         rough=rough,
         undated=undated,
     )
@@ -302,19 +317,14 @@ async def load(
     return result
 
 
-def utc_offset(photos: list[DayPhoto]) -> int | None:
-    """The offset from UTC of the time of the day: the middle one of the photos of the day with a
-    zone from the file (their clock is the time of the place; Immich keeps the moment in UTC as
-    well). A zone Immich took from the location of a photo without one tells nothing (D-322)."""
-    offsets = sorted(
-        round((p.time - p.asset.file_created_at.replace(tzinfo=None)).total_seconds() / 60) * 60
-        for p in photos
-        if p.asset is not None
-        and p.asset.time_zone
-        and p.asset.clock_zone in camera_clock.ZONED
-        and p.asset.file_created_at is not None
+def _offsets(assets: Iterable[Any]) -> dict[date, int]:
+    """The offsets from UTC of the days (`camera_clock.offsets_by_date`), by the photos whose
+    date is right (D-320), of every camera, hidden or not: the day lies the same either way."""
+    return camera_clock.offsets_by_date(
+        (a.local_taken_at, camera_clock.moment(a.clock_zone, a.taken_at))
+        for a in assets
+        if a.date_mark is None and a.local_taken_at is not None
     )
-    return offsets[len(offsets) // 2] if offsets else None
 
 
 async def trip(
@@ -485,6 +495,7 @@ async def _cameras(db: AsyncSession, photos: list[DayPhoto], known: Clocks) -> l
                 periods=periods,
                 carry=carry,
                 differs=any(p.owner_shift_s is not None for p in of),
+                timed=all(p.timed for p in of),
             )
         )
     # The cameras with locations (the way of the day) first, then by the number of photos.
@@ -538,7 +549,8 @@ def cuts(photos: list[DayPhoto]) -> list[Cut]:
     by_camera: dict[tuple[uuid.UUID, str, str], list[tuple[int, DayPhoto]]] = defaultdict(list)
     for photo in photos:
         prefix, number = file_key(photo.file_name)
-        if number is not None:
+        # A camera that knows the moment goes back only when its zone does: laid right anyway.
+        if number is not None and not photo.timed:
             by_camera[(photo.account_id, photo.camera, prefix)].append((number, photo))
     for (owner_id, camera, _), numbered in by_camera.items():
         numbered.sort(key=lambda np: (np[0], np[1].clock))
@@ -624,16 +636,25 @@ async def month(
             Asset.local_taken_at,
             Asset.latitude,
             Asset.date_mark,
-        ).where(*_shown(account_id, with_partners), _has_day(), clocks.reaching(known, start, end))
+            Asset.clock_zone,
+            Asset.taken_at,
+        ).where(
+            *_shown(account_id, with_partners),
+            _has_day(),
+            clocks.reaching(known, start - camera_clock.ZONE_SLACK, end + camera_clock.ZONE_SLACK),
+        )
     )
+    found_rows = [r for r in rows if not is_scanner(r.camera_make, r.camera_model)]
+    offsets = _offsets(found_rows)
     counted: dict[date, list[int]] = defaultdict(lambda: [0, 0])
-    for owner, make, model, taken, latitude, mark in rows:
-        if taken is None or is_scanner(make, model):
+    for owner, make, model, taken, latitude, mark, zone, moment_at in found_rows:
+        if taken is None:
             continue
         camera = camera_value(make, model)
         if (owner, camera) in (hidden or set()):
             continue
-        laid = taken + timedelta(seconds=known.shift(owner, camera, taken).shift_s)
+        shift_s = known.shift(owner, camera, taken).shift_s
+        laid = camera_clock.lay(taken, camera_clock.moment(zone, moment_at), shift_s, offsets)
         if not start <= laid < end:
             continue
         found = counted[laid.date()]

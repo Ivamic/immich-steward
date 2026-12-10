@@ -26,8 +26,9 @@ import asyncio
 import logging
 import re
 import struct
-from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from collections import defaultdict
+from collections.abc import Iterable, Sequence
+from datetime import UTC, date, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
@@ -113,6 +114,36 @@ def clock_in_file(head: bytes) -> datetime | None:
         return datetime.strptime(str(value).strip("\x00 "), "%Y:%m:%d %H:%M:%S")
     except (ValueError, SyntaxError, OSError, struct.error):
         return None
+
+
+def moment(zone: str | None, taken: datetime | None) -> datetime | None:
+    """When the photo was taken, in UTC without a zone, where it is known: its zone is the one
+    of its file (D-322, step 3). Others have only the clock of their camera."""
+    return naive_utc(taken) if zone in ZONED and taken is not None else None
+
+
+# How far the time of the day may lie from the clock of a photo with its moment known: the
+# zones of the Earth are 26 hours apart, the day of a journey seldom more than half that.
+ZONE_SLACK = timedelta(hours=14)
+
+
+def offsets_by_date(photos: Iterable[tuple[datetime, datetime | None]]) -> dict[date, int]:
+    """The offset of the time of each day from UTC, in seconds: the middle one of the photos
+    (clock, moment) with a moment known taken that day by their clock."""
+    found: dict[date, list[int]] = defaultdict(list)
+    for at, when in photos:
+        if when is not None:
+            found[at.date()].append(round((at - when).total_seconds() / 60) * 60)
+    return {day: sorted(of)[len(of) // 2] for day, of in found.items()}
+
+
+def lay(at: datetime, when: datetime | None, shift_s: int, offsets: dict[date, int]) -> datetime:
+    """The time of the day a photo is laid on: its moment in the zone of the day of its clock
+    when the moment is known (a phone that changed its zone on the way stays in order), else
+    its clock; plus the shift of its camera."""
+    if when is not None and at.date() in offsets:
+        return when + timedelta(seconds=offsets[at.date()] + shift_s)
+    return at + timedelta(seconds=shift_s)
 
 
 def clock(zone: str | None, shown: datetime, taken: datetime | None) -> datetime:

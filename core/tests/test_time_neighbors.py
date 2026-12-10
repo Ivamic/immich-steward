@@ -226,3 +226,21 @@ def test_a_location_saved_a_moment_ago_counts_at_once(
 
     bad = signed_in.get(url, params={"pending": "x,1,2"})
     assert (bad.status_code, bad.json()["code"]) == (422, "pending_invalid")
+
+
+def test_photos_with_their_zones_are_compared_by_the_moment(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    # A phone flown two zones east: 1.5 hours between them, though its clock says 3.5.
+    fake_immich.add_asset(
+        taken="2024-05-01T08:30:00",
+        localDateTime="2024-05-01T09:30:00Z",
+        exif={"make": "Apple", "model": "iPhone", "timeZone": "UTC+1"} | A,
+    )
+    target = fake_immich.add_asset(
+        taken="2024-05-01T10:00:00",
+        localDateTime="2024-05-01T13:00:00Z",
+        exif={"make": "Apple", "model": "iPhone", "timeZone": "UTC+3"},
+    )
+    [candidate] = m1(signed_in, fake_immich, target)["candidates"]
+    assert [n["delta_s"] for n in candidate["evidence"]["neighbors"]] == [-5400]

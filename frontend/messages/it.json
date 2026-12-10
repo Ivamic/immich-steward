@@ -1311,6 +1311,7 @@
 	"day_clock_apply": "Applica",
 	"day_clock_discard": "Scarta",
 	"day_clock_reset": "Torna a quello del proprietario",
+	"day_clock_timed": "Le sue foto conservano il fuso orario: si dispongono secondo il momento dello scatto, anche dove è cambiato durante il viaggio. Uno spostamento serve solo se il suo orologio era sbagliato.",
 	"day_clock_from": "Da {photo} in poi: le foto precedenti mantengono il loro spostamento.",
 	"day_clock_from_whole": "Intero",
 	"day_clock_from_here": "Orologio da questa foto",

@@ -100,7 +100,10 @@
 		ways = [],
 		rings = [],
 		onring = () => {},
-		pickBesideDots = false
+		pickBesideDots = false,
+		ondragpin = null,
+		lockPan = false,
+		ondropasset = null
 	}: {
 		styleUrl: string;
 		/** The map style for the dark theme; null: `styleUrl`, dimmed. */
@@ -153,6 +156,13 @@
 		onring?: (id: string) => void;
 		/** With dots, a click beside them picks a point too (not only a click on one). */
 		pickBesideDots?: boolean;
+		/** The picked pin dragged elsewhere; null: as a click there (`onpick`). */
+		ondragpin?: ((point: LatLon) => void) | null;
+		/** The map stays where it is under the mouse (the pin is dragged, not the map). */
+		lockPan?: boolean;
+		/** A photo dragged from a list (its `data-asset` as "text/x-steward-asset") and dropped on
+		 * the map, where. */
+		ondropasset?: ((id: string, point: LatLon) => void) | null;
 	} = $props();
 
 	setWorkerUrl(workerUrl);
@@ -198,6 +208,15 @@
 	const DOT_PLACED_RING = '#1f2328';
 
 	let container: HTMLDivElement;
+	/** What a photo dragged from a list carries: its id. */
+	const ASSET_TYPE = 'text/x-steward-asset';
+
+	// The pin is dragged, not the map, while it is there to drag.
+	$effect(() => {
+		if (!map || !ready) return;
+		if (lockPan) map.dragPan.disable();
+		else map.dragPan.enable();
+	});
 	let map = $state.raw<MapLibreMap>();
 	let ready = $state(false);
 	// The style follows the theme; switching it keeps the view (no new map).
@@ -607,6 +626,7 @@
 	}
 
 	const WAYS = 'steward-ways';
+	const WAYS_DRAFT = 'steward-ways-draft';
 	const RINGS = 'steward-rings';
 
 	function addWayLayers(instance: MapLibreMap) {
@@ -616,7 +636,22 @@
 			type: 'line',
 			source: WAYS,
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			filter: ['!=', ['get', 'draft'], true],
 			paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8 }
+		});
+		// The parts through places not confirmed yet: dashed.
+		instance.addLayer({
+			id: WAYS_DRAFT,
+			type: 'line',
+			source: WAYS,
+			layout: { 'line-cap': 'butt', 'line-join': 'round' },
+			filter: ['==', ['get', 'draft'], true],
+			paint: {
+				'line-color': ['get', 'color'],
+				'line-width': 3,
+				'line-opacity': 0.9,
+				'line-dasharray': [1.5, 1.5]
+			}
 		});
 	}
 
@@ -637,16 +672,25 @@
 	}
 
 	$effect(() => {
-		const features: Feature[] = ways
-			.filter((way) => way.points.length > 1)
-			.map((way) => ({
+		// Cut into runs: solid, and dashed where a point at either end is not confirmed yet.
+		const features: Feature[] = ways.flatMap((way) => {
+			const runs: { draft: boolean; points: typeof way.points }[] = [];
+			for (let i = 1; i < way.points.length; i++) {
+				const [a, b] = [way.points[i - 1], way.points[i]];
+				const draft = Boolean(a.draft || b.draft);
+				const last = runs.at(-1);
+				if (last && last.draft === draft) last.points.push(b);
+				else runs.push({ draft, points: [a, b] });
+			}
+			return runs.map((run): Feature => ({
 				type: 'Feature',
 				geometry: {
 					type: 'LineString',
-					coordinates: way.points.map((point) => [point.lon, point.lat])
+					coordinates: run.points.map((point) => [point.lon, point.lat])
 				},
-				properties: { id: way.id, color: way.color }
+				properties: { id: way.id, color: way.color, draft: run.draft }
 			}));
+		});
 		if (!map || !ready) return;
 		(map.getSource(WAYS) as GeoJSONSource | undefined)?.setData({
 			type: 'FeatureCollection',
@@ -847,11 +891,28 @@
 					DOT_CHOSEN_COLOR,
 					apart,
 					DOT_APART_COLOR,
+					// Not confirmed yet: hollow, in its color.
+					['==', ['get', 'draft'], 1],
+					'#ffffff',
 					['coalesce', ['get', 'color'], DOT_COLOR]
 				],
 				'circle-radius': ['step', ['coalesce', ['get', 'point_count'], 1], 6, 2, 13, 50, 17],
-				'circle-stroke-color': ['case', ['==', ['get', 'placed'], 1], DOT_PLACED_RING, '#ffffff'],
-				'circle-stroke-width': ['case', ['==', ['get', 'placed'], 1], 3, 2]
+				'circle-stroke-color': [
+					'case',
+					['==', ['get', 'draft'], 1],
+					['coalesce', ['get', 'color'], DOT_COLOR],
+					['==', ['get', 'placed'], 1],
+					DOT_PLACED_RING,
+					'#ffffff'
+				],
+				'circle-stroke-width': [
+					'case',
+					['==', ['get', 'draft'], 1],
+					3.5,
+					['==', ['get', 'placed'], 1],
+					3,
+					2
+				]
 			}
 		});
 		// The numbers take a font of the style itself: a style has only the fonts it names.
@@ -913,7 +974,8 @@
 				chosen: dot.chosen ? 1 : 0,
 				apart: dot.apart ? 1 : 0,
 				color: dot.color ?? null,
-				placed: dot.placed ? 1 : 0
+				placed: dot.placed ? 1 : 0,
+				draft: dot.draft ? 1 : 0
 			}
 		}));
 		if (!map || !ready) return;
@@ -1018,7 +1080,10 @@
 				.addTo(map);
 			pickedMarker.on('dragend', () => {
 				const at = pickedMarker?.getLngLat();
-				if (at) onpick({ lat: at.lat, lon: at.lng });
+				if (!at) return;
+				const point = { lat: at.lat, lon: at.lng };
+				if (ondragpin) ondragpin(point);
+				else onpick(point);
 			});
 		} else {
 			pickedMarker.setLngLat([picked.lon, picked.lat]);
@@ -1492,7 +1557,25 @@
 		class:with-logo={activeSource?.logo_url}
 		style:--_attrib-short={`'${shortAttribution(active)}'`}
 	>
-		<div class="map" bind:this={container}></div>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class="map"
+			bind:this={container}
+			ondragover={(event) => {
+				if (ondropasset && event.dataTransfer?.types.includes(ASSET_TYPE)) {
+					event.preventDefault();
+					event.dataTransfer.dropEffect = 'move';
+				}
+			}}
+			ondrop={(event) => {
+				const id = event.dataTransfer?.getData(ASSET_TYPE);
+				if (!ondropasset || !id || !map) return;
+				event.preventDefault();
+				const box = container.getBoundingClientRect();
+				const at = map.unproject([event.clientX - box.left, event.clientY - box.top]);
+				ondropasset(id, { lat: at.lat, lon: at.lng });
+			}}
+		></div>
 		{#if activeSource?.logo_url}
 			<!-- Required on the map by the free plan of MapTiler; loaded from MapTiler with its tiles. -->
 			<a class="logo" href="https://www.maptiler.com/" target="_blank" rel="noopener">

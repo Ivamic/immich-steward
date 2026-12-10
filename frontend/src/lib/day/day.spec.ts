@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
-import { carried, parseShift, scopeRange, shiftText } from './day.js';
+import { day } from '../../../e2e/day-data.js';
+import type { Day } from '#lib/api.js';
+import { carried, lanes, parseShift, scopeRange, shiftText, ways } from './day.js';
 
 describe('the shift of a clock', () => {
 	it('is typed as hours and minutes, with days and seconds if need be', () => {
@@ -57,5 +59,34 @@ describe('the shift of a clock', () => {
 		expect(stretched.valid_from).toBe('2024-05-13T23:50:00');
 		expect(stretched.valid_to).toBeNull();
 		expect(stretched.shift_s).toBe(600 - 20);
+	});
+});
+
+describe('places put on the map and not confirmed yet', () => {
+	const of = day as unknown as Day;
+
+	it('stand for the location of the photo in the way, marked', () => {
+		const moved = ways(of, new Map([['p2', { lat: 1, lon: 2 }]]));
+		const phone = moved.find((w) => w.key.endsWith('iPhone 15 Pro'))!;
+		expect(phone.points).toEqual([
+			{ lat: 38.71, lon: -9.14 },
+			{ lat: 1, lon: 2, draft: true }
+		]);
+	});
+
+	it('put a photo without a location on the way of its camera', () => {
+		const put = ways(of, new Map([['c1', { lat: 3, lon: 4 }]]));
+		const canon = put.find((w) => w.key.endsWith('Canon EOS 600D'))!;
+		expect(canon.points).toEqual([{ lat: 3, lon: 4, draft: true }]);
+	});
+
+	it('are drafts on the scale, with the count of the camera', () => {
+		const found = lanes(of, null, new Map(), (c) => c.label, undefined, new Set(['c1']));
+		const canon = found.find((l) => l.key.endsWith('Canon EOS 600D'))!;
+		expect(canon.count).toBe('0/2');
+		expect(canon.strokes.map((s) => [s.id, s.located, s.draft])).toEqual([
+			['c1', true, true],
+			['c2', false, false]
+		]);
 	});
 });

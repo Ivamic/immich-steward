@@ -24,8 +24,12 @@ between releases.
   shows all the photos of the day, those to place and those on the map, with where each
   location comes from (the camera, set in Steward, just now); a long press shows a photo large.
   The chosen photo and its buttons stay in view while the list scrolls, and the page fits the
-  window with the time scale. Choosing a photo keeps the zoom of the map. A photo with a
-  location gets a pin to drag elsewhere, then **Move here**. A calendar goes to a date: the days
+  window with the time scale. Choosing a photo keeps the zoom of the map. The cameras are listed
+  on the time scale: their circle shows or hides one, their name sets its clock, with how many of
+  its photos have a location ("10/100"). A photo is put on the map by dragging its pin, or its
+  tile from the list; the map holds still while a pin is there, and a click elsewhere lets the
+  photo go. Places put so are drafts, hollow on the map and dashed on the way and the scale,
+  until confirmed one by one or all at once; leaving the day with drafts asks first. A calendar goes to a date: the days
   with photos only, a dot on those with photos without a location.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day

@@ -56,7 +56,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	const date = $derived(page.params.date ?? '');
 	// The cameras left out ("owner id|camera"), in the address: they stay so from day to day.
@@ -68,7 +68,9 @@
 	let mapConfig = $state<MapConfig | null>(null);
 	let mapView = $state<MapView>();
 	let chosen = $state<string | null>(null);
-	let picked = $state<LatLon | null>(null);
+	// Places set on the map and not confirmed yet, by photo: written only when confirmed.
+	const drafts = new SvelteMap<string, { point: LatLon; mark: PlaceMark | null }>();
+	const draftPoints = $derived(new Map([...drafts].map(([id, d]) => [id, d.point])));
 	let fitted = $state(false);
 	// The camera whose clock is being set, and the shift tried on it (not set until applied).
 	let tuning = $state<string | null>(null);
@@ -77,6 +79,8 @@
 	let clockError = $state<string | null>(null);
 	// Leaving with a shift tried and not set: where to, once the user says what to do with it.
 	let leaving = $state<URL | null>(null);
+	// Or with places not confirmed.
+	let leavingDrafts = $state<URL | null>(null);
 	// The list beside the map: every photo of the day, those to place, or those on the map.
 	let listing = $state<'all' | 'place' | 'map'>('all');
 	// Placed on this page (on any day of it): marked so in the list.
@@ -100,8 +104,6 @@
 			.then((found) => {
 				if (token !== asked) return;
 				day = found;
-				const offered = found.suggestions.find((s) => s.asset_id === chosen);
-				if (offered) picked = { lat: offered.latitude, lon: offered.longitude };
 			})
 			.catch((e) => {
 				if (token === asked) error = errorMessage(e);
@@ -113,7 +115,7 @@
 		day = null;
 		error = null;
 		chosen = null;
-		picked = null;
+		drafts.clear();
 		fitted = false;
 		tuning = null;
 		trial = null;
@@ -243,11 +245,29 @@
 		});
 	}
 
-	beforeNavigate(({ cancel, to }) => {
-		if (!trial || !to) return;
-		cancel();
-		leaving = to.url;
+	beforeNavigate(({ cancel, to, type }) => {
+		if (!to) return;
+		if (trial) {
+			cancel();
+			leaving = to.url;
+			return;
+		}
+		// Cameras shown or hidden keep the page; another day or page leaves the places.
+		if (drafts.size && to.url.pathname !== page.url.pathname) {
+			cancel();
+			// Closing the tab: the browser asks itself (`onbeforeunload`).
+			if (type !== 'leave') leavingDrafts = to.url;
+		}
 	});
+
+	function leaveDrafts(how: 'confirm' | 'discard') {
+		const to = leavingDrafts;
+		if (how === 'confirm') confirmDrafts([...drafts.keys()]);
+		drafts.clear();
+		leavingDrafts = null;
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- where the app was going
+		if (to) goto(to);
+	}
 
 	async function leave(how: 'apply' | 'discard') {
 		const to = leaving;
@@ -301,19 +321,33 @@
 		};
 	});
 
+	/** Where the photo is on the map: its place not confirmed yet, or its location. */
+	function where(p: DayPhoto): LatLon | null {
+		const draft = drafts.get(p.asset_id);
+		if (draft) return draft.point;
+		return located(p) ? { lat: p.latitude!, lon: p.longitude! } : null;
+	}
+
 	const dots = $derived<MapDot[]>(
-		(day?.photos ?? []).filter(located).map((p) => ({
-			id: p.asset_id,
-			lat: p.latitude!,
-			lon: p.longitude!,
-			chosen: p.asset_id === chosen,
-			color: mapColors.get(cameraKey(p)),
-			placed: placed(p)
-		}))
+		(day?.photos ?? []).flatMap((p) => {
+			const at = where(p);
+			if (!at) return [];
+			return [
+				{
+					id: p.asset_id,
+					lat: at.lat,
+					lon: at.lon,
+					chosen: p.asset_id === chosen,
+					color: mapColors.get(cameraKey(p)),
+					placed: placed(p),
+					draft: drafts.has(p.asset_id)
+				}
+			];
+		})
 	);
 	const ways = $derived<MapWay[]>(
 		day
-			? waysOf(day).map((way) => ({
+			? waysOf(day, draftPoints).map((way) => ({
 					id: way.key,
 					color: mapColors.get(way.key) ?? '#888888',
 					points: way.points
@@ -323,7 +357,7 @@
 	const rings = $derived<MapRing[]>(
 		(day?.suggestions ?? []).flatMap((s) => {
 			const of = byId.get(s.asset_id);
-			if (!of || of.partner !== null || located(of)) return [];
+			if (!of || of.partner !== null || located(of) || drafts.has(s.asset_id)) return [];
 			return [
 				{
 					id: s.asset_id,
@@ -353,74 +387,101 @@
 		if (day && mapView) fit();
 	});
 
-	/** Chooses a photo; the map keeps its zoom and moves only when the photo is off it. A photo
-	 * of the account's own with a location gets the pin on it, to be dragged elsewhere. */
+	/** The pin of the chosen photo of the account's own, to drag: on its place not confirmed
+	 * yet, its location, or the point offered for it. The map is not dragged while it is there. */
+	const pin = $derived.by<LatLon | null>(() => {
+		if (!photo || photo.partner !== null) return null;
+		const at = where(photo);
+		if (at) return at;
+		return suggestion ? { lat: suggestion.latitude, lon: suggestion.longitude } : null;
+	});
+
+	/** Chooses a photo; the map keeps its zoom and moves only when the photo is off it. */
 	function choose(id: string) {
 		chosen = id;
 		const of = byId.get(id);
-		const offered = day?.suggestions.find((s) => s.asset_id === id);
-		picked = !of
-			? null
-			: located(of)
-				? of.partner === null
-					? { lat: of.latitude!, lon: of.longitude! }
-					: null
-				: offered
-					? { lat: offered.latitude, lon: offered.longitude }
-					: null;
-		if (picked) mapView?.reveal(picked);
-		else if (of && located(of)) mapView?.reveal({ lat: of.latitude!, lon: of.longitude! });
+		const at = pin ?? (of && located(of) ? { lat: of.latitude!, lon: of.longitude! } : null);
+		if (at) mapView?.reveal(at);
 	}
 
-	/** The chosen photo has a location, and the pin is elsewhere now. */
-	const moving = $derived(
-		photo !== null &&
-			located(photo) &&
-			picked !== null &&
-			(picked.lat !== photo.latitude || picked.lon !== photo.longitude)
-	);
-	const canPlace = $derived(
-		photo !== null && photo.partner === null && picked !== null && (!located(photo) || moving)
-	);
+	/** Puts the photo there on the map, not confirmed yet. */
+	function draft(id: string, point: LatLon) {
+		const of = byId.get(id);
+		if (!of || of.partner !== null) return;
+		drafts.set(id, { point, mark: drafts.get(id)?.mark ?? null });
+		chosen = id;
+	}
 
-	// How exact the place about to be set is (D-321): exact for each photo chosen.
-	let placeMark = $state<PlaceMark | null>(null);
+	// How exact the place offered for the chosen photo is (D-321): exact for each photo chosen.
+	let offeredMark = $state<PlaceMark | null>(null);
 	$effect(() => {
 		void chosen;
-		placeMark = null;
+		offeredMark = null;
 	});
 
-	function placeHere() {
-		if (!day || !photo || !picked) return;
-		saves.schedule(photo.asset_id, photo.file_name, picked, null, placeMark);
-		placedHere.add(photo.asset_id);
-		// Shown at once as it will be once sent; the next photo to place is chosen (a photo moved
-		// stays chosen).
-		const at = picked;
-		const moved = located(photo);
-		const next = places.find(
-			(p) => p.asset_id !== photo.asset_id && timeMs(p.time) > timeMs(photo.time)
-		);
-		const set = (p: DayPhoto): DayPhoto =>
-			p.asset_id === photo.asset_id
+	/** Saves the places (a few seconds to cancel, then undone in the history) and shows them at
+	 * once as they will be once sent. */
+	function write(places: { id: string; point: LatLon; mark: PlaceMark | null }[]) {
+		if (!day || !places.length) return;
+		const by = new Map(places.map((p) => [p.id, p]));
+		for (const { id, point, mark } of places) {
+			const of = byId.get(id);
+			if (!of || of.partner !== null) continue;
+			saves.schedule(id, of.file_name, point, null, mark);
+			placedHere.add(id);
+		}
+		const set = (p: DayPhoto): DayPhoto => {
+			const at = by.get(p.asset_id);
+			return at
 				? {
 						...p,
-						latitude: at.lat,
-						longitude: at.lon,
+						latitude: at.point.lat,
+						longitude: at.point.lon,
 						place: 'steward',
 						place_source: 'manual',
-						place_mark: placeMark
+						place_mark: at.mark
 					}
 				: p;
+		};
 		day.photos = day.photos.map(set);
 		day.rough = day.rough.map(set);
-		day.suggestions = day.suggestions.filter((s) => s.asset_id !== photo.asset_id);
-		if (moved) return;
+		day.suggestions = day.suggestions.filter((s) => !by.has(s.asset_id));
+	}
+
+	function confirmDrafts(ids: string[]) {
+		write(
+			ids.flatMap((id) => {
+				const d = drafts.get(id);
+				return d ? [{ id, point: d.point, mark: d.mark }] : [];
+			})
+		);
+		for (const id of ids) drafts.delete(id);
+	}
+
+	/** The point offered for the chosen photo, as it is; the next photo to place is chosen. */
+	function placeOffered() {
+		if (!photo || !suggestion) return;
+		const at = photo;
+		write([
+			{
+				id: at.asset_id,
+				point: { lat: suggestion.latitude, lon: suggestion.longitude },
+				mark: offeredMark
+			}
+		]);
+		const next = places.find((p) => p.asset_id !== at.asset_id && timeMs(p.time) > timeMs(at.time));
 		if (next) choose(next.asset_id);
-		else {
-			chosen = null;
-			picked = null;
-		}
+		else chosen = null;
+	}
+
+	/** A photo of the list taken by the mouse: dropped on the map, put there. */
+	function dragTile(event: DragEvent) {
+		const id = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-asset]')?.dataset
+			.asset;
+		const of = id ? byId.get(id) : undefined;
+		if (!event.dataTransfer || !of || of.partner !== null) return;
+		event.dataTransfer.setData('text/x-steward-asset', of.asset_id);
+		event.dataTransfer.effectAllowed = 'move';
 	}
 
 	function suggestionText(): string {
@@ -459,7 +520,8 @@
 		event.preventDefault();
 	}
 
-	function whereLabel(where: 'here' | 'steward' | 'camera' | null): string {
+	function whereLabel(where: 'draft' | 'here' | 'steward' | 'camera' | null): string {
+		if (where === 'draft') return m.day_where_draft();
 		if (where === 'here') return m.day_placed_here();
 		if (where === 'steward') return m.day_placed_steward();
 		return m.day_placed_camera();
@@ -526,51 +588,6 @@
 		{#if error}
 			<p class="error" role="alert">{error}</p>
 		{/if}
-		{#if day}
-			<ul class="cameras" aria-label={m.day_cameras()}>
-				{#each day.cameras as camera (cameraKey(camera))}
-					<li class="camera-item" class:camera-item--hidden={camera.hidden}>
-						<button
-							type="button"
-							class="eye st-iconbtn st-iconbtn--sm"
-							aria-pressed={camera.hidden}
-							title={camera.hidden ? m.day_camera_show() : m.day_camera_hide()}
-							aria-label={camera.hidden
-								? m.day_camera_show_named({ camera: cameraLabel(camera) })
-								: m.day_camera_hide_named({ camera: cameraLabel(camera) })}
-							disabled={trial !== null && cameraKey(trial) === cameraKey(camera)}
-							onclick={() => toggleHidden(camera)}
-						>
-							<Icon name={camera.hidden ? 'eye-off' : 'eye'} size={14} />
-						</button>
-						<button
-							type="button"
-							class="camera"
-							style:--_c={colors.get(cameraKey(camera))}
-							aria-pressed={tuning === cameraKey(camera)}
-							title={camera.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
-							disabled={camera.hidden || (trial !== null && cameraKey(trial) !== cameraKey(camera))}
-							onclick={() => tune(camera)}
-						>
-							<span class="swatch"></span>
-							<span>{cameraLabel(camera)}</span>
-							<span class="count">
-								{m.day_camera_count({
-									photos: String(camera.photos),
-									located: String(camera.located)
-								})}
-							</span>
-							<Icon name="clock" size={12} />
-							{#if camera.differs}
-								<span class="differs" title={m.day_differs_hint()}>
-									<Icon name="triangle-alert" size={12} />{m.day_differs()}
-								</span>
-							{/if}
-						</button>
-					</li>
-				{/each}
-			</ul>
-		{/if}
 	</header>
 
 	<div class="main">
@@ -582,11 +599,14 @@
 					styleUrlDark={mapConfig.style_url_dark}
 					sources={mapConfig.sources}
 					auto={mapConfig.auto}
-					current={photo && located(photo) ? { lat: photo.latitude!, lon: photo.longitude! } : null}
-					{picked}
-					onpick={(point) => {
-						if (photo && photo.partner === null) picked = point;
-					}}
+					current={photo && located(photo) && (photo.partner !== null || drafts.has(photo.asset_id))
+						? { lat: photo.latitude!, lon: photo.longitude! }
+						: null}
+					picked={pin}
+					onpick={() => (chosen = null)}
+					ondragpin={(point) => chosen && draft(chosen, point)}
+					lockPan={pin !== null}
+					ondropasset={draft}
 					{dots}
 					ondots={(ids) => choose(ids[0])}
 					{ways}
@@ -600,6 +620,22 @@
 
 		<aside class="side" aria-label={m.day_to_place()}>
 			{#if day}
+				{#if drafts.size}
+					<!-- Places set on the map and not confirmed: written only when confirmed. -->
+					<div class="drafts" role="status">
+						<span>{m.day_drafts({ count: String(drafts.size) })}</span>
+						<button
+							type="button"
+							class="st-btn st-btn--primary st-btn--sm"
+							onclick={() => confirmDrafts([...drafts.keys()])}
+						>
+							<Icon name="map-pin-check" size={14} />{m.day_drafts_confirm()}
+						</button>
+						<button type="button" class="st-btn st-btn--sm" onclick={() => drafts.clear()}>
+							{m.day_drafts_discard()}
+						</button>
+					</div>
+				{/if}
 				<div class="st-tabs list-tabs" role="tablist" aria-label={m.day_list()}>
 					<button
 						type="button"
@@ -629,29 +665,35 @@
 				<!-- Only the photos scroll: the tabs and the chosen photo stay in view. -->
 				<div class="list">
 					{#if listed.length}
-						<div class="tiles">
+						<!-- A tile is dragged onto the map to put the photo there. -->
+						<div class="tiles" ondragstart={dragTile} role="presentation">
 							{#each listed as p (p.asset_id)}
-								{@const where = placedHere.has(p.asset_id)
-									? 'here'
-									: placed(p)
-										? 'steward'
-										: located(p)
-											? 'camera'
-											: null}
+								{@const where = drafts.has(p.asset_id)
+									? 'draft'
+									: placedHere.has(p.asset_id)
+										? 'here'
+										: placed(p)
+											? 'steward'
+											: located(p)
+												? 'camera'
+												: null}
 								{#snippet mark()}
 									<span
 										class="st-tile-marker where"
-										class:where--set={where !== 'camera'}
+										class:where--set={where !== 'camera' && where !== 'draft'}
+										class:where--draft={where === 'draft'}
 										role="img"
 										aria-label={whereLabel(where)}
 										title={whereLabel(where)}
 									>
 										<Icon
-											name={where === 'here'
-												? 'check'
-												: where === 'steward'
-													? 'map-pin-check'
-													: 'map-pin'}
+											name={where === 'draft'
+												? 'map-pin'
+												: where === 'here'
+													? 'check'
+													: where === 'steward'
+														? 'map-pin-check'
+														: 'map-pin'}
 											size={14}
 											strokeWidth={2.25}
 										/>
@@ -713,6 +755,7 @@
 
 				{#if photo}
 					{@const camera = camerasByKey.get(cameraKey(photo))}
+					{@const pending = drafts.get(photo.asset_id)}
 					<section class="chosen" aria-label={photo.file_name}>
 						<h3>{photo.file_name}</h3>
 						<p>
@@ -736,29 +779,48 @@
 								})}
 							</p>
 						{/if}
-						{#if !located(photo)}
+						{#if pending}
+							<p class="draft-note">{m.day_draft_note()}</p>
+						{:else if !located(photo)}
 							<p>{suggestionText()}</p>
-							{#if photo.partner === null}
-								<p class="muted">{m.day_pick_hint()}</p>
-							{/if}
 						{/if}
-						{#if located(photo) && photo.partner === null}
+						{#if photo.partner === null && !pending}
 							<p class="muted">{m.day_move_hint()}</p>
 						{/if}
-						{#if photo.partner === null && (!located(photo) || moving)}
-							<PlacePrecision bind:mark={placeMark} small />
+						{#if pending}
+							<PlacePrecision
+								bind:mark={
+									() => pending.mark,
+									(mark) => drafts.set(photo.asset_id, { point: pending.point, mark })
+								}
+								small
+							/>
+						{:else if photo.partner === null && !located(photo) && suggestion}
+							<PlacePrecision bind:mark={offeredMark} small />
 						{/if}
 						<div class="actions">
-							{#if photo.partner === null}
+							{#if pending}
 								<button
 									type="button"
 									class="st-btn st-btn--primary st-btn--sm"
-									disabled={!canPlace}
-									onclick={placeHere}
+									onclick={() => confirmDrafts([photo.asset_id])}
 								>
-									<Icon name="map-pin-check" size={14} />{located(photo)
-										? m.day_move_here()
-										: m.day_place_here()}
+									<Icon name="map-pin-check" size={14} />{m.day_draft_confirm()}
+								</button>
+								<button
+									type="button"
+									class="st-btn st-btn--sm"
+									onclick={() => drafts.delete(photo.asset_id)}
+								>
+									{m.day_draft_discard()}
+								</button>
+							{:else if photo.partner === null && !located(photo) && suggestion}
+								<button
+									type="button"
+									class="st-btn st-btn--primary st-btn--sm"
+									onclick={placeOffered}
+								>
+									<Icon name="map-pin-check" size={14} />{m.day_place_here()}
 								</button>
 							{/if}
 							{#if photo.partner === null}
@@ -840,11 +902,31 @@
 					to={scale.to}
 					dayFrom={scale.dayFrom}
 					dayTo={scale.dayTo}
-					lanes={lanes(day, chosen, colors, cameraLabel, (step) =>
-						m.day_cut_mark({ step: formatDuration(Math.abs(step)) })
+					lanes={lanes(
+						day,
+						chosen,
+						colors,
+						cameraLabel,
+						(step) => m.day_cut_mark({ step: formatDuration(Math.abs(step)) }),
+						new Set(drafts.keys()),
+						(camera) =>
+							m.day_camera_count({
+								photos: String(camera.photos),
+								located: String(camera.located)
+							})
 					)}
 					light={scale.light}
 					onselect={choose}
+					ontoggle={(key) => {
+						const camera = camerasByKey.get(key);
+						if (camera) toggleHidden(camera);
+					}}
+					ontune={(key) => {
+						const camera = camerasByKey.get(key);
+						if (camera) tune(camera);
+					}}
+					{tuning}
+					locked={trial ? cameraKey(trial) : null}
 				/>
 			{:else}
 				<p class="muted">{m.day_empty()}</p>
@@ -855,6 +937,27 @@
 
 {#if peek}
 	<PhotoPeek item={peek} onclose={() => (peek = null)} />
+{/if}
+
+{#if leavingDrafts}
+	<Dialog
+		title={m.day_drafts_leave_title({ count: String(drafts.size) })}
+		icon="triangle-alert"
+		onclose={() => (leavingDrafts = null)}
+	>
+		<p>{m.day_drafts_leave()}</p>
+		{#snippet footer()}
+			<button type="button" class="st-btn st-btn--secondary" onclick={() => (leavingDrafts = null)}>
+				{m.day_leave_stay()}
+			</button>
+			<button type="button" class="st-btn" onclick={() => leaveDrafts('discard')}>
+				{m.day_drafts_discard()}
+			</button>
+			<button type="button" class="st-btn st-btn--primary" onclick={() => leaveDrafts('confirm')}>
+				{m.day_drafts_confirm()}
+			</button>
+		{/snippet}
+	</Dialog>
 {/if}
 
 {#if leaving && trial}
@@ -910,46 +1013,6 @@
 		font-size: var(--text-lg);
 		white-space: nowrap;
 	}
-	.cameras {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin: 0;
-		padding: 0;
-		list-style: none;
-		font-size: var(--text-sm);
-	}
-	.camera {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--space-1);
-		padding: 0.15rem 0.5rem;
-		border: 1px solid var(--color-border);
-		border-radius: 999px;
-		background: var(--color-surface);
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-	}
-	.camera:hover {
-		background: var(--color-surface-hover);
-	}
-	.camera[aria-pressed='true'] {
-		border-color: var(--_c);
-		box-shadow: inset 0 0 0 1px var(--_c);
-	}
-	.camera:disabled {
-		cursor: default;
-		opacity: 0.6;
-	}
-	.camera-item {
-		display: inline-flex;
-		align-items: center;
-	}
-	.camera-item--hidden .camera {
-		opacity: 0.45;
-		text-decoration: line-through;
-	}
 	.apart {
 		margin: var(--space-3) 0 var(--space-2);
 		font-size: var(--text-sm);
@@ -967,6 +1030,31 @@
 	}
 	.where--set {
 		color: var(--color-success-text);
+	}
+	.where--draft {
+		color: var(--color-warning-text);
+		outline: 1.5px dashed currentColor;
+		outline-offset: -1px;
+	}
+	.drafts {
+		display: flex;
+		flex: none;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-2);
+		border: 1px dashed var(--color-warning-text);
+		border-radius: var(--radius-md, 0.5rem);
+		font-size: var(--text-sm);
+	}
+	.drafts span {
+		margin-right: auto;
+	}
+	.draft-note {
+		color: var(--color-warning-text);
+	}
+	.list-tabs {
+		flex: none;
 	}
 	.carry {
 		display: flex;
@@ -997,15 +1085,8 @@
 		margin: 0;
 		color: var(--color-danger-text);
 	}
-	.count,
 	.muted {
 		color: var(--color-text-muted);
-	}
-	.differs {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-		color: var(--color-warning-text);
 	}
 	.main {
 		display: grid;

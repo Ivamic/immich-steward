@@ -86,9 +86,7 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	await expect(clock).not.toContainText('nothing is saved');
 });
 
-test('every photo is listed first; one with a location is moved, the list scrolls alone', async ({
-	page
-}) => {
+test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {
 		days: { latest: '2024-05-14', by: { '2024-05-14': day } }
@@ -104,9 +102,11 @@ test('every photo is listed first; one with a location is moved, the list scroll
 		.first()
 		.click();
 	const chosen = page.getByRole('region', { name: 'PHONE_1.HEIC' });
-	await expect(chosen).toContainText('Drag the pin or click the map to move the photo.');
-	// Until the pin is elsewhere, nothing to move.
-	await expect(chosen.getByRole('button', { name: 'Move here' })).toBeDisabled();
+	await expect(chosen).toContainText('Drag the pin, or drag a photo from the list onto the map.');
+	// Nothing to confirm until it is put elsewhere.
+	await expect(chosen.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+	// The cameras on the scale: with a location, of all.
+	await expect(page.locator('.timeline .count')).toHaveText(['2/2', '0/2']);
 
 	// The page fits the window: the scale is seen without scrolling.
 	await expect(page.getByRole('img', { name: 'Time scale of the day' })).toBeInViewport();

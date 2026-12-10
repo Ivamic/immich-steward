@@ -8,6 +8,7 @@
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
+	import Icon from '#lib/ui/Icon.svelte';
 	import type { Lane } from './day.js';
 	import type { LightSpan } from './sun.js';
 
@@ -18,7 +19,11 @@
 		dayTo,
 		lanes,
 		light = [],
-		onselect
+		onselect,
+		ontoggle = null,
+		ontune = null,
+		tuning = null,
+		locked = null
 	}: {
 		/** The whole scale, and the day itself in it (ms read as UTC). */
 		from: number;
@@ -28,6 +33,14 @@
 		lanes: Lane[];
 		light?: LightSpan[];
 		onselect: (id: string) => void;
+		/** The circle of a lane: the camera shown or left out of the day. */
+		ontoggle?: ((key: string) => void) | null;
+		/** The name of a lane: its clock set. */
+		ontune?: ((key: string) => void) | null;
+		/** The camera whose clock is being set. */
+		tuning?: string | null;
+		/** A shift is tried on this camera: the others wait, and it stays shown. */
+		locked?: string | null;
 	} = $props();
 
 	const LANE = 26;
@@ -87,10 +100,42 @@
 <div class="timeline">
 	<ul class="labels" style:padding-top="{AXIS}px">
 		{#each lanes as lane (lane.key)}
-			<li style:height="{LANE}px" style:--_c={lane.color}>
-				<span class="swatch"></span>
-				<span class="name" title={lane.label}>{lane.label}</span>
+			<li style:height="{LANE}px" style:--_c={lane.color} class:hidden={lane.hidden}>
+				{#if ontoggle}
+					<button
+						type="button"
+						class="swatch swatch--button"
+						class:swatch--off={lane.hidden}
+						aria-pressed={lane.hidden}
+						title={lane.hidden ? m.day_camera_show() : m.day_camera_hide()}
+						aria-label={lane.hidden
+							? m.day_camera_show_named({ camera: lane.label })
+							: m.day_camera_hide_named({ camera: lane.label })}
+						disabled={locked === lane.key}
+						onclick={() => ontoggle(lane.key)}
+					></button>
+				{:else}
+					<span class="swatch"></span>
+				{/if}
+				{#if ontune}
+					<button
+						type="button"
+						class="name name--button"
+						aria-pressed={tuning === lane.key}
+						title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
+						disabled={lane.hidden || (locked !== null && locked !== lane.key)}
+						onclick={() => ontune(lane.key)}>{lane.label}<Icon name="clock" size={11} /></button
+					>
+				{:else}
+					<span class="name" title={lane.label}>{lane.label}</span>
+				{/if}
+				{#if lane.count}<span class="count" title={lane.countTitle}>{lane.count}</span>{/if}
 				{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
+				{#if lane.differs}
+					<span class="differs" title={m.day_differs_hint()}>
+						<Icon name="triangle-alert" size={12} />
+					</span>
+				{/if}
 			</li>
 		{/each}
 	</ul>
@@ -138,6 +183,7 @@
 								<rect
 									class="mark"
 									class:mark--hollow={!stroke.located}
+									class:mark--draft={stroke.draft}
 									x={x(stroke.t) - (stroke.chosen ? 2 : 1.5)}
 									y={y + (stroke.chosen ? 3 : 6)}
 									width={stroke.chosen ? 4 : 3}
@@ -192,7 +238,7 @@
 	.timeline {
 		position: relative;
 		display: grid;
-		grid-template-columns: minmax(5rem, 11rem) 1fr;
+		grid-template-columns: minmax(8rem, 17rem) 1fr;
 		gap: var(--space-2);
 		user-select: none;
 	}
@@ -219,6 +265,65 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	/* Filled: the camera is shown; a ring: left out of the day. */
+	.swatch--button {
+		box-sizing: border-box;
+		width: 0.8rem;
+		height: 0.8rem;
+		min-width: 0;
+		min-height: 0;
+		padding: 0;
+		line-height: 0;
+		border: 2px solid var(--_c);
+		cursor: pointer;
+	}
+	.swatch--off {
+		background: transparent;
+	}
+	.swatch--button:disabled {
+		cursor: default;
+	}
+	.name--button {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.2rem;
+		min-width: 0;
+		padding: 0.05rem 0.3rem;
+		border: 1px solid transparent;
+		border-radius: var(--radius-sm, 4px);
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.name--button:hover:not(:disabled) {
+		background: var(--color-surface-hover);
+	}
+	.name--button[aria-pressed='true'] {
+		border-color: var(--_c);
+	}
+	.name--button :global(svg) {
+		flex: none;
+		color: var(--color-text-muted);
+	}
+	.name--button:disabled {
+		cursor: default;
+	}
+	.hidden .name,
+	.hidden .count {
+		opacity: 0.5;
+		text-decoration: line-through;
+	}
+	.count {
+		flex: none;
+		font-size: var(--text-xs);
+		color: var(--color-text-muted);
+		font-variant-numeric: tabular-nums;
+	}
+	.differs {
+		display: inline-flex;
+		color: var(--color-warning-text);
 	}
 	.badge {
 		flex: none;
@@ -272,6 +377,13 @@
 		fill: var(--color-surface);
 		stroke: var(--_c);
 		stroke-width: 1.2;
+	}
+	/* Set on the map, not confirmed yet. */
+	.mark--draft {
+		fill: var(--color-surface);
+		stroke: var(--_c);
+		stroke-width: 1.2;
+		stroke-dasharray: 2 1.5;
 	}
 	.placed {
 		fill: var(--color-text);

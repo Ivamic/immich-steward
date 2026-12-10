@@ -13,6 +13,8 @@ export interface MapDot {
 	color?: string;
 	/** Its location was set here, not by the camera (the Day): a dark ring around it. */
 	placed?: boolean;
+	/** Set on the map and not confirmed yet (the Day): hollow, in its color. */
+	draft?: boolean;
 }
 
 /** The way of a camera through a day (the Day, D-319): a line through its located photos. */
@@ -20,7 +22,8 @@ export interface MapWay {
 	id: string;
 	/** As `rgb()`: map layers take no CSS variables. */
 	color: string;
-	points: { lat: number; lon: number }[];
+	/** `draft`: set on the map and not confirmed yet; the line to and from it is dashed. */
+	points: { lat: number; lon: number; draft?: boolean }[];
 }
 
 /** A point offered for a photo without a location (the Day): a ring in the color of its camera. */

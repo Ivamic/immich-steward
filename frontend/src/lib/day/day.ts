@@ -12,6 +12,8 @@ export interface Stroke {
 	located: boolean;
 	/** The location was set in Steward, not by the camera. */
 	placed?: boolean;
+	/** Set on the map and not confirmed yet. */
+	draft?: boolean;
 	chosen: boolean;
 	title: string;
 }
@@ -21,6 +23,13 @@ export interface Lane {
 	label: string;
 	/** CSS color of the camera. */
 	color: string;
+	/** Left out of the day: no strokes, shown so in its label. */
+	hidden?: boolean;
+	/** "10/100": with a location, of all; and said in full, for its title. */
+	count?: string;
+	countTitle?: string;
+	/** Its photos are dated in two ways (the camera and the file differ). */
+	differs?: boolean;
 	/** After the label: the shift of its clock ("+1 h 7 min"). */
 	badge?: string | null;
 	strokes: Stroke[];
@@ -64,21 +73,28 @@ export function lanes(
 	chosen: string | null,
 	colors: Map<string, string>,
 	label: (camera: DayCamera) => string,
-	cutTitle: (stepS: number) => string = () => ''
+	cutTitle: (stepS: number) => string = () => '',
+	drafts: ReadonlySet<string> = new Set(),
+	count: (camera: DayCamera) => string = () => ''
 ): Lane[] {
 	const times = new Map(day.photos.map((p) => [p.asset_id, timeMs(p.time)]));
 	return day.cameras.map((camera) => ({
 		key: cameraKey(camera),
 		label: label(camera),
 		color: colors.get(cameraKey(camera)) ?? cameraColor(0),
+		hidden: camera.hidden,
+		count: `${camera.located}/${camera.photos}`,
+		countTitle: count(camera),
+		differs: camera.differs,
 		badge: shiftBadge(day, camera),
 		strokes: day.photos
 			.filter((p) => cameraKey(p) === cameraKey(camera))
 			.map((p) => ({
 				id: p.asset_id,
 				t: timeMs(p.time),
-				located: located(p),
+				located: located(p) || drafts.has(p.asset_id),
 				placed: placed(p),
+				draft: drafts.has(p.asset_id),
 				chosen: p.asset_id === chosen,
 				title: `${p.file_name} · ${p.time.slice(11, 16)}`
 			})),
@@ -88,13 +104,21 @@ export function lanes(
 	}));
 }
 
-/** The ways of the cameras: through their located photos, by time. */
-export function ways(day: Day): { key: string; points: { lat: number; lon: number }[] }[] {
+/** The ways of the cameras: through their located photos, by time; a place set on the map and
+ * not confirmed yet (`drafts`) stands for the photo's own, marked `draft`. */
+export function ways(
+	day: Day,
+	drafts: ReadonlyMap<string, { lat: number; lon: number }> = new Map()
+): { key: string; points: { lat: number; lon: number; draft?: boolean }[] }[] {
 	return day.cameras.map((camera) => ({
 		key: cameraKey(camera),
 		points: day.photos
-			.filter((p) => cameraKey(p) === cameraKey(camera) && located(p))
-			.map((p) => ({ lat: p.latitude!, lon: p.longitude! }))
+			.filter((p) => cameraKey(p) === cameraKey(camera))
+			.flatMap((p) => {
+				const draft = drafts.get(p.asset_id);
+				if (draft) return [{ lat: draft.lat, lon: draft.lon, draft: true }];
+				return located(p) ? [{ lat: p.latitude!, lon: p.longitude! }] : [];
+			})
 	}));
 }
 

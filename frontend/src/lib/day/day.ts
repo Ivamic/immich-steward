@@ -32,6 +32,8 @@ export interface Lane {
 	share?: number;
 	/** Its photos are dated in two ways (the camera and the file differ). */
 	differs?: boolean;
+	/** A partner's camera: whose. */
+	partner?: string | null;
 	/** After the label: the shift of its clock ("+1 h 7 min"). */
 	badge?: string | null;
 	strokes: Stroke[];
@@ -83,6 +85,7 @@ export function lanes(
 	return day.cameras.map((camera) => ({
 		key: cameraKey(camera),
 		label: label(camera),
+		partner: camera.partner ?? null,
 		color: colors.get(cameraKey(camera)) ?? cameraColor(0),
 		hidden: camera.hidden,
 		count: `${camera.located}/${camera.photos}`,

@@ -15,6 +15,7 @@ from steward import (
     embeddings,
     module_display,
     schedule,
+    time_fix,
     worker_queue,
     worker_refusals,
 )
@@ -482,3 +483,59 @@ async def rerun_failed(
         queued = await details.rerun_failed(db, account.id, settings, body.code)
         return RerunResult(queued=queued)
     return RerunResult(queued=await worker_queue.rerun_failed(db, account, module_id, body.code))
+
+
+class MovedPhotoOut(BaseModel):
+    id: UUID
+    file_name: str
+    # The clock of the camera, and the time Immich shows instead (moved to the zone of the place).
+    clock: datetime
+    shown: datetime
+    time_zone: str | None
+
+
+class MovedTimesOut(BaseModel):
+    count: int
+    # The latest of them.
+    photos: list[MovedPhotoOut]
+    # A job fixing them is queued or running; and what the last one did.
+    fixing: bool
+    last: dict[str, Any] | None
+
+
+@router.get("/moved-times")
+async def moved_times(account: CurrentAccount, db: DbDep) -> MovedTimesOut:
+    """The photos Immich shows moved from their camera clock (D-322): no zone of their own, and
+    a location set later. Fixed in Immich by `POST /moved-times/fix`."""
+    count, latest = await time_fix.moved(db, account.id)
+    jobs = list(
+        await db.scalars(
+            select(Job)
+            .where(Job.kind == time_fix.JOB_KIND, Job.account_id == account.id)
+            .order_by(Job.created_at.desc())
+            .limit(5)
+        )
+    )
+    done = next((j for j in jobs if j.status in ("done", "failed")), None)
+    return MovedTimesOut(
+        count=count,
+        photos=[
+            MovedPhotoOut(
+                id=a.id,
+                file_name=a.original_file_name,
+                clock=a.local_taken_at,
+                shown=a.immich_local_at,
+                time_zone=a.time_zone,
+            )
+            for a in latest
+        ],
+        fixing=any(j.status in ("queued", "running") for j in jobs),
+        last=done.progress | {"status": done.status, "error": done.error} if done else None,
+    )
+
+
+@router.post("/moved-times/fix", status_code=202)
+async def fix_moved_times(account: CurrentAccount, db: DbDep) -> dict[str, int]:
+    """Writes the date of the photos Immich moved, with the offset of their zone: Immich shows
+    their camera clock again (`time_fix`)."""
+    return {"queued": await time_fix.queue_moved(db, account.id)}

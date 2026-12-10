@@ -492,7 +492,14 @@ the time Immich shows ("in Immich 21:34 (Europe/Rome)"). To tell a moved photo f
 is right, Steward goes by what it saw of the photo before, by the time in the name of the file
 (`IMG_20221016_162144.jpg`), or by the date in the original file. That last one reads the first
 256 KB of the original, once for each such photo, and needs the API key permission
-`asset.download`; without it such a photo keeps the time Immich shows. Nothing is written to Immich.
+`asset.download`; without it such a photo keeps the time Immich shows.
+
+When Steward saves or undoes a location of such a photo, it waits for Immich to read the photo
+again and, if Immich moved its time, writes the date back: the clock of the camera with the offset
+Immich chose for the place (`19:34:43+02:00`). Immich then shows the clock again and knows the
+moment. A photo with a zone of its own, or one whose date was changed in Immich, is left alone.
+Photos Immich moved earlier are listed under **Status → Times moved by Immich**; **Fix in Immich**
+writes their dates the same way. Undoing a location keeps the date written.
 
 The albums are shown as labels: a click on one shows that album in the gallery, the cross takes
 the photo out of it (after asking; only in albums you may change). **Add to album** (or **A**)
@@ -783,6 +790,9 @@ phone the mark is on the menu button ☰).
   purple badge is counted in the background, once a day and for new photos as their vectors
   come; **Count similar photos again** does it for all photos now, e.g. after you set many
   locations.
+- **Times moved by Immich**: the photos whose time Immich moved to the zone of a location given
+  later, with the clock of the camera and what Immich
+  shows. **Fix in Immich** writes their dates back to the clock, with the offset of the place.
 - **Workers**: which [workers](workers.md) are connected and what each is doing now (waiting for
   jobs, downloading or loading a model, working). Its modules are switches: a module turned off
   is not given to that worker (e.g. GeoCLIP only on the computer with a graphics card), from its

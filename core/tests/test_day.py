@@ -580,7 +580,7 @@ def test_a_phone_that_changed_its_zone_lies_by_the_moment(
         "PHONE_2.HEIC": "13:00",
         "PHONE_3.HEIC": "14:00",
     }
-    assert [p["file_name"] for p in found["photos"]][0] == "PHONE_1.HEIC"
+    assert found["photos"][0]["file_name"] == "PHONE_1.HEIC"
     assert found["utc_offset_s"] == 3 * 3600
     timed = {c["label"]: c["timed"] for c in found["cameras"]}
     assert timed == {"Apple iPhone 15 Pro Max": True, "Canon EOS 600D": False}

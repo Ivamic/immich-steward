@@ -252,6 +252,11 @@ class ImmichClient:
         body = {"latitude": latitude, "longitude": longitude}
         await self._request("PUT", f"/assets/{asset_id}", json=body)
 
+    async def set_date(self, asset_id: UUID, value: str) -> None:
+        """Writes the date the photo was taken ("2023-04-22T19:34:43.500+02:00"): with an offset
+        Immich takes the zone from it."""
+        await self._request("PUT", f"/assets/{asset_id}", json={"dateTimeOriginal": value})
+
     async def set_locations(self, asset_ids: list[UUID], latitude: float, longitude: float) -> None:
         """Writes the same coordinates to several assets in one request."""
         body = {"ids": [str(i) for i in asset_ids], "latitude": latitude, "longitude": longitude}

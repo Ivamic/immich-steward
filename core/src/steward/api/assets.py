@@ -29,6 +29,7 @@ from steward import (
     module_display,
     partners,
     rotation,
+    time_fix,
     view_groups,
     worker_queue,
 )
@@ -1465,6 +1466,7 @@ async def set_location(
         await directions.keep(db, asset.id, d.heading, d.accuracy, d.source, d.source_ref)
         await db.commit()
     await details.after_location(db, [asset])
+    await time_fix.queue(db, [asset])
     return await _detail(db, account, asset, filters, settings)
 
 
@@ -1513,6 +1515,7 @@ async def undo_location(
     async with _immich(settings, factory, box, account, db, [asset]) as client:
         await locations.undo_last(db, client, asset, tag=settings.estimated_tag)
     await details.after_location(db, [asset])
+    await time_fix.queue(db, [asset])
     return await _detail(db, account, asset, filters, settings)
 
 

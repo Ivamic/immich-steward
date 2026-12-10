@@ -70,7 +70,21 @@ between releases.
   photo was moved is told by what Steward saw of it before, the time in the name of the file
   (`IMG_20221016_162144.jpg`), or the date in the original file, read from its first bytes when
   the API key has the optional `asset.download` permission; without it, a photo nothing else
-  tells about keeps the time Immich shows. Nothing is written to Immich.
+  tells about keeps the time Immich shows.
+- **The time stays put in Immich when Steward sets a location.** After a location is saved or
+  undone in Steward (the card, the chosen photos, the Day), Steward waits for Immich to read the
+  photo again; if Immich moved the time of a photo without a zone of its own, Steward writes its
+  date back as the clock of the camera with the offset Immich chose for the place
+  (`19:34:43+02:00`), so Immich shows 19:34 again and knows the moment. Photos with a zone of their
+  own, or whose date was changed in Immich, are left as they are. Photos Immich moved before are
+  listed under **Status → Times moved by Immich**, with **Fix in Immich** to put their clocks back
+  the same way.
+- **The time scale of the Day** keeps its hours in place while the cameras below scroll, so many
+  cameras no longer squeeze the map; the cameras can be ordered (by photos, by name, by the first
+  photo). The crosshair beside a camera (or Alt with a click on its circle) shows only that camera,
+  again all of them; **Show all** brings back the hidden ones. A zoomed scale moves sideways by
+  dragging, by Shift with the wheel or by the sideways wheel. The camera of a partner is marked
+  with their name.
 
 ## [0.18.0] - 2026-12-09
 

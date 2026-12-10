@@ -161,9 +161,19 @@
 		return params.size ? resolve(`/day/[date]?${params}`, { date: to }) : day;
 	}
 
-	function toggleHidden(camera: DayCamera) {
+	function toggleHidden(camera: DayCamera, only = false) {
 		const key = cameraKey(camera);
-		const hide = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+		const others = (day?.cameras ?? []).map(cameraKey).filter((k) => k !== key);
+		// Alone already: all again. A shift tried on another camera keeps that one shown.
+		const alone = others.every((k) => hidden.includes(k)) && !hidden.includes(key);
+		if (only && trial && cameraKey(trial) !== key) return;
+		const hide = only
+			? alone
+				? []
+				: others
+			: hidden.includes(key)
+				? hidden.filter((k) => k !== key)
+				: [...hidden, key];
 		if (tuning === key) tuning = null;
 		goto(dayHref(date, hide), { replace: true, reset: false });
 	}
@@ -369,7 +379,9 @@
 
 	/** A partner's camera: whose; null for the account's own. */
 	function partnerOf(camera: DayCamera): string | null {
-		return day?.photos.find((p) => cameraKey(p) === cameraKey(camera))?.partner ?? null;
+		return (
+			camera.partner ?? day?.photos.find((p) => cameraKey(p) === cameraKey(camera))?.partner ?? null
+		);
 	}
 
 	function cameraLabel(camera: DayCamera): string {
@@ -1053,7 +1065,8 @@
 						day,
 						chosen,
 						colors,
-						cameraLabel,
+						// A partner's camera is marked so on the scale, its owner said there.
+						(camera) => camera.label || m.device_unknown(),
 						(step) => m.day_cut_mark({ step: formatDuration(Math.abs(step)) }),
 						new Set(drafts.keys()),
 						(camera) =>
@@ -1064,10 +1077,11 @@
 					)}
 					light={scale.light}
 					onselect={choose}
-					ontoggle={(key) => {
+					ontoggle={(key, only) => {
 						const camera = camerasByKey.get(key);
-						if (camera) toggleHidden(camera);
+						if (camera) toggleHidden(camera, only);
 					}}
+					onshowall={() => goto(dayHref(date, []), { replace: true, reset: false })}
 					ontune={(key) => {
 						const camera = camerasByKey.get(key);
 						if (camera) tune(camera);
@@ -1250,10 +1264,8 @@
 	.scale {
 		display: grid;
 		gap: var(--space-2);
-		/* Many cameras: the scale scrolls, the map keeps its room. */
-		max-height: 40dvh;
-		overflow-x: hidden;
-		overflow-y: auto;
+		/* Many cameras scroll inside the scale, under its hours: the map keeps its room. */
+		--lanes-height: 30dvh;
 	}
 	.swatch {
 		width: 0.6rem;

@@ -5,6 +5,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import LibraryPanel from '#lib/LibraryPanel.svelte';
+	import MovedTimesPanel from '#lib/MovedTimesPanel.svelte';
 	import { serverStatus } from '#lib/serverStatus.svelte.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import WorkersPanel from '#lib/WorkersPanel.svelte';
@@ -129,6 +130,8 @@
 </section>
 
 <LibraryPanel />
+
+<MovedTimesPanel />
 
 <WorkersPanel />
 

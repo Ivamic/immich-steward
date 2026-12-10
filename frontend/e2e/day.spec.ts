@@ -192,6 +192,28 @@ test('a camera is hidden on the day, and stays so on the next', async ({ page })
 	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Canon\u001fCanon EOS 600D']);
 });
 
+test('only one camera is shown, then all again; the cameras in the order chosen', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const hidden: string[][] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, hidden }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.getByRole('button', { name: 'Only Canon EOS 600D' }).click();
+	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Apple\u001fiPhone 15 Pro']);
+	await page.getByRole('button', { name: 'Show all' }).click();
+	await expect.poll(() => hidden.at(-1)).toEqual([]);
+
+	const names = page.locator('.timeline .labels .name');
+	await expect(names).toHaveText(['Apple iPhone 15 Pro', 'Canon EOS 600D']);
+	await page.getByRole('combobox', { name: 'Order of the cameras' }).selectOption('first');
+	// The phone took the first photo of the day, the camera then: still so; by name the same.
+	await expect(names).toHaveText(['Apple iPhone 15 Pro', 'Canon EOS 600D']);
+});
+
 test('the date of a photo is marked rough in the card', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const photos = library();

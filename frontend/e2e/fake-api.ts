@@ -304,7 +304,16 @@ export async function fakeCore(
 			if (params.getAll('trying').length) days.tried?.push(params.getAll('trying'));
 			if (params.get('trying_from')) days.triedFrom?.push(params.get('trying_from')!);
 			days.hidden?.push(params.getAll('hide'));
-			return found ? json(route, found) : json(route, { code: 'not_found' }, 404);
+			if (!found) return json(route, { code: 'not_found' }, 404);
+			// The cameras left out are listed so, as the core does.
+			const hide = params.getAll('hide');
+			return json(route, {
+				...found,
+				cameras: found.cameras.map((c: { owner_id: string; camera: string }) => ({
+					...c,
+					hidden: hide.includes(`${c.owner_id}|${c.camera}`)
+				}))
+			});
 		}
 		if (days && path === '/api/clocks' && method === 'POST') {
 			days.set?.push(route.request().postDataJSON());

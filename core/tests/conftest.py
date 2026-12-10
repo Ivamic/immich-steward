@@ -5,7 +5,7 @@ import os
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -112,6 +112,10 @@ class FakeImmich:
     edit_thumbnails_late: bool = False
     # Immich's metadata job turns exactly (0, 0) into "no location".
     clears_null_island: bool = True
+    # As Immich takes a location (D-322): the zone of the place and its offset in seconds. A
+    # photo without a zone of its own is then moved to it, its clock taken for UTC.
+    zone_of_place: tuple[str, int] | None = None
+    date_writes: list[tuple[str, str]] = field(default_factory=list)
     # Smart search (CLIP): query -> asset ids, best first; off as with machine learning off.
     smart_results: dict[str, list[str]] = field(default_factory=dict)
     smart_search_on: bool = True
@@ -238,6 +242,9 @@ class FakeImmich:
             return _json({"message": "Not found"}, 400)
         if request.method == "PUT":
             body = json.loads(request.content)
+            if "dateTimeOriginal" in body and "latitude" not in body:
+                self._write_date(asset_id, body["dateTimeOriginal"])
+                return _json(asset)
             if not all(isinstance(body.get(k), (int, float)) for k in ("latitude", "longitude")):
                 return _json({"message": "Validation failed"}, 400)
             self.location_writes += 1
@@ -245,7 +252,34 @@ class FakeImmich:
             if self.clears_null_island and point == {"latitude": 0, "longitude": 0}:
                 point = {"latitude": None, "longitude": None}
             asset["exifInfo"] |= point
+            self._take_zone(asset)
         return _json(asset)
+
+    def _take_zone(self, asset: dict[str, Any]) -> None:
+        """A photo with a location and no zone of its file gets the zone of the place: shown at
+        its `dateTimeOriginal` in it."""
+        exif = asset["exifInfo"]
+        zone = exif.get("timeZone")
+        if self.zone_of_place is None or exif.get("latitude") is None:
+            return
+        if zone is not None and zone.startswith("UTC") and not exif.get("zoneWritten"):
+            return
+        name, offset_s = self.zone_of_place
+        taken = datetime.fromisoformat(exif["dateTimeOriginal"]).astimezone(UTC)
+        exif["timeZone"] = name
+        shown = taken.replace(tzinfo=None) + timedelta(seconds=offset_s)
+        asset["localDateTime"] = shown.isoformat(timespec="milliseconds") + "Z"
+
+    def _write_date(self, asset_id: str, value: str) -> None:
+        """A date with an offset: the moment it says, shown in the zone of the place."""
+        self.date_writes.append((asset_id, value))
+        asset = self.assets[asset_id]
+        given = datetime.fromisoformat(value)
+        exif = asset["exifInfo"]
+        exif["dateTimeOriginal"] = given.astimezone(UTC).isoformat()
+        exif["zoneWritten"] = True
+        asset["localDateTime"] = given.replace(tzinfo=None).isoformat(timespec="milliseconds") + "Z"
+        self._take_zone(asset)
 
     def _bulk_update(self, body: dict[str, Any]) -> httpx2.Response:
         """PUT /assets: Immich answers 204 and ignores ids it does not know."""
@@ -256,6 +290,7 @@ class FakeImmich:
         for asset_id in body["ids"]:
             if asset_id in self.assets:
                 self.assets[asset_id]["exifInfo"] |= point
+                self._take_zone(self.assets[asset_id])
         return httpx2.Response(204)
 
     def _upsert_tags(self, values: list[str]) -> httpx2.Response:
@@ -614,3 +649,11 @@ def fresh_pace() -> None:
     from steward import details
 
     details._pace["left"] = None
+
+
+@pytest.fixture(autouse=True)
+def quick_time_fix(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The fake Immich reads a photo again at once: no waiting for it (`time_fix`)."""
+    from steward import time_fix
+
+    monkeypatch.setattr(time_fix, "POLL_S", 0.0)

@@ -88,6 +88,8 @@ class DayCameraOut(BaseModel):
     # Its photos are laid by the moment they were taken (their zone is in their files): no
     # shift is needed to line it up.
     timed: bool = False
+    # A partner's camera: whose (D-269); None for the account's own.
+    partner: str | None = None
 
 
 class CutOut(BaseModel):
@@ -235,6 +237,7 @@ async def get_day(
                 differs=c.differs,
                 hidden=c.hidden,
                 timed=c.timed,
+                partner=found.partner_names.get(c.owner_id) if c.owner_id != account.id else None,
             )
             for c in found.cameras
         ],

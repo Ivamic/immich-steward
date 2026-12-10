@@ -27,6 +27,7 @@ from steward import (
     partners,
     rotation,
     similar_hints,
+    time_fix,
     updates,
     view_groups,
     worker_queue,
@@ -358,12 +359,44 @@ async def run_after_location(ctx: JobContext) -> dict[str, Any]:
     return result
 
 
+async def run_fix_times(ctx: JobContext) -> dict[str, Any]:
+    """The dates of the photos Immich moved from their camera clock, written with the offset of
+    their zone (`time_fix`, D-322): after a location Steward wrote or undid, or from the list of
+    the Status page."""
+    settings = ctx.settings
+    if settings.immich_url is None or settings.secret_key is None:
+        raise JobError("server_not_configured")
+    account = await ctx.db.get(Account, ctx.job.account_id)
+    if account is None:
+        raise JobError("account_not_found")
+    ids = [UUID(i) for i in ctx.job.payload.get("asset_ids") or []]
+    box = SecretBox(settings.secret_key.get_secret_value())
+    api_key = box.decrypt(account.api_key_encrypted)
+    try:
+        async with ctx.immich_factory(settings.immich_url, api_key) as client:
+            return await time_fix.fix(
+                ctx.db,
+                client,
+                account.id,
+                ids,
+                wait=bool(ctx.job.payload.get("wait")),
+                on_progress=ctx.report,
+            )
+    except ImmichAuthError as exc:
+        raise JobError("immich_invalid_api_key") from exc
+    except ImmichPermissionError as exc:
+        raise JobError("immich_missing_permissions") from exc
+    except ImmichUnreachableError as exc:
+        raise JobError("immich_unreachable") from exc
+
+
 HANDLERS: dict[str, JobHandler] = {
     SYNC: run_sync,
     ROTATE: run_rotate,
     SIMILAR_HINTS: run_similar_hints,
     view_groups.JOB_KIND: run_view_groups,
     details.AFTER_LOCATION: run_after_location,
+    time_fix.JOB_KIND: run_fix_times,
 }
 
 

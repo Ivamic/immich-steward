@@ -11,13 +11,15 @@ The photo's coordinates are restored at the end.
 
 import asyncio
 import os
-from datetime import timedelta
+from collections.abc import Callable
+from datetime import datetime, timedelta
 from uuid import UUID
 
 import pytest
 
-from steward import camera_clock
+from steward import camera_clock, time_fix
 from steward.immich import ImmichClient
+from steward.immich.models import ImmichAsset
 from steward.locations import CLEAR_ATTEMPTS, CLEAR_POLL_S
 
 URL = os.environ.get("STEWARD_TEST_IMMICH_URL")
@@ -63,6 +65,20 @@ def test_null_island_clears_location() -> None:
     asyncio.run(run())
 
 
+def _zoneless(item: ImmichAsset) -> bool:
+    """No location, and the clock shown as it is: no zone, or the "UTC+0" Immich leaves after a
+    date written without an offset (a photo once fixed, then put back)."""
+    exif = item.exif_info
+    return (
+        exif is not None
+        and exif.latitude is None
+        and exif.date_time_original is not None
+        and exif.time_zone in (None, "UTC", "UTC+0")
+        and camera_clock.naive_utc(exif.date_time_original)
+        == item.local_date_time.replace(tzinfo=None)
+    )
+
+
 def test_a_location_moves_a_photo_without_a_zone() -> None:
     """The rule of `steward.camera_clock` (D-322): a photo without a zone that gets a location
     gets the zone name of the place, its time moved by the offset there and its clock left in
@@ -74,8 +90,9 @@ def test_a_location_moves_a_photo_without_a_zone() -> None:
         async with ImmichClient(URL, API_KEY) as client:
             before = await client.asset(asset_id)
             exif = before.exif_info
-            if exif is None or exif.time_zone is not None or exif.latitude is not None:
+            if not _zoneless(before):
                 pytest.skip("the test photo has a zone or a location: needs one with neither")
+            assert exif is not None
             clock = before.local_date_time.replace(tzinfo=None)
             try:
                 await client.set_location(asset_id, 41.9028, 12.4964)  # Rome
@@ -98,5 +115,54 @@ def test_a_location_moves_a_photo_without_a_zone() -> None:
                     await asyncio.sleep(CLEAR_POLL_S)
                     if (await client.asset(asset_id)).local_date_time.replace(tzinfo=None) == clock:
                         break
+
+    asyncio.run(run())
+
+
+def test_a_date_with_the_offset_puts_the_clock_back() -> None:
+    """3a of D-322 (`steward.time_fix`): after the location, the date written with the offset
+    Immich took for the place; Immich shows the camera clock again, also after the location
+    moves within the zone. Put back at the end: no location, the date without an offset."""
+
+    async def run() -> None:
+        assert URL and API_KEY and ASSET_ID
+        asset_id = UUID(ASSET_ID)
+        async with ImmichClient(URL, API_KEY) as client:
+            before = await client.asset(asset_id)
+            if not _zoneless(before):
+                pytest.skip("the test photo has a zone or a location: needs one with neither")
+            clock = before.local_date_time.replace(tzinfo=None)
+
+            async def shown_after(check: Callable[[ImmichAsset], bool]) -> ImmichAsset:
+                item = await client.asset(asset_id)
+                for _ in range(CLEAR_ATTEMPTS):
+                    if check(item):
+                        break
+                    await asyncio.sleep(CLEAR_POLL_S)
+                    item = await client.asset(asset_id)
+                return item
+
+            def shown(item: ImmichAsset) -> datetime:
+                return item.local_date_time.replace(tzinfo=None)
+
+            try:
+                await client.set_location(asset_id, 41.9028, 12.4964)  # Rome
+                moved = await shown_after(lambda i: shown(i) != clock)
+                offset = shown(moved) - clock
+                assert offset in (timedelta(hours=1), timedelta(hours=2))
+
+                await client.set_date(asset_id, time_fix.date_text(clock, offset))
+                fixed = await shown_after(lambda i: shown(i) == clock)
+                assert shown(fixed) == clock
+                await client.set_location(asset_id, 45.4642, 9.19)  # Milan: the same zone
+                await asyncio.sleep(3)
+                assert shown(await client.asset(asset_id)) == clock
+            finally:
+                await client.set_location(asset_id, 0.0, 0.0)
+                await shown_after(
+                    lambda i: i.exif_info is not None and i.exif_info.latitude is None
+                )
+                await client.set_date(asset_id, clock.isoformat(timespec="milliseconds"))
+                await shown_after(_zoneless)
 
     asyncio.run(run())

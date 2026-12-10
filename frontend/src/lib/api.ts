@@ -1442,6 +1442,30 @@ export const getHealth = () => request<Health>('GET', '/api/health');
 export const getLibrary = () => request<Library>('GET', '/api/library');
 export const startSync = (full: boolean | null = null) =>
 	request<Job>('POST', '/api/library/sync', { full });
+/** A photo Immich shows moved from its camera clock (D-322). */
+export interface MovedPhoto {
+	id: string;
+	file_name: string;
+	/** The clock of the camera, and the time Immich shows instead; without a zone. */
+	clock: string;
+	shown: string;
+	time_zone: string | null;
+}
+
+export interface MovedTimes {
+	count: number;
+	/** The latest of them. */
+	photos: MovedPhoto[];
+	fixing: boolean;
+	/** The last fix: how many fixed, unchanged, failed; its status. */
+	last: Record<string, unknown> | null;
+}
+
+export const getMovedTimes = () => request<MovedTimes>('GET', '/api/library/moved-times');
+/** Writes their dates with the offset of their zone: Immich shows the camera clock again. */
+export const fixMovedTimes = () =>
+	request<{ queued: number }>('POST', '/api/library/moved-times/fix');
+
 /** Computes the badge "similar with a location" for all photos now, as the daily pass does. */
 export const startSimilarHints = () => request<Job>('POST', '/api/library/similar-hints');
 
@@ -1953,6 +1977,8 @@ export interface DayCamera {
 	hidden: boolean;
 	/** Its photos are laid by the moment they were taken (their zone is in their files). */
 	timed?: boolean;
+	/** A partner's camera: whose. */
+	partner?: string | null;
 }
 
 export interface DayCut {

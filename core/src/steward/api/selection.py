@@ -19,6 +19,7 @@ from steward import (
     partners,
     rotation,
     selection,
+    time_fix,
     view_groups,
 )
 from steward.api.assets import (
@@ -220,6 +221,7 @@ async def set_location(
     if written.batch_id is not None:
         located = await locations.batch_assets(db, account.id, written.batch_id)
         await details.after_location(db, located)
+        await time_fix.queue(db, located)
     return LocationWritten(
         batch_id=written.batch_id,
         written=written.written,
@@ -243,6 +245,7 @@ async def undo_location(
             db, client, account.id, body.batch_id, tag=settings.estimated_tag
         )
     await details.after_location(db, batch)
+    await time_fix.queue(db, batch)
     return BatchUndone(undone=undone.undone, changed=undone.changed, failed=undone.failed)
 
 

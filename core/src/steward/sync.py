@@ -12,7 +12,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 from uuid import UUID
 
-from sqlalchemy import Table, bindparam, delete, func, select, update
+from sqlalchemy import Table, bindparam, case, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -247,8 +247,12 @@ async def _upsert_assets(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
         statement.excluded.taken_at,
     )
     updated["clock_zone"] = zone
-    updated["local_taken_at"] = camera_clock.clock_column(
-        zone, statement.excluded.immich_local_at, statement.excluded.taken_at
+    # The clock Steward wrote the date of stays, whatever zone Immich shows it in now.
+    updated["local_taken_at"] = case(
+        (zone == camera_clock.WRITTEN, table.c.local_taken_at),
+        else_=camera_clock.clock_column(
+            zone, statement.excluded.immich_local_at, statement.excluded.taken_at
+        ),
     )
     await db.execute(
         statement.on_conflict_do_update(index_elements=["account_id", "immich_id"], set_=updated)

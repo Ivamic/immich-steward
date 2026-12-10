@@ -21,8 +21,11 @@ between releases.
   evening before and the morning after included, night and twilight behind it as the sun was
   where the photos were. Arrows go to the days next to it (with Shift: the days with photos
   without a location). A camera can be hidden to work with the others; the list beside the map
-  shows all the photos of the day too, with where each location comes from (the camera, set in
-  Steward, just now); a long press shows a photo large. A calendar goes to a date: the days
+  shows all the photos of the day, those to place and those on the map, with where each
+  location comes from (the camera, set in Steward, just now); a long press shows a photo large.
+  The chosen photo and its buttons stay in view while the list scrolls, and the page fits the
+  window with the time scale. Choosing a photo keeps the zoom of the map. A photo with a
+  location gets a pin to drag elsewhere, then **Move here**. A calendar goes to a date: the days
   with photos only, a dot on those with photos without a location.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day

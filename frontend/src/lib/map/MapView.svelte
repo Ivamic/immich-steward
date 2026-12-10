@@ -294,6 +294,13 @@
 		map?.easeTo({ center: [point.lon, point.lat], zoom, duration: 500 });
 	}
 
+	/** Brings the point into view at the zoom the user chose: moved to only when it is off the
+	 * map. */
+	export function reveal(point: LatLon) {
+		if (!map || map.getBounds().contains([point.lon, point.lat])) return;
+		map.easeTo({ center: [point.lon, point.lat], duration: 500 });
+	}
+
 	/** Longitude within -180…180. */
 	const wrapped = (lon: number) => ((((lon + 180) % 360) + 360) % 360) - 180;
 

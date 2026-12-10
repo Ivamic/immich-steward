@@ -86,6 +86,35 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	await expect(clock).not.toContainText('nothing is saved');
 });
 
+test('every photo is listed first; one with a location is moved, the list scrolls alone', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1366, height: 768 });
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day } }
+	});
+	await page.goto('/day/2024-05-14');
+
+	const tabs = page.getByRole('tablist', { name: 'Photos of the day' });
+	await expect(tabs.getByRole('tab')).toHaveText(['All4', 'To place2', 'On the map2']);
+	await expect(tabs.getByRole('tab', { name: /All/ })).toHaveAttribute('aria-selected', 'true');
+
+	await page
+		.getByTitle(/^PHONE_1\.HEIC/)
+		.first()
+		.click();
+	const chosen = page.getByRole('region', { name: 'PHONE_1.HEIC' });
+	await expect(chosen).toContainText('Drag the pin or click the map to move the photo.');
+	// Until the pin is elsewhere, nothing to move.
+	await expect(chosen.getByRole('button', { name: 'Move here' })).toBeDisabled();
+
+	// The page fits the window: the scale is seen without scrolling.
+	await expect(page.getByRole('img', { name: 'Time scale of the day' })).toBeInViewport();
+	expect(await page.evaluate(() => document.scrollingElement!.scrollHeight)).toBeLessThanOrEqual(
+		768
+	);
+});
+
 test('the Day opens from a day of the gallery and from the card', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const photos = library();

@@ -77,8 +77,8 @@
 	let clockError = $state<string | null>(null);
 	// Leaving with a shift tried and not set: where to, once the user says what to do with it.
 	let leaving = $state<URL | null>(null);
-	// The list beside the map: the photos to place, or every photo of the day.
-	let listing = $state<'place' | 'all'>('place');
+	// The list beside the map: every photo of the day, those to place, or those on the map.
+	let listing = $state<'all' | 'place' | 'map'>('all');
 	// Placed on this page (on any day of it): marked so in the list.
 	const placedHere = new SvelteSet<string>();
 	let peek = $state<AssetItem | null>(null);
@@ -273,7 +273,8 @@
 	);
 	const places = $derived(day ? toPlace(day) : []);
 	const everyPhoto = $derived((day?.photos ?? []).filter((p) => !p.overlap));
-	const listed = $derived(listing === 'place' ? places : everyPhoto);
+	const onMap = $derived(everyPhoto.filter(located));
+	const listed = $derived(listing === 'place' ? places : listing === 'map' ? onMap : everyPhoto);
 
 	/** A partner's camera: whose; null for the account's own. */
 	function partnerOf(camera: DayCamera): string | null {
@@ -352,18 +353,34 @@
 		if (day && mapView) fit();
 	});
 
+	/** Chooses a photo; the map keeps its zoom and moves only when the photo is off it. A photo
+	 * of the account's own with a location gets the pin on it, to be dragged elsewhere. */
 	function choose(id: string) {
 		chosen = id;
 		const of = byId.get(id);
 		const offered = day?.suggestions.find((s) => s.asset_id === id);
-		picked =
-			of && !located(of) && offered ? { lat: offered.latitude, lon: offered.longitude } : null;
-		if (picked) mapView?.easeTo(picked, 15);
-		else if (of && located(of)) mapView?.easeTo({ lat: of.latitude!, lon: of.longitude! }, 15);
+		picked = !of
+			? null
+			: located(of)
+				? of.partner === null
+					? { lat: of.latitude!, lon: of.longitude! }
+					: null
+				: offered
+					? { lat: offered.latitude, lon: offered.longitude }
+					: null;
+		if (picked) mapView?.reveal(picked);
+		else if (of && located(of)) mapView?.reveal({ lat: of.latitude!, lon: of.longitude! });
 	}
 
+	/** The chosen photo has a location, and the pin is elsewhere now. */
+	const moving = $derived(
+		photo !== null &&
+			located(photo) &&
+			picked !== null &&
+			(picked.lat !== photo.latitude || picked.lon !== photo.longitude)
+	);
 	const canPlace = $derived(
-		photo !== null && !located(photo) && photo.partner === null && picked !== null
+		photo !== null && photo.partner === null && picked !== null && (!located(photo) || moving)
 	);
 
 	// How exact the place about to be set is (D-321): exact for each photo chosen.
@@ -377,8 +394,10 @@
 		if (!day || !photo || !picked) return;
 		saves.schedule(photo.asset_id, photo.file_name, picked, null, placeMark);
 		placedHere.add(photo.asset_id);
-		// Shown at once as it will be once sent; the next photo to place is chosen.
+		// Shown at once as it will be once sent; the next photo to place is chosen (a photo moved
+		// stays chosen).
 		const at = picked;
+		const moved = located(photo);
 		const next = places.find(
 			(p) => p.asset_id !== photo.asset_id && timeMs(p.time) > timeMs(photo.time)
 		);
@@ -396,6 +415,7 @@
 		day.photos = day.photos.map(set);
 		day.rough = day.rough.map(set);
 		day.suggestions = day.suggestions.filter((s) => s.asset_id !== photo.asset_id);
+		if (moved) return;
 		if (next) choose(next.asset_id);
 		else {
 			chosen = null;
@@ -565,7 +585,7 @@
 					current={photo && located(photo) ? { lat: photo.latitude!, lon: photo.longitude! } : null}
 					{picked}
 					onpick={(point) => {
-						if (photo && !located(photo) && photo.partner === null) picked = point;
+						if (photo && photo.partner === null) picked = point;
 					}}
 					{dots}
 					ondots={(ids) => choose(ids[0])}
@@ -584,6 +604,14 @@
 					<button
 						type="button"
 						role="tab"
+						aria-selected={listing === 'all'}
+						onclick={() => (listing = 'all')}
+					>
+						{m.day_list_all()}<span class="st-tabs__count">{everyPhoto.length}</span>
+					</button>
+					<button
+						type="button"
+						role="tab"
 						aria-selected={listing === 'place'}
 						onclick={() => (listing = 'place')}
 					>
@@ -592,89 +620,96 @@
 					<button
 						type="button"
 						role="tab"
-						aria-selected={listing === 'all'}
-						onclick={() => (listing = 'all')}
+						aria-selected={listing === 'map'}
+						onclick={() => (listing = 'map')}
 					>
-						{m.day_list_all()}<span class="st-tabs__count">{everyPhoto.length}</span>
+						{m.day_list_map()}<span class="st-tabs__count">{onMap.length}</span>
 					</button>
 				</div>
-				{#if listed.length}
-					<div class="tiles">
-						{#each listed as p (p.asset_id)}
-							{@const where = placedHere.has(p.asset_id)
-								? 'here'
-								: placed(p)
-									? 'steward'
-									: located(p)
-										? 'camera'
-										: null}
-							{#snippet mark()}
-								<span
-									class="st-tile-marker where"
-									class:where--set={where !== 'camera'}
-									role="img"
-									aria-label={whereLabel(where)}
-									title={whereLabel(where)}
-								>
-									<Icon
-										name={where === 'here'
-											? 'check'
-											: where === 'steward'
-												? 'map-pin-check'
-												: 'map-pin'}
-										size={14}
-										strokeWidth={2.25}
-									/>
-								</span>
-							{/snippet}
-							<PhotoTile
-								item={p.item}
-								side={72}
-								href={cardHref(p.asset_id)}
-								chosen={p.asset_id === chosen}
-								title={`${p.file_name} · ${time(p)}`}
-								hints={located(p) ? [] : hintsOf(p.item, 15)}
-								state={where ? mark : undefined}
-								onpeek={() => (peek = p.item)}
-								onclick={(event) => {
-									if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-									event.preventDefault();
-									choose(p.asset_id);
-								}}
-							/>
-						{/each}
-					</div>
-				{:else}
-					<p class="muted">
-						{listing === 'place' ? m.day_to_place_none() : m.day_empty()}
-					</p>
-				{/if}
-				{#if day.rough.length}
-					<!-- Right only to the day (D-320): of the day, at no time of it. -->
-					<h3 class="apart" title={m.day_rough_hint()}>
-						{m.day_rough({ count: String(day.rough.length) })}
-					</h3>
-					<div class="tiles">
-						{#each day.rough as p (p.asset_id)}
-							<PhotoTile
-								item={p.item}
-								side={72}
-								href={cardHref(p.asset_id)}
-								chosen={p.asset_id === chosen}
-								title={p.file_name}
-								onpeek={() => (peek = p.item)}
-								onclick={(event) => {
-									if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-									event.preventDefault();
-									choose(p.asset_id);
-								}}
-							/>
-						{/each}
-					</div>
-				{/if}
-				{#if day.undated}
-					<p class="muted undated">{m.day_undated({ count: String(day.undated) })}</p>
-				{/if}
+				<!-- Only the photos scroll: the tabs and the chosen photo stay in view. -->
+				<div class="list">
+					{#if listed.length}
+						<div class="tiles">
+							{#each listed as p (p.asset_id)}
+								{@const where = placedHere.has(p.asset_id)
+									? 'here'
+									: placed(p)
+										? 'steward'
+										: located(p)
+											? 'camera'
+											: null}
+								{#snippet mark()}
+									<span
+										class="st-tile-marker where"
+										class:where--set={where !== 'camera'}
+										role="img"
+										aria-label={whereLabel(where)}
+										title={whereLabel(where)}
+									>
+										<Icon
+											name={where === 'here'
+												? 'check'
+												: where === 'steward'
+													? 'map-pin-check'
+													: 'map-pin'}
+											size={14}
+											strokeWidth={2.25}
+										/>
+									</span>
+								{/snippet}
+								<PhotoTile
+									item={p.item}
+									side={72}
+									href={cardHref(p.asset_id)}
+									chosen={p.asset_id === chosen}
+									title={`${p.file_name} · ${time(p)}`}
+									hints={located(p) ? [] : hintsOf(p.item, 15)}
+									state={where ? mark : undefined}
+									onpeek={() => (peek = p.item)}
+									onclick={(event) => {
+										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+										event.preventDefault();
+										choose(p.asset_id);
+									}}
+								/>
+							{/each}
+						</div>
+					{:else}
+						<p class="muted">
+							{listing === 'place'
+								? m.day_to_place_none()
+								: listing === 'map'
+									? m.day_on_map_none()
+									: m.day_empty()}
+						</p>
+					{/if}
+					{#if day.rough.length}
+						<!-- Right only to the day (D-320): of the day, at no time of it. -->
+						<h3 class="apart" title={m.day_rough_hint()}>
+							{m.day_rough({ count: String(day.rough.length) })}
+						</h3>
+						<div class="tiles">
+							{#each day.rough as p (p.asset_id)}
+								<PhotoTile
+									item={p.item}
+									side={72}
+									href={cardHref(p.asset_id)}
+									chosen={p.asset_id === chosen}
+									title={p.file_name}
+									onpeek={() => (peek = p.item)}
+									onclick={(event) => {
+										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+										event.preventDefault();
+										choose(p.asset_id);
+									}}
+								/>
+							{/each}
+						</div>
+					{/if}
+					{#if day.undated}
+						<p class="muted undated">{m.day_undated({ count: String(day.undated) })}</p>
+					{/if}
+				</div>
 
 				{#if photo}
 					{@const camera = camerasByKey.get(cameraKey(photo))}
@@ -707,18 +742,23 @@
 								<p class="muted">{m.day_pick_hint()}</p>
 							{/if}
 						{/if}
-						{#if !located(photo) && photo.partner === null}
+						{#if located(photo) && photo.partner === null}
+							<p class="muted">{m.day_move_hint()}</p>
+						{/if}
+						{#if photo.partner === null && (!located(photo) || moving)}
 							<PlacePrecision bind:mark={placeMark} small />
 						{/if}
 						<div class="actions">
-							{#if !located(photo) && photo.partner === null}
+							{#if photo.partner === null}
 								<button
 									type="button"
 									class="st-btn st-btn--primary st-btn--sm"
 									disabled={!canPlace}
 									onclick={placeHere}
 								>
-									<Icon name="map-pin-check" size={14} />{m.day_place_here()}
+									<Icon name="map-pin-check" size={14} />{located(photo)
+										? m.day_move_here()
+										: m.day_place_here()}
 								</button>
 							{/if}
 							{#if photo.partner === null}
@@ -850,8 +890,8 @@
 		display: grid;
 		grid-template-rows: auto 1fr auto;
 		gap: var(--space-3);
-		height: calc(100dvh - var(--header-height));
-		padding: var(--space-3);
+		/* Within the padding of the page: the scale stays in view without scrolling. */
+		height: calc(100dvh - var(--header-height) - var(--border-width) - 2 * var(--space-6));
 		box-sizing: border-box;
 	}
 	.head {
@@ -942,7 +982,10 @@
 	.scale {
 		display: grid;
 		gap: var(--space-2);
+		/* Many cameras: the scale scrolls, the map keeps its room. */
+		max-height: 40dvh;
 		overflow-x: hidden;
+		overflow-y: auto;
 	}
 	.swatch {
 		width: 0.6rem;
@@ -972,13 +1015,21 @@
 	}
 	.map {
 		position: relative;
-		min-height: 16rem;
+		min-height: 10rem;
 		border-radius: var(--radius-md, 0.5rem);
 		overflow: hidden;
 	}
 	.side {
-		overflow: auto;
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-2);
 		min-height: 0;
+		overflow: hidden;
+	}
+	.list {
+		flex: 1 1 auto;
+		min-height: 4rem;
+		overflow: auto;
 	}
 	.tiles {
 		display: grid;
@@ -986,7 +1037,9 @@
 		gap: var(--space-1);
 	}
 	.chosen {
-		margin-top: var(--space-3);
+		flex: 0 0 auto;
+		max-height: 60%;
+		overflow: auto;
 		padding-top: var(--space-3);
 		border-top: 1px solid var(--color-border);
 	}
@@ -1031,6 +1084,14 @@
 		.side {
 			order: 3;
 			overflow: visible;
+		}
+		.list,
+		.chosen {
+			overflow: visible;
+			max-height: none;
+		}
+		.scale {
+			max-height: none;
 		}
 	}
 </style>

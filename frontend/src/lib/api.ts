@@ -572,6 +572,9 @@ export interface NeighborEvidence {
 	/** Suggestions for several chosen photos: the chosen photo it is a neighbor of. */
 	photo_id?: string;
 	local_taken_at?: string;
+	/** Time neighbors: how far off its camera's clock is, as the account set it (D-319); already
+	 * in `delta_s` and `local_taken_at`. */
+	shift_s?: number;
 }
 
 export interface Candidate {
@@ -625,6 +628,9 @@ export interface ModuleSuggestions {
 	cameras: CameraCount[];
 	/** Why there are no candidates (e.g. "scanner"). */
 	note: string | null;
+	/** Time neighbors: how far off the clock of the photo's camera is, as the account set it
+	 * (D-319). */
+	shift_s?: number;
 	/** ready: computed now (core modules); the others describe the latest run of a worker module. */
 	status: ModuleStatus;
 	/** Run by workers: can be started (again) from the card. */

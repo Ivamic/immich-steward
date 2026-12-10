@@ -1,0 +1,484 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The Day on the map (D-319): the photos of all the cameras of one day, laid on one time.
+
+A day is taken with the evening before and the morning after (`OVERLAP`): nights go on from the
+evening (`_dev/34-day-on-map.md`, 4c: nine night photos in ten had one of the same camera within
+the hour before). The time of a photo is the clock of its camera plus the shift the account set
+for it (`steward.clocks`). The photos with a location lay the way of the day; a photo without one
+gets a point on that way by its time, as "Nearby in time" gives it, but with every camera lined up.
+
+Also here, from what the measure found:
+- copies of one file with the time moved by whole hours (or not at all) are one photo: the copy
+  with a location stands for them (1.5 thousand photos of a real library had such a copy);
+- a camera without a shift on the day, with one on a day near it, is offered that shift, with a
+  word if the camera took nothing for days before (a camera left on a shelf loses its time);
+- the clock of a camera set back within the day shows as the file numbers going on while the time
+  goes back: offered as a place to cut the period, unless the same step repeats (mixed copies).
+
+Nothing is saved here: the shifts are set through `steward.clocks`, the places as always.
+"""
+
+import itertools
+import re
+import uuid
+from collections import defaultdict
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+
+from sqlalchemy import ColumnElement, Select, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from steward import clocks, partners
+from steward.clocks import Clocks, Period
+from steward.models import Asset, LocationChange
+from steward.modules.time_neighbors import (
+    BASE_RADIUS_M,
+    MAX_RADIUS_M,
+    MAX_SPEED_M_S,
+    SPEED_M_S,
+    camera_label,
+    camera_value,
+    distance_m,
+    is_scanner,
+)
+
+OVERLAP = timedelta(hours=3)
+# The most photos a day gives (the overlap included).
+MOST = 3000
+# Copies of one file: the same time (within this), or whole hours apart, up to COPY_MOST.
+COPY_SLACK = timedelta(minutes=2)
+COPY_MOST = timedelta(hours=14)
+# A point on the way is offered up to this far in time from a photo with a location.
+MOST_GAP = timedelta(hours=6)
+# A shift of a day this near is offered for a day without one.
+CARRY_DAYS = 30
+# A camera that took nothing for longer than this before the day (after it, for a shift of a
+# later day) may have lost its time in between: the shift is offered with a word of it.
+IDLE_DAYS = 2
+# The file numbers go on, the time goes back more than this: the clock was set back.
+STEP_BACK = timedelta(minutes=2)
+SAME_STEP = timedelta(minutes=3)
+
+DATED_NAME = re.compile(r"(19|20)\d{6}[_-]?\d{6}")
+NUMBERED = re.compile(r"^(\D*?)(\d{3,})")
+
+
+def file_key(name: str) -> tuple[str, int | None]:
+    """The file a photo is of: its letters and first number ("IMG_0393_.jpg", "IMG_0393.JPG" ->
+    ("img_", 393)), whatever comes after them; a name that is a date and time has no sequence."""
+    base = name.rsplit(".", 1)[0].lower()
+    if DATED_NAME.search(base):
+        return base, None
+    found = NUMBERED.match(base)
+    if found is None:
+        return base, None
+    return found.group(1), int(found.group(2))
+
+
+@dataclass
+class DayPhoto:
+    asset_id: uuid.UUID
+    account_id: uuid.UUID
+    camera: str
+    file_name: str
+    type: str
+    # What the clock of the camera showed, and the time it is laid on (the clock plus the shift).
+    clock: datetime
+    time: datetime
+    shift_s: int
+    period_id: uuid.UUID | None
+    # A partner's camera: the shift its owner set, where the account set another one.
+    owner_shift_s: int | None
+    latitude: float | None
+    longitude: float | None
+    # Where the location comes from: "camera" (as recorded), "steward" (written by this app),
+    # None without one; and what put it there for "steward" (manual, or the id of a module).
+    place: str | None
+    place_source: str | None
+    version: str | None
+    # The evening before or the morning after, not the day itself.
+    overlap: bool
+    # Other copies of the same file, laid on it (`file_key`).
+    copies: list[uuid.UUID] = field(default_factory=list)
+
+    @property
+    def located(self) -> bool:
+        return self.latitude is not None and self.longitude is not None
+
+
+@dataclass
+class Suggestion:
+    """A point on the way of the day for a photo without a location."""
+
+    asset_id: uuid.UUID
+    latitude: float
+    longitude: float
+    radius_m: float
+    before: uuid.UUID | None
+    after: uuid.UUID | None
+    # To the nearer of the two, in seconds.
+    gap_s: float
+
+
+@dataclass
+class Carry:
+    """The shift of a day near this one, offered for a camera without one on this day."""
+
+    period: Period
+    days: int
+    # The camera took nothing for this many days between that day and this one (None: it did,
+    # within `IDLE_DAYS`): its clock may have been reset in between.
+    idle_days: int | None = None
+
+
+@dataclass
+class Cut:
+    """Where the clock of a camera seems to have been set back: between two photos."""
+
+    owner_id: uuid.UUID
+    camera: str
+    before: uuid.UUID
+    after: uuid.UUID
+    step_s: float
+
+
+@dataclass
+class DayCamera:
+    # Whose camera (the same model of a partner is another one).
+    owner_id: uuid.UUID
+    camera: str
+    label: str
+    photos: int
+    located: int
+    # The periods with a shift its photos of the day fall in (the account's own, or for a
+    # partner's camera without them, those its owner set), and one offered.
+    periods: list[Period]
+    carry: Carry | None
+    # A partner's camera the account set another shift for than its owner did, on this day.
+    differs: bool = False
+
+
+@dataclass
+class Day:
+    day: date
+    start: datetime
+    end: datetime
+    photos: list[DayPhoto]
+    cameras: list[DayCamera]
+    suggestions: list[Suggestion]
+    cuts: list[Cut]
+    partner_names: dict[uuid.UUID, str]
+    # The days next to it with photos, and with photos without a location (by the clocks).
+    previous: date | None = None
+    next: date | None = None
+    previous_unlocated: date | None = None
+    next_unlocated: date | None = None
+
+
+def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[bool]]:
+    return [
+        partners.readable(account_id, with_partners),
+        Asset.is_trashed.is_(False),
+        Asset.visibility.in_(("timeline", "archive")),
+        # Videos too: a clip is a moment of the day as a photo is.
+        Asset.type.in_(("IMAGE", "VIDEO")),
+    ]
+
+
+async def load(
+    db: AsyncSession, account_id: uuid.UUID, day: date, with_partners: bool = True
+) -> Day:
+    start = datetime.combine(day, time()) - OVERLAP
+    end = datetime.combine(day + timedelta(days=1), time()) + OVERLAP
+    known = await clocks.load(db, account_id, with_partners)
+    rows = (
+        await db.scalars(
+            select(Asset)
+            .where(*_shown(account_id, with_partners), clocks.reaching(known, start, end))
+            .order_by(Asset.local_taken_at, Asset.id)
+            .limit(MOST)
+        )
+    ).all()
+    assets = [a for a in rows if not is_scanner(a.camera_make, a.camera_model)]
+    places = await _places(db, [a.id for a in assets if a.latitude is not None])
+    day_start = datetime.combine(day, time())
+    day_end = day_start + timedelta(days=1)
+    photos: list[DayPhoto] = []
+    for asset in assets:
+        camera = camera_value(asset.camera_make, asset.camera_model)
+        shift = known.shift(asset.account_id, camera, asset.local_taken_at)
+        laid = asset.local_taken_at + timedelta(seconds=shift.shift_s)
+        if not start <= laid < end:
+            continue
+        located = asset.latitude is not None and asset.longitude is not None
+        source = places.get(asset.id)
+        photos.append(
+            DayPhoto(
+                asset_id=asset.id,
+                account_id=asset.account_id,
+                camera=camera,
+                file_name=asset.original_file_name,
+                type=asset.type,
+                clock=asset.local_taken_at,
+                time=laid,
+                shift_s=shift.shift_s,
+                period_id=shift.period.id if shift.period else None,
+                owner_shift_s=shift.owner_shift_s,
+                latitude=asset.latitude if located else None,
+                longitude=asset.longitude if located else None,
+                place=None if not located else "steward" if source else "camera",
+                place_source=source,
+                version=asset.thumbhash,
+                overlap=not day_start <= laid < day_end,
+            )
+        )
+    photos = merge_copies(photos)
+    photos.sort(key=lambda p: (p.time, str(p.asset_id)))
+    names = await partners.names(db, {p.account_id for p in photos if p.account_id != account_id})
+    result = Day(
+        day=day,
+        start=start,
+        end=end,
+        photos=photos,
+        cameras=await _cameras(db, photos, known),
+        suggestions=suggest(photos),
+        cuts=cuts(photos),
+        partner_names=names,
+    )
+    await _neighbor_days(db, account_id, with_partners, result)
+    return result
+
+
+async def _places(db: AsyncSession, located: list[uuid.UUID]) -> dict[uuid.UUID, str]:
+    """Of the photos with a location, those whose location this app wrote: what put it there."""
+    if not located:
+        return {}
+    rows = await db.execute(
+        select(LocationChange.asset_id, LocationChange.source)
+        .where(LocationChange.asset_id.in_(located), LocationChange.status == "applied")
+        .order_by(LocationChange.created_at)
+    )
+    return {asset_id: source for asset_id, source in rows}
+
+
+def merge_copies(photos: list[DayPhoto]) -> list[DayPhoto]:
+    """Copies of one file of one camera, at the same time or whole hours apart, become one: the
+    copy with a location (the earliest of them), else the earliest copy."""
+    groups: dict[tuple[uuid.UUID, str, str, int | None], list[DayPhoto]] = defaultdict(list)
+    for photo in photos:
+        prefix, number = file_key(photo.file_name)
+        groups[(photo.account_id, photo.camera, prefix, number)].append(photo)
+    kept: list[DayPhoto] = []
+    for members in groups.values():
+        if len(members) == 1:
+            kept.append(members[0])
+            continue
+        members.sort(key=lambda p: (not p.located, p.clock))
+        first = members[0]
+        for other in members[1:]:
+            if _copy_of(first.clock, other.clock):
+                first.copies.append(other.asset_id)
+            else:
+                kept.append(other)
+        kept.append(first)
+    return kept
+
+
+def _copy_of(a: datetime, b: datetime) -> bool:
+    apart = abs(a - b)
+    if apart > COPY_MOST:
+        return False
+    hours = round(apart / timedelta(hours=1))
+    return abs(apart - timedelta(hours=hours)) <= COPY_SLACK
+
+
+def suggest(photos: list[DayPhoto]) -> list[Suggestion]:
+    """A point for each photo without a location: between the photos with one just before and
+    after it in time (of any camera, lined up), as long as the way between them can be walked
+    or driven; else at the nearer one. Nothing past `MOST_GAP`."""
+    located = [p for p in photos if p.located]
+    found: list[Suggestion] = []
+    for photo in photos:
+        if photo.located:
+            continue
+        before = max(
+            (p for p in located if p.time <= photo.time), key=lambda p: p.time, default=None
+        )
+        after = min((p for p in located if p.time > photo.time), key=lambda p: p.time, default=None)
+        if before is not None and photo.time - before.time > MOST_GAP:
+            before = None
+        if after is not None and after.time - photo.time > MOST_GAP:
+            after = None
+        point = _between(photo, before, after)
+        if point is not None:
+            found.append(point)
+    return found
+
+
+def _between(photo: DayPhoto, before: DayPhoto | None, after: DayPhoto | None) -> Suggestion | None:
+    if before is not None and after is not None:
+        gap = (after.time - before.time).total_seconds()
+        assert before.latitude is not None and before.longitude is not None
+        assert after.latitude is not None and after.longitude is not None
+        distance = distance_m(before.latitude, before.longitude, after.latitude, after.longitude)
+        if gap > 0 and distance / gap <= MAX_SPEED_M_S:
+            share = (photo.time - before.time).total_seconds() / gap
+            nearest = min((photo.time - before.time), (after.time - photo.time)).total_seconds()
+            return Suggestion(
+                asset_id=photo.asset_id,
+                latitude=before.latitude + (after.latitude - before.latitude) * share,
+                longitude=before.longitude + (after.longitude - before.longitude) * share,
+                radius_m=min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest, MAX_RADIUS_M),
+                before=before.asset_id,
+                after=after.asset_id,
+                gap_s=nearest,
+            )
+    near = min(
+        (p for p in (before, after) if p is not None),
+        key=lambda p: abs(p.time - photo.time),
+        default=None,
+    )
+    if near is None:
+        return None
+    assert near.latitude is not None and near.longitude is not None
+    gap = abs(near.time - photo.time).total_seconds()
+    return Suggestion(
+        asset_id=photo.asset_id,
+        latitude=near.latitude,
+        longitude=near.longitude,
+        radius_m=min(BASE_RADIUS_M + SPEED_M_S * gap, MAX_RADIUS_M),
+        before=near.asset_id if near.time <= photo.time else None,
+        after=near.asset_id if near.time > photo.time else None,
+        gap_s=gap,
+    )
+
+
+async def _cameras(db: AsyncSession, photos: list[DayPhoto], known: Clocks) -> list[DayCamera]:
+    by_camera: dict[tuple[uuid.UUID, str], list[DayPhoto]] = defaultdict(list)
+    for photo in photos:
+        by_camera[(photo.account_id, photo.camera)].append(photo)
+    found: list[DayCamera] = []
+    for (owner_id, camera), of in by_camera.items():
+        ids = {p.period_id for p in of if p.period_id is not None}
+        every = known.periods(owner_id, camera) + known.owner_periods(owner_id, camera)
+        periods = [p for p in every if p.id in ids]
+        carry = None
+        if not periods:
+            carry = _carry(every, of)
+            if carry is not None:
+                carry.idle_days = await _idle_days(db, owner_id, camera, carry, of)
+        found.append(
+            DayCamera(
+                owner_id=owner_id,
+                camera=camera,
+                label=camera_label(camera),
+                photos=len(of),
+                located=sum(p.located for p in of),
+                periods=periods,
+                carry=carry,
+                differs=any(p.owner_shift_s is not None for p in of),
+            )
+        )
+    # The cameras with locations (the way of the day) first, then by the number of photos.
+    found.sort(key=lambda c: (c.located == 0, -c.photos, c.label))
+    return found
+
+
+def _carry(periods: list[Period], photos: list[DayPhoto]) -> Carry | None:
+    """The period of the camera nearest the day by its clock, within `CARRY_DAYS` (the
+    account's own before the owner's: those come first)."""
+    first = min(p.clock for p in photos)
+    last = max(p.clock for p in photos)
+    best: Carry | None = None
+    for period in periods:
+        if period.valid_to is not None and period.valid_to <= first:
+            days = (first.date() - period.valid_to.date()).days
+        elif period.valid_from is not None and period.valid_from > last:
+            days = (period.valid_from.date() - last.date()).days
+        else:
+            continue
+        if days <= CARRY_DAYS and (best is None or days < best.days):
+            best = Carry(period=period, days=max(days, 1))
+    return best
+
+
+async def _idle_days(
+    db: AsyncSession, owner_id: uuid.UUID, camera: str, carry: Carry, photos: list[DayPhoto]
+) -> int | None:
+    """The whole days the camera took nothing on, between the day of the carried period and
+    this one (by its clock)."""
+    shown = [Asset.account_id == owner_id, clocks.camera_is(camera), Asset.is_trashed.is_(False)]
+    first = datetime.combine(min(p.clock for p in photos).date(), time())
+    last = datetime.combine(max(p.clock for p in photos).date(), time()) + timedelta(days=1)
+    if carry.period.valid_to is not None and carry.period.valid_to <= first + timedelta(days=1):
+        near = await db.scalar(
+            select(func.max(Asset.local_taken_at)).where(*shown, Asset.local_taken_at < first)
+        )
+        idle = (first.date() - near.date()).days - 1 if near is not None else None
+    else:
+        near = await db.scalar(
+            select(func.min(Asset.local_taken_at)).where(*shown, Asset.local_taken_at >= last)
+        )
+        idle = (near.date() - last.date()).days if near is not None else None
+    return idle if idle is not None and idle > IDLE_DAYS else None
+
+
+def cuts(photos: list[DayPhoto]) -> list[Cut]:
+    """Where the file numbers of a camera go on while its clock goes back: once a day; the same
+    step again and again is copies mixed in, not a clock set back."""
+    found: list[Cut] = []
+    by_camera: dict[tuple[uuid.UUID, str, str], list[tuple[int, DayPhoto]]] = defaultdict(list)
+    for photo in photos:
+        prefix, number = file_key(photo.file_name)
+        if number is not None:
+            by_camera[(photo.account_id, photo.camera, prefix)].append((number, photo))
+    for (owner_id, camera, _), numbered in by_camera.items():
+        numbered.sort(key=lambda np: (np[0], np[1].clock))
+        steps: list[Cut] = []
+        for (n1, p1), (n2, p2) in itertools.pairwise(numbered):
+            back = p1.clock - p2.clock
+            if 1 <= n2 - n1 <= 3 and STEP_BACK < back < timedelta(days=2):
+                steps.append(Cut(owner_id, camera, p1.asset_id, p2.asset_id, -back.total_seconds()))
+        if len(steps) == 1:
+            found.extend(steps)
+        elif steps:
+            # Steps of their own size, each once: a clock set back now and then.
+            for step in steps:
+                alike = [
+                    s for s in steps if abs(s.step_s - step.step_s) <= SAME_STEP.total_seconds()
+                ]
+                if len(alike) == 1:
+                    found.append(step)
+    return found
+
+
+async def _neighbor_days(
+    db: AsyncSession, account_id: uuid.UUID, with_partners: bool, result: Day
+) -> None:
+    day_start = datetime.combine(result.day, time())
+    day_end = day_start + timedelta(days=1)
+    shown = _shown(account_id, with_partners)
+    unlocated = Asset.latitude.is_(None)
+    result.previous = await _day_of(
+        db, select(func.max(Asset.local_taken_at)).where(*shown, Asset.local_taken_at < day_start)
+    )
+    result.next = await _day_of(
+        db, select(func.min(Asset.local_taken_at)).where(*shown, Asset.local_taken_at >= day_end)
+    )
+    result.previous_unlocated = await _day_of(
+        db,
+        select(func.max(Asset.local_taken_at)).where(
+            *shown, unlocated, Asset.local_taken_at < day_start
+        ),
+    )
+    result.next_unlocated = await _day_of(
+        db,
+        select(func.min(Asset.local_taken_at)).where(
+            *shown, unlocated, Asset.local_taken_at >= day_end
+        ),
+    )
+
+
+async def _day_of(db: AsyncSession, query: Select[datetime]) -> date | None:
+    found = await db.scalar(query)
+    return found.date() if found is not None else None

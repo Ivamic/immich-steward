@@ -53,6 +53,9 @@ class TrackPoint:
     version: str | None = None
     # A partner's photo: whose (D-269); None for the account's own.
     partner: str | None = None
+    # How far off its camera's clock is, as the account set it (D-319): already added to
+    # `local_taken_at` and `delta_s`.
+    shift_s: int = 0
 
 
 @dataclass(frozen=True)
@@ -74,6 +77,8 @@ class ModuleResult:
     cameras: list[CameraCount] = field(default_factory=list)
     # Why there are no candidates, e.g. "scanner"; translated by the UI.
     note: str | None = None
+    # How far off the clock of the photo's own camera is, as the account set it (D-319).
+    shift_s: int = 0
 
 
 @dataclass(frozen=True)

@@ -522,6 +522,8 @@ class TrackPointItem(BaseModel):
     partner: str | None = None
     # A photo of the locked folder, while it is closed: no name, a lock instead of the preview.
     locked: bool = False
+    # How far off its camera's clock is (D-319): already in `local_taken_at` and `delta_s`.
+    shift_s: int = 0
 
 
 class CameraCountItem(BaseModel):
@@ -555,6 +557,9 @@ class ModuleSuggestions(BaseModel):
     track: list[TrackPointItem]
     cameras: list[CameraCountItem]
     note: str | None
+    # How far off the clock of the photo's camera is, as the account set it (D-319; core
+    # modules that take the time: "Nearby in time").
+    shift_s: int = 0
     # ready: computed now (core modules) or a finished run; not_run: never run on this photo.
     status: Literal["ready", "not_run", "queued", "running", "done", "failed"] = "ready"
     # Run by workers: can be started (again) from the card.
@@ -1163,6 +1168,7 @@ async def _suggestions(
                 track=[TrackPointItem(**vars(point)) for point in found.track],
                 cameras=[CameraCountItem(**vars(camera)) for camera in found.cameras],
                 note=found.note,
+                shift_s=found.shift_s,
                 key=module.id,
             )
         )

@@ -3,7 +3,8 @@
 
 Times are compared by the camera clock (`local_taken_at`, D-045): most old cameras store no time
 zone, and one camera's clock is consistent with itself. Other cameras count with a lower weight,
-since their clocks may be off or set to another zone.
+since their clocks may be off or set to another zone. Where the account set how far off a clock
+is (`steward.clocks`, D-319), the photos of that camera are taken at their clock plus the shift.
 """
 
 import math
@@ -13,7 +14,7 @@ from typing import Literal
 
 from sqlalchemy import and_, func, or_, select
 
-from steward import partners
+from steward import clocks, partners
 from steward.gallery import CAMERA_SEPARATOR, SCANNER
 from steward.models import Asset, LocationChange
 from steward.modules.base import (
@@ -52,6 +53,16 @@ class TimeNeighbors:
             return ModuleResult(note="scanner")
 
         window = timedelta(hours=ctx.settings.time_neighbors_window_hours)
+        known = await clocks.load(ctx.db, ctx.account.id, ctx.with_partners)
+        own = camera_value(asset.camera_make, asset.camera_model)
+        shift_s = known.shift(asset.account_id, own, asset.local_taken_at).shift_s
+        taken = asset.local_taken_at + timedelta(seconds=shift_s)
+
+        def laid(n: Asset) -> float:
+            """Seconds from the asset to the photo, both on the time of the day."""
+            camera = camera_value(n.camera_make, n.camera_model)
+            return (known.time(n.account_id, camera, n.local_taken_at) - taken).total_seconds()
+
         rows = (
             await ctx.db.scalars(
                 select(Asset)
@@ -64,18 +75,23 @@ class TimeNeighbors:
                         Asset.id.in_(list(ctx.pending)),
                     ),
                     Asset.id != asset.id,
-                    Asset.local_taken_at.between(
-                        asset.local_taken_at - window, asset.local_taken_at + window
-                    ),
+                    clocks.reaching(known, taken - window, taken + window),
                 )
-                .order_by(
-                    func.abs(func.extract("epoch", Asset.local_taken_at - asset.local_taken_at))
-                )
-                .limit(MAX_TRACK_POINTS)
+                # Nearest by the clock; by the time of the day below (shifts are few).
+                .order_by(func.abs(func.extract("epoch", Asset.local_taken_at - taken)))
+                .limit(2 * MAX_TRACK_POINTS)
             )
         ).all()
-        found = [n for n in rows if not is_scanner(n.camera_make, n.camera_model)]
-        own = camera_value(asset.camera_make, asset.camera_model)
+        apart = {n.id: laid(n) for n in rows}
+        found = sorted(
+            (
+                n
+                for n in rows
+                if not is_scanner(n.camera_make, n.camera_model)
+                and abs(apart[n.id]) <= window.total_seconds()
+            ),
+            key=lambda n: abs(apart[n.id]),
+        )[:MAX_TRACK_POINTS]
         has_own = any((asset.camera_make, asset.camera_model))
 
         def excluded(value: str) -> bool:
@@ -97,7 +113,7 @@ class TimeNeighbors:
         ]
         neighbors = [n for n in found if not excluded(camera_value(n.camera_make, n.camera_model))]
         if not neighbors:
-            return ModuleResult(note="no_neighbors", cameras=cameras)
+            return ModuleResult(note="no_neighbors", cameras=cameras, shift_s=shift_s)
 
         estimated = set(
             await ctx.db.scalars(
@@ -120,8 +136,9 @@ class TimeNeighbors:
                     asset_id=n.id,
                     latitude=where[n.id][0],  # type: ignore[arg-type]
                     longitude=where[n.id][1],  # type: ignore[arg-type]
-                    local_taken_at=n.local_taken_at,
-                    delta_s=(n.local_taken_at - asset.local_taken_at).total_seconds(),
+                    # On the time of the day: the clock plus its shift.
+                    local_taken_at=taken + timedelta(seconds=apart[n.id]),
+                    delta_s=apart[n.id],
                     file_name=n.original_file_name,
                     camera=camera_label(camera_value(n.camera_make, n.camera_model)),
                     same_camera=has_camera and (n.camera_make, n.camera_model) == camera,
@@ -130,6 +147,9 @@ class TimeNeighbors:
                     estimated=n.id in estimated or n.id in ctx.pending,
                     version=n.thumbhash,
                     partner=partner_names.get(n.account_id),
+                    shift_s=known.shift(
+                        n.account_id, camera_value(n.camera_make, n.camera_model), n.local_taken_at
+                    ).shift_s,
                 )
                 for n in neighbors
             ),
@@ -146,7 +166,9 @@ class TimeNeighbors:
         between = _between(before, after) if before and after else None
         if between:
             candidates.append(between)
-        return ModuleResult(candidates=merge(candidates), track=track, cameras=cameras)
+        return ModuleResult(
+            candidates=merge(candidates), track=track, cameras=cameras, shift_s=shift_s
+        )
 
 
 def camera_value(make: str | None, model: str | None) -> str:
@@ -201,6 +223,7 @@ def _evidence(*points: TrackPoint) -> dict[str, object]:
                 "estimated": p.estimated,
                 "version": p.version,
                 "partner": p.partner,
+                "shift_s": p.shift_s,
             }
             for p in points
         ]

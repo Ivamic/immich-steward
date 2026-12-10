@@ -39,6 +39,7 @@
 		formatDistance,
 		moduleName,
 		moduleNote,
+		clockNote,
 		spreadNote,
 		neighborMeta,
 		noCandidates,
@@ -383,6 +384,9 @@
 			{/if}
 			{#if spreadNote(module)}
 				<p class="st-sgroup__note"><Icon name="info" size={14} />{spreadNote(module)}</p>
+			{/if}
+			{#if clockNote(module)}
+				<p class="st-sgroup__note"><Icon name="info" size={14} />{clockNote(module)}</p>
 			{/if}
 			<ol class="st-sgroup__list">
 				{#each module.candidates as candidate (candidate.rank)}

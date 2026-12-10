@@ -5,6 +5,7 @@ import {
 	cameraName,
 	candidateLabel,
 	candidateRemarks,
+	clockNote,
 	displayedModules,
 	formatDelta,
 	formatDistance,
@@ -187,6 +188,29 @@ describe('suggestion formatting', () => {
 			estimated: false
 		};
 		expect(neighborMeta(neighbor, 'Canon EOS')).toBe(`${formatDelta(-720)} · Canon EOS`);
+		expect(neighborMeta({ ...neighbor, shift_s: -4020 }, 'Canon EOS')).toBe(
+			`${formatDelta(-720)} · Canon EOS · clock ${formatDelta(-4020)}`
+		);
+	});
+
+	it('says when the clocks of the cameras were taken with their shifts', () => {
+		const block = module('time_neighbors', 0);
+		const point: TrackPoint = {
+			asset_id: 'p',
+			file_name: 'p.jpg',
+			delta_s: 60,
+			estimated: false,
+			local_taken_at: '2019-07-14T13:00:00',
+			latitude: 1,
+			longitude: 2,
+			camera: '',
+			role: null
+		};
+		expect(clockNote(block)).toBeNull();
+		expect(clockNote({ ...block, shift_s: -4020 })).toContain(formatDelta(-4020));
+		expect(clockNote({ ...block, track: [{ ...point, shift_s: 600 }] })).toContain('Other cameras');
+		expect(clockNote({ ...block, track: [point] })).toBeNull();
+		expect(clockNote({ ...module('similar', 0), shift_s: 60 })).toBeNull();
 	});
 });
 

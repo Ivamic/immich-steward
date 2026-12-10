@@ -126,6 +126,8 @@ export function neighborMeta(neighbor: NeighborEvidence, camera: string): string
 	if (typeof neighbor.details === 'number') {
 		parts.push(m.neighbor_details({ count: String(neighbor.details) }));
 	}
+	if (neighbor.shift_s)
+		parts.push(m.neighbor_clock_shift({ shift: formatDelta(neighbor.shift_s) }));
 	if (neighbor.estimated) parts.push(m.candidate_estimated());
 	if (neighbor.partner) parts.push(m.neighbor_partner({ name: neighbor.partner }));
 	return parts.filter(Boolean).join(' · ');
@@ -236,6 +238,14 @@ export function spreadNote(module: ModuleSuggestions): string | null {
 	return spread === 'wide'
 		? m.module_note_spread_wide({ distance })
 		: m.module_note_spread({ distance });
+}
+
+/** Time neighbors: the times were taken with the shifts set for the clocks of the cameras
+ * (D-319); said once per module. */
+export function clockNote(module: ModuleSuggestions): string | null {
+	if (module.module !== 'time_neighbors') return null;
+	if (module.shift_s) return m.module_note_clock_shift({ shift: formatDelta(module.shift_s) });
+	return module.track.some((p) => p.shift_s) ? m.module_note_clock_shift_others() : null;
 }
 
 /** The modules shown in the card: hidden ones only once revealed there. */

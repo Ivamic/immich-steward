@@ -13,6 +13,7 @@ from sqlalchemy import (
     Numeric,
     Select,
     and_,
+    case,
     cast,
     exists,
     func,
@@ -33,6 +34,7 @@ from steward.models import (
     Album,
     Asset,
     AssetAlbum,
+    CameraClock,
     DetailMatch,
     ModuleRun,
     SimilarHint,
@@ -359,29 +361,107 @@ def is_scan(asset: Any = Asset) -> ColumnElement[bool]:
     return result
 
 
+def _camera_of(asset: Any) -> ColumnElement[str]:
+    """SQL twin of `time_neighbors.camera_value`."""
+    camera: ColumnElement[str] = (
+        func.coalesce(asset.camera_make, "")
+        + CAMERA_SEPARATOR
+        + func.coalesce(asset.camera_model, "")
+    )
+    return camera
+
+
+def _own_period(period: Any, asset: Any) -> ColumnElement[bool]:
+    """The period the account set for the camera of its own photo `asset`, that covers it."""
+    return and_(
+        period.account_id == asset.account_id,
+        period.owner_id == asset.account_id,
+        period.camera == _camera_of(asset),
+        or_(period.valid_from.is_(None), asset.local_taken_at >= period.valid_from),
+        or_(period.valid_to.is_(None), asset.local_taken_at < period.valid_to),
+    )
+
+
+def _seconds(value: Any) -> ColumnElement[timedelta]:
+    interval: ColumnElement[timedelta] = func.make_interval(0, 0, 0, 0, 0, 0, value)
+    return interval
+
+
+def own_time(asset: Any = Asset) -> ColumnElement[datetime]:
+    """SQL twin of `clocks.Clocks.time` for the account's own photos: the clock plus the shift
+    of the period the account set for the camera (D-319), the drift included."""
+    period = aliased(CameraClock)
+    drift = func.coalesce(
+        period.drift_s_per_day
+        * func.extract("epoch", asset.local_taken_at - period.valid_from)
+        / (24 * 3600),
+        0,
+    )
+    shift = (
+        select(func.round(period.shift_s + drift))
+        .where(_own_period(period, asset))
+        .limit(1)
+        # To the photo however deep in a query it is (inside the exists of its neighbors too).
+        .correlate(asset)
+        .scalar_subquery()
+    )
+    taken: ColumnElement[datetime] = asset.local_taken_at + _seconds(func.coalesce(shift, 0))
+    return taken
+
+
+def _clock_for(period: Any, laid: ColumnElement[datetime]) -> ColumnElement[datetime]:
+    """SQL twin of `clocks.Period.clock_for`."""
+    drifts = and_(period.drift_s_per_day != 0, period.valid_from.is_not(None))
+    since = (func.extract("epoch", laid - period.valid_from) - period.shift_s) / (
+        1 + period.drift_s_per_day / (24 * 3600)
+    )
+    clock: ColumnElement[datetime] = case(
+        (drifts, period.valid_from + _seconds(since)),
+        else_=laid - _seconds(period.shift_s),
+    )
+    return clock
+
+
 def located_nearby(minutes: float, same_camera: bool = False) -> ColumnElement[bool]:
     """The asset has no location, and another photo of the account taken at most this many
-    minutes before or after (by the camera clock) has one; with `same_camera`, by the same
-    camera. As for time neighbors: archived photos count, trashed ones and scans do not."""
-    neighbor = aliased(Asset)
+    minutes before or after has one; with `same_camera`, by the same camera. On the time of the
+    day: the clocks plus the shifts the account set for them (D-319). As for time neighbors:
+    archived photos count, trashed ones and scans do not."""
     window = timedelta(minutes=minutes)
-    conditions = [
-        neighbor.account_id == Asset.account_id,
-        neighbor.is_trashed.is_(False),
-        neighbor.latitude.is_not(None),
-        neighbor.id != Asset.id,
-        neighbor.local_taken_at.between(
-            Asset.local_taken_at - window, Asset.local_taken_at + window
-        ),
-        ~is_scan(neighbor),
-    ]
-    if same_camera:
-        conditions += [
-            neighbor.camera_make.is_not_distinct_from(Asset.camera_make),
-            neighbor.camera_model.is_not_distinct_from(Asset.camera_model),
-            or_(Asset.camera_make.is_not(None), Asset.camera_model.is_not(None)),
+    taken = own_time(Asset)
+    low, high = taken - window, taken + window
+
+    def near(neighbor: Any) -> list[ColumnElement[bool]]:
+        conditions = [
+            neighbor.account_id == Asset.account_id,
+            neighbor.is_trashed.is_(False),
+            neighbor.latitude.is_not(None),
+            neighbor.id != Asset.id,
+            own_time(neighbor).between(low, high),
+            ~is_scan(neighbor),
         ]
-    return and_(Asset.latitude.is_(None), ~is_scan(), exists().where(*conditions))
+        if same_camera:
+            conditions += [
+                neighbor.camera_make.is_not_distinct_from(Asset.camera_make),
+                neighbor.camera_model.is_not_distinct_from(Asset.camera_model),
+                or_(Asset.camera_make.is_not(None), Asset.camera_model.is_not(None)),
+            ]
+        return conditions
+
+    # By the clock (most photos have no shift), or by a period whose clock is laid there: each
+    # by the index of the times.
+    plain = aliased(Asset)
+    shifted = aliased(Asset)
+    period = aliased(CameraClock)
+    by_clock = exists().where(*near(plain), plain.local_taken_at.between(low, high))
+    by_period = exists().where(
+        period.account_id == Asset.account_id,
+        period.owner_id == Asset.account_id,
+        shifted.local_taken_at.between(_clock_for(period, low), _clock_for(period, high)),
+        _own_period(period, shifted),
+        *near(shifted),
+    )
+    return and_(Asset.latitude.is_(None), ~is_scan(), or_(by_clock, by_period))
 
 
 async def nearby_levels(

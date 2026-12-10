@@ -15,6 +15,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from steward import clocks
 from steward.config import Settings
 from steward.embeddings import is_located
 from steward.gallery import CAMERA_SEPARATOR
@@ -141,11 +142,19 @@ async def _located(
 async def _time_neighbors(
     db: AsyncSession, account_id: UUID, assets: list[Asset], settings: Settings
 ) -> ModuleResult:
-    """The located photos just before the first chosen photo and just after the last one."""
-    first = min(a.local_taken_at for a in assets)
-    last = max(a.local_taken_at for a in assets)
+    """The located photos just before the first chosen photo and just after the last one, on
+    the time of the day: the clocks plus the shifts the account set for them (D-319)."""
+    known = await clocks.load(db, account_id, with_partners=False)
+
+    def laid(asset: Asset) -> datetime:
+        camera = camera_value(asset.camera_make, asset.camera_model)
+        return known.time(asset.account_id, camera, asset.local_taken_at)
+
+    first = min(laid(a) for a in assets)
+    last = max(laid(a) for a in assets)
     window = timedelta(hours=settings.time_neighbors_window_hours)
     chosen = {a.id for a in assets}
+    # Nearest by the clock; by the time of the day below (shifts are few).
     edge = func.greatest(
         func.extract("epoch", first - Asset.local_taken_at),
         func.extract("epoch", Asset.local_taken_at - last),
@@ -160,19 +169,31 @@ async def _time_neighbors(
                 Asset.latitude.is_not(None),
                 Asset.longitude.is_not(None),
                 Asset.id.not_in(chosen),
-                Asset.local_taken_at.between(first - window, last + window),
+                clocks.reaching(known, first - window, last + window),
             )
             .order_by(edge)
-            .limit(MAX_TRACK_POINTS)
+            .limit(2 * MAX_TRACK_POINTS)
         )
     ).all()
-    found = [n for n in rows if not is_scanner(n.camera_make, n.camera_model)]
+    times = {n.id: laid(n) for n in rows}
+    found = sorted(
+        (
+            n
+            for n in rows
+            if not is_scanner(n.camera_make, n.camera_model)
+            and first - window <= times[n.id] <= last + window
+        ),
+        key=lambda n: abs(_delta(times[n.id], first, last)),
+    )[:MAX_TRACK_POINTS]
     if not found:
         return ModuleResult(note="no_neighbors")
     estimated = await _estimated(db, [n.id for n in found])
     cameras = {camera_value(a.camera_make, a.camera_model) for a in assets}
     track = sorted(
-        (_point(n, _delta(n, first, last), estimated, cameras) for n in found),
+        (
+            _point(n, _delta(times[n.id], first, last), estimated, cameras, times[n.id])
+            for n in found
+        ),
         key=lambda p: p.delta_s,
     )
     before = nearest([p for p in track if p.delta_s <= 0])
@@ -268,25 +289,32 @@ def _evidence(cluster: _Cluster) -> dict[str, Any]:
     return {**cluster.best.evidence, "neighbors": neighbors, "photos": len(cluster.photos)}
 
 
-def _delta(asset: Asset, first: datetime, last: datetime) -> float:
+def _delta(taken: datetime, first: datetime, last: datetime) -> float:
     """Seconds from the chosen photos: before the first one negative, after the last one
     positive, between them 0."""
-    if asset.local_taken_at < first:
-        return (asset.local_taken_at - first).total_seconds()
-    if asset.local_taken_at > last:
-        return (asset.local_taken_at - last).total_seconds()
+    if taken < first:
+        return (taken - first).total_seconds()
+    if taken > last:
+        return (taken - last).total_seconds()
     return 0.0
 
 
 def _point(
-    asset: Asset, delta_s: float, estimated: set[UUID], cameras: set[str] | None = None
+    asset: Asset,
+    delta_s: float,
+    estimated: set[UUID],
+    cameras: set[str] | None = None,
+    taken: datetime | None = None,
 ) -> TrackPoint:
+    """`taken`: on the time of the day (the clock plus its shift), the clock when left out."""
     camera = camera_value(asset.camera_make, asset.camera_model)
+    at = taken or asset.local_taken_at
     return TrackPoint(
         asset_id=asset.id,
         latitude=asset.latitude,  # type: ignore[arg-type]
         longitude=asset.longitude,  # type: ignore[arg-type]
-        local_taken_at=asset.local_taken_at,
+        local_taken_at=at,
+        shift_s=round((at - asset.local_taken_at).total_seconds()),
         delta_s=delta_s,
         file_name=asset.original_file_name,
         camera=camera_label(camera),

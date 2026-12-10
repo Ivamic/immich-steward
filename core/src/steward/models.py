@@ -518,6 +518,43 @@ class AssetOrientation(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class CameraClock(Base):
+    """How far off the clock of a camera is, over a period, as the account set it (D-319): the
+    shift added to the time the camera wrote gives the time of the day the photos are laid on
+    ("the time of the place"), so that the photos of several cameras line up. A camera is
+    `make + CAMERA_SEPARATOR + model`, as the filter "Camera" names it; the period is by the clock
+    of the camera, either end open. Periods of one camera do not overlap: a new one cuts the older.
+
+    The clock is of the camera of `owner_id`, whose photos they are: the same model of a partner is
+    another camera. A partner's camera takes the periods its owner set, unless the account set its
+    own for it, which then win (and are marked where they differ).
+    """
+
+    __tablename__ = "camera_clock"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    # Whose photos (and so whose camera): the account itself, or a partner of it.
+    owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    camera: Mapped[str] = mapped_column(String(512))
+    # From (included) and to (not included), by the clock of the camera; None: no end.
+    valid_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    valid_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    shift_s: Mapped[int] = mapped_column(Integer)
+    # How much the clock goes off a day, in seconds: the shift at a time of the period is
+    # `shift_s` (at `valid_from`) plus this for each day since; 0 without a start.
+    drift_s_per_day: Mapped[float] = mapped_column(Float, default=0.0)
+    # The camera whose clock it was lined up with; None: the time of the place itself.
+    relative_to: Mapped[str | None] = mapped_column(String(512))
+    # manual | carried (the shift of a day next to it) | pairs | clock_photo
+    source: Mapped[str] = mapped_column(String(16))
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class DetailMatch(Base):
     """How well two photos match point by point: the answer of the `details` module of a worker
     about a photo and a photo another module found for it (D-225). The newest answer replaces

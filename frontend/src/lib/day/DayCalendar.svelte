@@ -14,6 +14,7 @@
 		date,
 		first,
 		last,
+		hidden = [],
 		onpick
 	}: {
 		/** The day shown ("2024-05-14"). */
@@ -21,6 +22,8 @@
 		/** The first and the last day with photos; null: unknown yet. */
 		first: string | null;
 		last: string | null;
+		/** The cameras left out of the Day ("owner id|camera"): not counted either. */
+		hidden?: string[];
 		onpick: (day: string) => void;
 	} = $props();
 
@@ -68,11 +71,18 @@
 		return Array.from({ length: Math.max(to - from + 1, 1) }, (_, i) => from + i);
 	});
 
+	// Other cameras left out: the months counted again.
+	const hiddenKey = $derived(hidden.join('\n'));
+	$effect(() => {
+		void hiddenKey;
+		months.clear();
+	});
+
 	$effect(() => {
 		const wanted = month;
 		if (!open || !wanted || months.has(wanted)) return;
 		error = null;
-		getMonth(wanted)
+		getMonth(wanted, hidden)
 			.then((found) => months.set(wanted, new Map(found.days.map((d) => [d.day, d]))))
 			.catch((e) => (error = errorMessage(e)));
 	});

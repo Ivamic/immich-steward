@@ -151,10 +151,17 @@ export function markerElement(options: {
 }
 
 /** The picked point (dark, green dot) or the location stored in Immich (grey). */
-export function pinElement(variant: 'picked' | 'current', label: string): HTMLDivElement {
+export function pinElement(
+	variant: 'picked' | 'current',
+	label: string,
+	/** A picture in its head: the photo it is for (the Day). */
+	picture: string | null = null
+): HTMLDivElement {
 	const outer = document.createElement('div');
 	const pin = document.createElement('span');
-	pin.className = variant === 'current' ? 'st-pin st-pin--current' : 'st-pin';
+	pin.className =
+		(variant === 'current' ? 'st-pin st-pin--current' : 'st-pin') +
+		(picture ? ' st-pin--photo' : '');
 	pin.setAttribute('role', 'img');
 	pin.setAttribute('aria-label', label);
 	pin.innerHTML =
@@ -162,6 +169,13 @@ export function pinElement(variant: 'picked' | 'current', label: string): HTMLDi
 		'<path class="st-pin__body" d="M14 1.5C7.1 1.5 1.5 6.9 1.5 13.6 1.5 22.5 14 34.5 14 34.5S26.5 22.5 26.5 13.6C26.5 6.9 20.9 1.5 14 1.5Z"/>' +
 		'<circle class="st-pin__dot" cx="14" cy="13.5" r="4.5"/>' +
 		'</svg>';
+	if (picture) {
+		const img = document.createElement('img');
+		img.src = picture;
+		img.alt = '';
+		img.draggable = false;
+		pin.append(img);
+	}
 	outer.append(pin);
 	return outer;
 }

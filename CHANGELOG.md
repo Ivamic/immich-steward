@@ -30,8 +30,12 @@ between releases.
   pin, or its tile from the list; a click elsewhere on the map lets the photo go. Places put so
   are drafts, hollow on the map and dashed on the way and the scale, until confirmed one by one
   or all at once; the points offered for the other photos follow them at once, and they
-  outlive a reload of the page. Leaving the day with drafts asks first. A calendar goes to a
-  date: the days with photos only, a dot on those with photos without a location.
+  outlive a reload of the page. Leaving the day with drafts asks first. The chosen photo is
+  marked plainly in the list and brought into view, with its thumbnail beside its buttons; a
+  photo dragged from the list goes as a pin with it in its head, and the pin on the map shows the
+  photo too (**Photo on the pin**, off for a plain pin). A calendar goes to a date: the days
+  with photos only, counted as the Day lays them (the shifts of the clocks, the cameras left
+  out), a dot on those with photos without a location.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days

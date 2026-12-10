@@ -1254,6 +1254,7 @@
 	"day_list": "Фото дня",
 	"day_list_place": "Поставить",
 	"day_list_all": "Все",
+	"day_pin_photo": "Фото на булавке",
 	"day_drafts": "Не подтверждено: {count}",
 	"day_drafts_confirm": "Подтвердить все",
 	"day_drafts_discard": "Сбросить все",

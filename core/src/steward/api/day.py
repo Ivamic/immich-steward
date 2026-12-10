@@ -142,13 +142,15 @@ async def get_month(
     account: CurrentAccount,
     db: DbDep,
     without_partners: bool = False,
+    hide: Annotated[list[str] | None, Query(max_length=100)] = None,
 ) -> MonthOut:
-    """The days of a month ("2024-05") with photos: the calendar of the Day."""
+    """The days of a month ("2024-05") with photos, as the Day shows them (`hide`: the cameras
+    left out, as for the day): the calendar of the Day."""
     try:
         first = date.fromisoformat(f"{month}-01")
     except ValueError as error:
         raise ApiError(422, "day_month_invalid") from error
-    found = await days.month(db, account.id, first, not without_partners)
+    found = await days.month(db, account.id, first, not without_partners, _hidden(hide))
     return MonthOut(days=[CalendarDayOut(**d.__dict__) for d in found])
 
 
@@ -197,14 +199,7 @@ async def get_day(
         if abs(shift_s) > clocks.MAX_SHIFT_S:
             raise ApiError(422, "clock_trying_invalid")
         tried[(await owner_of(db, account.id, owner_id), camera)] = shift_s
-    hidden: set[tuple[UUID, str]] = set()
-    for value in hide or []:
-        owner, _, camera = value.partition("|")
-        try:
-            hidden.add((UUID(owner), camera))
-        except ValueError as error:
-            raise ApiError(422, "day_hide_invalid") from error
-    found = await days.load(db, account.id, day, not without_partners, tried, hidden)
+    found = await days.load(db, account.id, day, not without_partners, tried, _hidden(hide))
     items = await _items(db, account.id, settings, found)
 
     def photo_out(p: days.DayPhoto) -> DayPhotoOut:
@@ -293,3 +288,15 @@ async def _items(
         )
         for a in assets
     }
+
+
+def _hidden(hide: list[str] | None) -> set[tuple[UUID, str]]:
+    """The cameras left out of the day, each "owner id|camera"."""
+    hidden: set[tuple[UUID, str]] = set()
+    for value in hide or []:
+        owner, _, camera = value.partition("|")
+        try:
+            hidden.add((UUID(owner), camera))
+        except ValueError as error:
+            raise ApiError(422, "day_hide_invalid") from error
+    return hidden

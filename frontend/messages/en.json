@@ -1254,6 +1254,7 @@
 	"day_list": "Photos of the day",
 	"day_list_place": "To place",
 	"day_list_all": "All",
+	"day_pin_photo": "Photo on the pin",
 	"day_drafts": "Not confirmed: {count}",
 	"day_drafts_confirm": "Confirm all",
 	"day_drafts_discard": "Discard all",

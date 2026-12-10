@@ -10,6 +10,7 @@
 		getTrip,
 		resetClock,
 		setClockPeriod,
+		thumbnailUrl,
 		type AssetItem,
 		type Day,
 		type DayCamera,
@@ -44,7 +45,7 @@
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import { hintsOf } from '#lib/gallery/tile.js';
 	import MapView from '#lib/map/MapView.svelte';
-	import type { MapDot, MapRing, MapWay } from '#lib/map/markers.js';
+	import { pinElement, type MapDot, type MapRing, type MapWay } from '#lib/map/markers.js';
 	import { resolvedColor } from '#lib/map/modulePalette.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -56,7 +57,7 @@
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	const date = $derived(page.params.date ?? '');
@@ -429,9 +430,12 @@
 		return suggestion ? { lat: suggestion.latitude, lon: suggestion.longitude } : null;
 	});
 
-	/** Chooses a photo; the map keeps its zoom and moves only when the photo is off it. */
+	/** Chooses a photo; the map keeps its zoom and moves only when the photo is off it. The list
+	 * shows it: on every photo if the tab open has it not. */
 	function choose(id: string) {
 		chosen = id;
+		if (!listed.some((p) => p.asset_id === id) && everyPhoto.some((p) => p.asset_id === id))
+			listing = 'all';
 		const of = byId.get(id);
 		const at = pin ?? (of && located(of) ? { lat: of.latitude!, lon: of.longitude! } : null);
 		if (at) mapView?.reveal(at);
@@ -507,15 +511,49 @@
 		else chosen = null;
 	}
 
-	/** A photo of the list taken by the mouse: dropped on the map, put there. */
+	/** A photo of the list taken by the mouse: dropped on the map, put there. It goes as a pin
+	 * with the photo in its head, its point where the place will be. */
 	function dragTile(event: DragEvent) {
-		const id = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-asset]')?.dataset
-			.asset;
-		const of = id ? byId.get(id) : undefined;
+		const tile = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-asset]');
+		const of = tile?.dataset.asset ? byId.get(tile.dataset.asset) : undefined;
 		if (!event.dataTransfer || !of || of.partner !== null) return;
 		event.dataTransfer.setData('text/x-steward-asset', of.asset_id);
 		event.dataTransfer.effectAllowed = 'move';
+		const picture = tile?.querySelector('img')?.currentSrc || pictureOf(of);
+		const ghost = pinElement('picked', of.file_name, picture);
+		ghost.className = 'drag-pin';
+		document.body.append(ghost);
+		event.dataTransfer.setDragImage(ghost, ghost.offsetWidth / 2, ghost.offsetHeight);
+		setTimeout(() => ghost.remove());
 	}
+
+	const pictureOf = (p: DayPhoto) => thumbnailUrl(p.asset_id, 'thumbnail', 0, p.version);
+
+	// The photo in the head of the pin on the map, or the plain pin (many photos close
+	// together); kept by the browser.
+	const PIN_PHOTO_KEY = 'steward.day-pin-photo';
+	let pinPhoto = $state(
+		typeof localStorage === 'undefined' || localStorage.getItem(PIN_PHOTO_KEY) !== 'off'
+	);
+	$effect(() => {
+		try {
+			localStorage.setItem(PIN_PHOTO_KEY, pinPhoto ? 'on' : 'off');
+		} catch {
+			// Not kept: on for the page.
+		}
+	});
+
+	// The chosen photo brought into view in the list (chosen on the map or the scale).
+	let listElement = $state<HTMLElement>();
+	$effect(() => {
+		const id = chosen;
+		if (!id) return;
+		tick().then(() =>
+			listElement
+				?.querySelector(`[data-asset="${CSS.escape(id)}"]`)
+				?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+		);
+	});
 
 	function suggestionText(): string {
 		if (!suggestion) return m.day_no_suggestion();
@@ -612,10 +650,15 @@
 				<Icon name="chevrons-right" size={16} />
 			</button>
 		</nav>
+		<label class="st-check st-check--sm pin-photo">
+			<input type="checkbox" bind:checked={pinPhoto} />
+			{m.day_pin_photo()}
+		</label>
 		<DayCalendar
 			{date}
 			first={day?.first ?? null}
 			last={day?.last ?? null}
+			{hidden}
 			onpick={(to) => open(to)}
 		/>
 		{#if error}
@@ -639,6 +682,7 @@
 					onpick={() => (chosen = null)}
 					ondragpin={(point) => chosen && draft(chosen, point)}
 					ondropasset={draft}
+					pickedPicture={pinPhoto && photo ? pictureOf(photo) : null}
 					{dots}
 					ondots={(ids) => choose(ids[0])}
 					{ways}
@@ -695,7 +739,7 @@
 					</button>
 				</div>
 				<!-- Only the photos scroll: the tabs and the chosen photo stay in view. -->
-				<div class="list">
+				<div class="list" class:has-chosen={chosen !== null} bind:this={listElement}>
 					{#if listed.length}
 						<!-- A tile is dragged onto the map to put the photo there. -->
 						<div class="tiles" ondragstart={dragTile} role="presentation">
@@ -789,7 +833,23 @@
 					{@const camera = camerasByKey.get(cameraKey(photo))}
 					{@const pending = drafts.get(photo.asset_id)}
 					<section class="chosen" aria-label={photo.file_name}>
-						<h3>{photo.file_name}</h3>
+						<div class="chosen-head">
+							<div class="thumb">
+								<PhotoTile
+									item={photo.item}
+									side={64}
+									href={cardHref(photo.asset_id)}
+									title={photo.file_name}
+									onpeek={() => (peek = photo.item)}
+									onclick={(event) => {
+										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+										event.preventDefault();
+										peek = photo.item;
+									}}
+								/>
+							</div>
+							<h3>{photo.file_name}</h3>
+						</div>
 						<p>
 							{m.day_by_clock({
 								time: clockTime(photo),
@@ -1091,6 +1151,39 @@
 	}
 	.list-tabs {
 		flex: none;
+	}
+	/* The chosen photo as on the map: thick, orange; the others dimmed. */
+	.list.has-chosen :global(.st-tile-cell.chosen .tile.st-tile::after) {
+		box-shadow:
+			inset 0 0 0 4px #bc4c00,
+			inset 0 0 0 6px #ffffff;
+	}
+	.list.has-chosen :global(.st-tile-cell:not(.chosen)) {
+		opacity: 0.55;
+	}
+	.chosen-head {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		margin-bottom: var(--space-1);
+	}
+	.chosen-head h3 {
+		margin: 0;
+	}
+	.thumb {
+		flex: none;
+		width: 64px;
+	}
+	.pin-photo {
+		margin-left: auto;
+	}
+	/* The pin that goes with a photo dragged from the list: drawn off the page, for the browser
+	   to take its picture. */
+	:global(.drag-pin) {
+		position: fixed;
+		top: -200px;
+		left: -200px;
+		display: inline-block;
 	}
 	.carry {
 		display: flex;

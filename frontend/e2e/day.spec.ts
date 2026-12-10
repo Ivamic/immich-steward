@@ -105,6 +105,12 @@ test('every photo is listed first, the chosen one stays in view', async ({ page 
 	await expect(chosen).toContainText('Drag the pin, or drag a photo from the list onto the map.');
 	// Nothing to confirm until it is put elsewhere.
 	await expect(chosen.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
+	// Chosen on the scale while the tab open has it not: every photo shown, it among them.
+	await tabs.getByRole('tab', { name: /To place/ }).click();
+	await page.locator('.timeline .stroke').first().click();
+	await expect(tabs.getByRole('tab', { name: /All/ })).toHaveAttribute('aria-selected', 'true');
+	await expect(page.locator('.list .st-tile-cell.chosen')).toBeInViewport();
+	await expect(page.getByRole('region', { name: 'PHONE_1.HEIC' }).locator('img')).toHaveCount(1);
 	// The cameras on the scale: with a location, of all.
 	await expect(page.locator('.timeline .count')).toHaveText(['2/2', '0/2']);
 

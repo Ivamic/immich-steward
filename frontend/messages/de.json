@@ -1254,6 +1254,7 @@
 	"day_list": "Fotos des Tages",
 	"day_list_place": "Zu verorten",
 	"day_list_all": "Alle",
+	"day_pin_photo": "Foto in der Nadel",
 	"day_drafts": "Nicht bestätigt: {count}",
 	"day_drafts_confirm": "Alle bestätigen",
 	"day_drafts_discard": "Alle verwerfen",

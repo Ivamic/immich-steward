@@ -140,6 +140,22 @@
 .st-pin--current .st-pin__dot {
 	fill: var(--color-marker-rim);
 }
+/* With the photo in its head (the Day): larger, the picture over the dot. */
+.st-pin--photo {
+	width: 2.75rem;
+	height: 3.5rem;
+}
+.st-pin--photo img {
+	position: absolute;
+	top: 0.24rem;
+	left: 50%;
+	width: 2.2rem;
+	height: 2.2rem;
+	border-radius: 50%;
+	object-fit: cover;
+	transform: translateX(-50%);
+	background: var(--color-surface);
+}
 /* Map label (route endpoints, distances) */
 .st-maplabel {
 	display: inline-flex;

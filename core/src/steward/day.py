@@ -598,28 +598,44 @@ class CalendarDay:
 
 
 async def month(
-    db: AsyncSession, account_id: uuid.UUID, first: date, with_partners: bool = True
+    db: AsyncSession,
+    account_id: uuid.UUID,
+    first: date,
+    with_partners: bool = True,
+    hidden: set[clocks.Key] | None = None,
 ) -> list[CalendarDay]:
-    """The days of the month (from its first day) with photos, by the clocks: the calendar of
-    the Day. By the index of the times."""
+    """The days of the month (from its first day) with photos the Day shows on them, counted as
+    it lays them: by the shifts of the clocks, without scanners, the cameras left out and the
+    photos whose date is right to no day (D-320). The calendar of the Day."""
     start = datetime.combine(first.replace(day=1), time())
     end = datetime(start.year + start.month // 12, start.month % 12 + 1, 1)
-    taken = func.date(Asset.local_taken_at)
+    known = await clocks.load(db, account_id, with_partners)
     rows = await db.execute(
         select(
-            taken,
-            func.count(),
-            func.count().filter(Asset.latitude.is_(None), _has_day(), ~gallery.is_scan()),
-        )
-        .where(
-            *_shown(account_id, with_partners),
-            Asset.local_taken_at >= start,
-            Asset.local_taken_at < end,
-        )
-        .group_by(taken)
-        .order_by(taken)
+            Asset.account_id,
+            Asset.camera_make,
+            Asset.camera_model,
+            Asset.local_taken_at,
+            Asset.latitude,
+            Asset.date_mark,
+        ).where(*_shown(account_id, with_partners), _has_day(), clocks.reaching(known, start, end))
     )
-    return [CalendarDay(day, photos, unlocated) for day, photos, unlocated in rows]
+    counted: dict[date, list[int]] = defaultdict(lambda: [0, 0])
+    for owner, make, model, taken, latitude, mark in rows:
+        if taken is None or is_scanner(make, model):
+            continue
+        camera = camera_value(make, model)
+        if (owner, camera) in (hidden or set()):
+            continue
+        laid = taken + timedelta(seconds=known.shift(owner, camera, taken).shift_s)
+        if not start <= laid < end:
+            continue
+        found = counted[laid.date()]
+        found[0] += 1
+        # Of them, those to place: with a time of the day and no location.
+        if latitude is None and mark is None:
+            found[1] += 1
+    return [CalendarDay(day, *counted[day]) for day in sorted(counted)]
 
 
 def _rough(*photos: DayPhoto) -> float:

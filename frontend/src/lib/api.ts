@@ -2015,8 +2015,13 @@ export interface CalendarDay {
 }
 
 /** The days of a month ("2024-05") with photos. */
-export const getMonth = (month: string) =>
-	request<{ days: CalendarDay[] }>('GET', `/api/day/month/${month}`);
+export const getMonth = (month: string, hidden: string[] = []) => {
+	const params = new URLSearchParams(hidden.map((key) => ['hide', key]));
+	return request<{ days: CalendarDay[] }>(
+		'GET',
+		`/api/day/month/${month}${params.size ? `?${params}` : ''}`
+	);
+};
 
 /** The journey of a camera around a day, by its clock (the days it took photos on, in a row). */
 export function getTrip(day: string, ownerId: string, camera: string) {

@@ -615,5 +615,28 @@ def test_the_calendar_of_a_month(signed_in: TestClient, library: Library) -> Non
         ("2024-05-15", 1, 1),
     ]
     assert signed_in.get("/api/day/month/2024-06").json() == {"days": []}
+
+
+def test_the_calendar_counts_as_the_day_lays_the_photos(
+    signed_in: TestClient, library: Library
+) -> None:
+    def counted(**params: str) -> dict[str, tuple[int, int]]:
+        found = signed_in.get("/api/day/month/2024-05", params=params).json()["days"]
+        return {d["day"]: (d["photos"], d["unlocated"]) for d in found}
+
+    # Two hours slow after midnight: the photo of 01:30 by its clock is of the 14th.
+    shift(signed_in, "2024-05-15T00:00:00", "2024-05-16T00:00:00", -7200)
+    assert "2024-05-15" not in counted()
+    assert counted()["2024-05-14"] == (9, 5)
+    # A date right to no day: on none.
+    assert signed_in.put(
+        f"/api/assets/{library['IMG_0010.JPG']}/date-mark", json={"mark": "month"}
+    ).is_success
+    assert "2024-05-10" not in counted()
+    # A camera left out: not counted.
+    phone = next(c for c in day(signed_in)["cameras"] if c["camera"] != CANON_ID)
+    hidden = counted(hide=f"{phone['owner_id']}|{phone['camera']}")
+    assert hidden["2024-05-14"] == (6, 5)
+    assert "2024-05-13" not in hidden
     assert signed_in.get("/api/day/month/2024-13").status_code == 422
     assert signed_in.get("/api/day/month/may").status_code == 422

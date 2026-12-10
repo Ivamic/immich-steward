@@ -102,7 +102,8 @@
 		onring = () => {},
 		pickBesideDots = false,
 		ondragpin = null,
-		ondropasset = null
+		ondropasset = null,
+		pickedPicture = null
 	}: {
 		styleUrl: string;
 		/** The map style for the dark theme; null: `styleUrl`, dimmed. */
@@ -160,6 +161,8 @@
 		/** A photo dragged from a list (its `data-asset` as "text/x-steward-asset") and dropped on
 		 * the map, where. */
 		ondropasset?: ((id: string, point: LatLon) => void) | null;
+		/** The photo the picked pin is for, in its head (its thumbnail); null: the plain pin. */
+		pickedPicture?: string | null;
 	} = $props();
 
 	setWorkerUrl(workerUrl);
@@ -1054,16 +1057,23 @@
 			: undefined;
 	});
 
+	// The picture in the head of the pin: another pin for another one.
+	let pinPicture: string | null = null;
 	$effect(() => {
 		if (!map) return;
+		if (pickedMarker && pinPicture !== pickedPicture) {
+			pickedMarker.remove();
+			pickedMarker = undefined;
+		}
 		if (!picked) {
 			pickedMarker?.remove();
 			pickedMarker = undefined;
 			return;
 		}
 		if (!pickedMarker) {
+			pinPicture = pickedPicture;
 			pickedMarker = new Marker({
-				element: pinElement('picked', m.map_picked()),
+				element: pinElement('picked', m.map_picked(), pickedPicture),
 				anchor: 'bottom',
 				draggable: true
 			})

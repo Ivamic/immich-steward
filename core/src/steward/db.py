@@ -14,7 +14,10 @@ def create_engine(database_url: str) -> AsyncEngine:
     return create_async_engine(
         database_url,
         pool_pre_ping=True,
-        connect_args={"timeout": CONNECT_TIMEOUT_S},
+        # No JIT: the queries of the gallery are many small lookups by index, and compiling
+        # the long expressions of the filters (the clock shifts, D-319) took seconds where the
+        # query itself took milliseconds.
+        connect_args={"timeout": CONNECT_TIMEOUT_S, "server_settings": {"jit": "off"}},
     )
 
 

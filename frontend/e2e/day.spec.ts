@@ -140,3 +140,28 @@ test('the date of a photo is marked rough in the card', async ({ page }) => {
 		'true'
 	);
 });
+
+test('a day is chosen in the calendar of the Day', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day, '2024-05-10': day } }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.getByRole('button', { name: /May 14, 2024/ }).click();
+	const calendar = page.getByRole('dialog', { name: 'Go to a date' });
+	await expect(calendar.getByRole('gridcell', { name: '14' })).toHaveAttribute(
+		'aria-selected',
+		'true'
+	);
+	// Only the days with photos are offered.
+	await expect(calendar.getByRole('gridcell', { name: '12' })).toBeDisabled();
+	await expect(calendar.getByRole('gridcell', { name: '10' })).toHaveAttribute(
+		'title',
+		'Photos: 4, without a location: 2'
+	);
+
+	await calendar.getByRole('gridcell', { name: '10' }).click();
+	await expect(page).toHaveURL(/\/day\/2024-05-10$/);
+	await expect(calendar).toBeHidden();
+});

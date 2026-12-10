@@ -602,3 +602,18 @@ def test_the_journey_of_a_camera(
 
     # Three days without one before the 14th: the 10th is another journey.
     assert trip == {"valid_from": "2024-05-14T00:00:00", "valid_to": "2024-05-18T00:00:00"}
+
+
+def test_the_calendar_of_a_month(signed_in: TestClient, library: Library) -> None:
+    found = signed_in.get("/api/day/month/2024-05").json()["days"]
+
+    # By the clocks: the 10th, the 13th (the evening), the 14th, the 15th (after midnight).
+    assert [(d["day"], d["photos"], d["unlocated"]) for d in found] == [
+        ("2024-05-10", 1, 1),
+        ("2024-05-13", 2, 0),
+        ("2024-05-14", 8, 4),
+        ("2024-05-15", 1, 1),
+    ]
+    assert signed_in.get("/api/day/month/2024-06").json() == {"days": []}
+    assert signed_in.get("/api/day/month/2024-13").status_code == 422
+    assert signed_in.get("/api/day/month/may").status_code == 422

@@ -1332,5 +1332,13 @@
 	"module_note_date_marked": "La sua data è segnata come errata o approssimativa: non si propongono vicine nel tempo.",
 	"day_rough": "In questo giorno, ora sconosciuta: {count}",
 	"day_rough_hint": "La data di queste foto è segnata precisa al giorno: non sono sulla scala del tempo.",
-	"day_undated": "Non considerate: {count} foto di questo giorno con data errata o approssimativa."
+	"day_undated": "Non considerate: {count} foto di questo giorno con data errata o approssimativa.",
+	"day_calendar_previous": "Mese prima",
+	"day_calendar_next": "Mese dopo",
+	"day_calendar_month": "Mese",
+	"day_calendar_year": "Anno",
+	"day_calendar_day": "Foto: {photos}",
+	"day_calendar_day_unlocated": "Foto: {photos}, senza luogo: {unlocated}",
+	"day_calendar_empty": "Nessuna foto",
+	"day_calendar_legend": "Foto senza luogo"
 }

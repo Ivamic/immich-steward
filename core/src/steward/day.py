@@ -581,3 +581,36 @@ async def _neighbor_days(
 async def _day_of(db: AsyncSession, query: Select[datetime]) -> date | None:
     found = await db.scalar(query)
     return found.date() if found is not None else None
+
+
+@dataclass
+class CalendarDay:
+    day: date
+    photos: int
+    # Without a location, with a day to place them on (`_has_day`).
+    unlocated: int
+
+
+async def month(
+    db: AsyncSession, account_id: uuid.UUID, first: date, with_partners: bool = True
+) -> list[CalendarDay]:
+    """The days of the month (from its first day) with photos, by the clocks: the calendar of
+    the Day. By the index of the times."""
+    start = datetime.combine(first.replace(day=1), time())
+    end = datetime(start.year + start.month // 12, start.month % 12 + 1, 1)
+    taken = func.date(Asset.local_taken_at)
+    rows = await db.execute(
+        select(
+            taken,
+            func.count(),
+            func.count().filter(Asset.latitude.is_(None), _has_day(), ~gallery.is_scan()),
+        )
+        .where(
+            *_shown(account_id, with_partners),
+            Asset.local_taken_at >= start,
+            Asset.local_taken_at < end,
+        )
+        .group_by(taken)
+        .order_by(taken)
+    )
+    return [CalendarDay(day, photos, unlocated) for day, photos, unlocated in rows]

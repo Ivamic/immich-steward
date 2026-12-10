@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 from pydantic import BaseModel
 
 from steward import account_settings, clocks
@@ -121,6 +121,33 @@ class TripOut(BaseModel):
     # By the clock of the camera: from the start of the first day to the end of the last.
     valid_from: datetime
     valid_to: datetime
+
+
+class CalendarDayOut(BaseModel):
+    day: date
+    photos: int
+    # Without a location, with a day to place them on.
+    unlocated: int
+
+
+class MonthOut(BaseModel):
+    days: list[CalendarDayOut]
+
+
+@router.get("/month/{month}")
+async def get_month(
+    month: Annotated[str, Path(pattern=r"^\d{4}-\d{2}$")],
+    account: CurrentAccount,
+    db: DbDep,
+    without_partners: bool = False,
+) -> MonthOut:
+    """The days of a month ("2024-05") with photos: the calendar of the Day."""
+    try:
+        first = date.fromisoformat(f"{month}-01")
+    except ValueError as error:
+        raise ApiError(422, "day_month_invalid") from error
+    found = await days.month(db, account.id, first, not without_partners)
+    return MonthOut(days=[CalendarDayOut(**d.__dict__) for d in found])
 
 
 @router.get("/{day}/trip")

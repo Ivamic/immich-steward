@@ -278,6 +278,24 @@ export async function fakeCore(
 			return json(route, nearbyCompared ? nearby.compared : nearby.found);
 		}
 		if (days && path === '/api/day') return json(route, { day: days.latest });
+		// The calendar: the days known, each with its photos of the day itself.
+		const monthPath = path.match(/^\/api\/day\/month\/(\d{4}-\d{2})$/);
+		if (days && monthPath) {
+			const found = Object.entries(days.by)
+				.filter(([date]) => date.startsWith(monthPath[1]))
+				.sort(([a], [b]) => a.localeCompare(b))
+				.map(([date, found]) => {
+					const own = (
+						found as { photos: { overlap: boolean; latitude: number | null }[] }
+					).photos.filter((p) => !p.overlap);
+					return {
+						day: date,
+						photos: own.length,
+						unlocated: own.filter((p) => p.latitude === null).length
+					};
+				});
+			return json(route, { days: found });
+		}
 		const dayPath = path.match(/^\/api\/day\/(\d{4}-\d{2}-\d{2})$/);
 		if (days && dayPath) {
 			const found = days.by[dayPath[1]];

@@ -19,6 +19,7 @@
 	} from '#lib/api.js';
 	import type { LatLon } from '#lib/coords.js';
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
+	import DayCalendar from '#lib/day/DayCalendar.svelte';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import {
 		cameraColors,
@@ -480,15 +481,11 @@
 				<Icon name="chevrons-right" size={16} />
 			</button>
 		</nav>
-		<input
-			class="st-input pick"
-			type="date"
-			aria-label={m.day_pick_date()}
-			title={m.day_pick_date()}
-			value={date}
-			min={day?.first ?? undefined}
-			max={day?.last ?? undefined}
-			onchange={(e) => open(e.currentTarget.value || null)}
+		<DayCalendar
+			{date}
+			first={day?.first ?? null}
+			last={day?.last ?? null}
+			onpick={(to) => open(to)}
 		/>
 		{#if error}
 			<p class="error" role="alert">{error}</p>
@@ -853,9 +850,6 @@
 		margin: 0 var(--space-2);
 		font-size: var(--text-lg);
 		white-space: nowrap;
-	}
-	.pick {
-		width: auto;
 	}
 	.cameras {
 		display: flex;

@@ -1332,5 +1332,13 @@
 	"module_note_date_marked": "Das Datum ist als falsch oder ungefähr markiert, daher werden keine zeitlichen Nachbarn vorgeschlagen.",
 	"day_rough": "An diesem Tag, Uhrzeit unbekannt: {count}",
 	"day_rough_hint": "Das Datum dieser Fotos ist auf den Tag genau markiert: Sie stehen nicht auf der Zeitleiste.",
-	"day_undated": "Nicht berücksichtigt: {count} Fotos dieses Tages mit falschem oder ungefährem Datum."
+	"day_undated": "Nicht berücksichtigt: {count} Fotos dieses Tages mit falschem oder ungefährem Datum.",
+	"day_calendar_previous": "Monat davor",
+	"day_calendar_next": "Monat danach",
+	"day_calendar_month": "Monat",
+	"day_calendar_year": "Jahr",
+	"day_calendar_day": "Fotos: {photos}",
+	"day_calendar_day_unlocated": "Fotos: {photos}, ohne Ort: {unlocated}",
+	"day_calendar_empty": "Keine Fotos",
+	"day_calendar_legend": "Fotos ohne Ort"
 }

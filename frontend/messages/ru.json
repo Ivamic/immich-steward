@@ -1332,5 +1332,13 @@
 	"module_note_date_marked": "Дата отмечена неверной или примерной, поэтому соседи по времени не предлагаются.",
 	"day_rough": "В этот день, время неизвестно: {count}",
 	"day_rough_hint": "Дата этих фото отмечена точной до дня: на шкале времени их нет.",
-	"day_undated": "Не учтены: {count} фото этого дня с неверной или примерной датой."
+	"day_undated": "Не учтены: {count} фото этого дня с неверной или примерной датой.",
+	"day_calendar_previous": "Месяц назад",
+	"day_calendar_next": "Месяц вперёд",
+	"day_calendar_month": "Месяц",
+	"day_calendar_year": "Год",
+	"day_calendar_day": "Фото: {photos}",
+	"day_calendar_day_unlocated": "Фото: {photos}, без места: {unlocated}",
+	"day_calendar_empty": "Нет фото",
+	"day_calendar_legend": "Есть фото без места"
 }

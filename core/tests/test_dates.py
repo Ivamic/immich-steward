@@ -16,7 +16,10 @@ def mark(client: TestClient, photo: str, value: str | None) -> dict[str, Any]:
     return detail
 
 
-def test_a_photo_with_a_wrong_date_is_no_neighbor(signed_in: TestClient, library: Library) -> None:
+def test_a_photo_with_a_wrong_date_is_no_neighbor(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
     names = {v: k for k, v in library.items()}
     photo = library["IMG_0050.JPG"]
     before = next(p for p in _nearby_in_time(signed_in, photo)["track"] if p["role"] == "before")
@@ -36,7 +39,8 @@ def test_a_photo_with_a_wrong_date_is_no_neighbor(signed_in: TestClient, library
 
 
 def test_a_photo_with_a_rough_date_has_no_neighbors(
-    signed_in: TestClient, library: Library
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
 ) -> None:
     photo = library["IMG_0050.JPG"]
     mark(signed_in, photo, "month")
@@ -52,7 +56,8 @@ def test_a_photo_with_a_rough_date_has_no_neighbors(
 
 
 def test_the_day_shows_a_photo_right_to_the_day_apart(
-    signed_in: TestClient, library: Library
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
 ) -> None:
     mark(signed_in, library["IMG_0050.JPG"], "day")
     mark(signed_in, library["IMG_0201.JPG"], "year")
@@ -67,7 +72,10 @@ def test_the_day_shows_a_photo_right_to_the_day_apart(
     assert "IMG_0201.JPG" not in photos(found)
 
 
-def test_the_dates_of_the_chosen_photos(signed_in: TestClient, library: Library) -> None:
+def test_the_dates_of_the_chosen_photos(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
     ids = [library["IMG_0050.JPG"], library["IMG_0010.JPG"]]
 
     response = signed_in.put("/api/selection/date-mark", json={"ids": ids, "mark": "wrong"})

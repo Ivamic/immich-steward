@@ -1973,6 +1973,17 @@ export function getDay(
 	return request<Day>('GET', `/api/day/${day}${query}`);
 }
 
+/** A day of the calendar of the Day: how many photos, how many of them without a location. */
+export interface CalendarDay {
+	day: string;
+	photos: number;
+	unlocated: number;
+}
+
+/** The days of a month ("2024-05") with photos. */
+export const getMonth = (month: string) =>
+	request<{ days: CalendarDay[] }>('GET', `/api/day/month/${month}`);
+
 /** The journey of a camera around a day, by its clock (the days it took photos on, in a row). */
 export function getTrip(day: string, ownerId: string, camera: string) {
 	const params = new URLSearchParams({ camera, owner_id: ownerId });

@@ -1332,5 +1332,13 @@
 	"module_note_date_marked": "Sa date est marquée fausse ou approximative : aucun voisin dans le temps n’est proposé.",
 	"day_rough": "Ce jour, heure inconnue : {count}",
 	"day_rough_hint": "La date de ces photos est marquée au jour près : elles ne sont pas sur l’échelle du temps.",
-	"day_undated": "Non prises en compte : {count} photos de ce jour à la date fausse ou approximative."
+	"day_undated": "Non prises en compte : {count} photos de ce jour à la date fausse ou approximative.",
+	"day_calendar_previous": "Mois précédent",
+	"day_calendar_next": "Mois suivant",
+	"day_calendar_month": "Mois",
+	"day_calendar_year": "Année",
+	"day_calendar_day": "Photos : {photos}",
+	"day_calendar_day_unlocated": "Photos : {photos}, sans lieu : {unlocated}",
+	"day_calendar_empty": "Aucune photo",
+	"day_calendar_legend": "Photos sans lieu"
 }

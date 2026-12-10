@@ -22,7 +22,8 @@ between releases.
   where the photos were. Arrows go to the days next to it (with Shift: the days with photos
   without a location). A camera can be hidden to work with the others; the list beside the map
   shows all the photos of the day too, with where each location comes from (the camera, set in
-  Steward, just now); a long press shows a photo large.
+  Steward, just now); a long press shows a photo large. A calendar goes to a date: the days
+  with photos only, a dot on those with photos without a location.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days

@@ -1332,5 +1332,13 @@
 	"module_note_date_marked": "Its date is marked wrong or approximate, so time neighbors are not suggested.",
 	"day_rough": "This day, time unknown: {count}",
 	"day_rough_hint": "The date of these photos is marked right to the day: they are not on the time scale.",
-	"day_undated": "Left out: {count} photos of this day with a wrong or approximate date."
+	"day_undated": "Left out: {count} photos of this day with a wrong or approximate date.",
+	"day_calendar_previous": "Month before",
+	"day_calendar_next": "Month after",
+	"day_calendar_month": "Month",
+	"day_calendar_year": "Year",
+	"day_calendar_day": "Photos: {photos}",
+	"day_calendar_day_unlocated": "Photos: {photos}, without a location: {unlocated}",
+	"day_calendar_empty": "No photos",
+	"day_calendar_legend": "Photos without a location"
 }

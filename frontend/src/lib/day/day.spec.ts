@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { day } from '../../../e2e/day-data.js';
 import type { Day } from '#lib/api.js';
-import { carried, lanes, parseShift, scopeRange, shiftText, ways } from './day.js';
+import { carried, lanes, parseShift, scopeRange, shiftText, suggest, ways } from './day.js';
 
 describe('the shift of a clock', () => {
 	it('is typed as hours and minutes, with days and seconds if need be', () => {
@@ -88,5 +88,33 @@ describe('places put on the map and not confirmed yet', () => {
 			['c1', true, true],
 			['c2', false, false]
 		]);
+	});
+});
+
+describe('the points offered, found again with the drafts', () => {
+	const photos = (day as unknown as Day).photos;
+	const at = (found: ReturnType<typeof suggest>, id: string) =>
+		found.find((s) => s.asset_id === id);
+
+	it('lie on the way between the photos just before and after, as the core finds them', () => {
+		const found = suggest(photos, new Map());
+		const c1 = at(found, 'c1')!;
+		expect([c1.before, c1.after]).toEqual(['p1', 'p2']);
+		expect(c1.latitude).toBeCloseTo(38.715, 6);
+		expect(c1.radius_m).toBeLessThan(10_000);
+	});
+
+	it('follow a photo moved on the map, with the circle of its precision', () => {
+		const moved = new Map([['p2', { point: { lat: 38.73, lon: -9.14 }, mark: 'city' }]]);
+		const c1 = at(suggest(photos, moved), 'c1')!;
+		expect(c1.latitude).toBeCloseTo(38.72, 6);
+		expect(c1.radius_m).toBe(10_000);
+	});
+
+	it('take a photo put on the map as placed, and lead the next from it', () => {
+		const put = new Map([['c1', { point: { lat: 40, lon: -9.14 }, mark: null }]]);
+		const found = suggest(photos, put);
+		expect(at(found, 'c1')).toBeUndefined();
+		expect(at(found, 'c2')!.before).toBe('p2');
 	});
 });

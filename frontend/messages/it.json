@@ -1258,6 +1258,7 @@
 	"day_drafts_confirm": "Conferma tutti",
 	"day_drafts_discard": "Scarta tutti",
 	"day_draft_note": "Messa sulla mappa, non ancora confermata.",
+	"day_draft_over_camera": "La fotocamera ha registrato questo luogo; il nuovo lo sostituisce.",
 	"day_draft_confirm": "Conferma",
 	"day_draft_discard": "Scarta",
 	"day_where_draft": "Non confermato",

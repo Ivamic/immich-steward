@@ -102,7 +102,6 @@
 		onring = () => {},
 		pickBesideDots = false,
 		ondragpin = null,
-		lockPan = false,
 		ondropasset = null
 	}: {
 		styleUrl: string;
@@ -158,8 +157,6 @@
 		pickBesideDots?: boolean;
 		/** The picked pin dragged elsewhere; null: as a click there (`onpick`). */
 		ondragpin?: ((point: LatLon) => void) | null;
-		/** The map stays where it is under the mouse (the pin is dragged, not the map). */
-		lockPan?: boolean;
 		/** A photo dragged from a list (its `data-asset` as "text/x-steward-asset") and dropped on
 		 * the map, where. */
 		ondropasset?: ((id: string, point: LatLon) => void) | null;
@@ -211,12 +208,6 @@
 	/** What a photo dragged from a list carries: its id. */
 	const ASSET_TYPE = 'text/x-steward-asset';
 
-	// The pin is dragged, not the map, while it is there to drag.
-	$effect(() => {
-		if (!map || !ready) return;
-		if (lockPan) map.dragPan.disable();
-		else map.dragPan.enable();
-	});
 	let map = $state.raw<MapLibreMap>();
 	let ready = $state(false);
 	// The style follows the theme; switching it keeps the view (no new map).

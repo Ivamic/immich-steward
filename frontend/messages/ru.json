@@ -1258,6 +1258,7 @@
 	"day_drafts_confirm": "Подтвердить все",
 	"day_drafts_discard": "Сбросить все",
 	"day_draft_note": "Поставлено на карту, ещё не подтверждено.",
+	"day_draft_over_camera": "Это место записала камера; новое его заменит.",
 	"day_draft_confirm": "Подтвердить",
 	"day_draft_discard": "Сбросить",
 	"day_where_draft": "Не подтверждено",

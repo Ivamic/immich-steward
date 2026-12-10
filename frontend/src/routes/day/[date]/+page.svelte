@@ -32,6 +32,7 @@
 		located,
 		placed,
 		scopeRange,
+		suggest as suggestOn,
 		toPlace,
 		ways as waysOf,
 		type Scope
@@ -115,7 +116,7 @@
 		day = null;
 		error = null;
 		chosen = null;
-		drafts.clear();
+		restoreDrafts(date);
 		fitted = false;
 		tuning = null;
 		trial = null;
@@ -260,6 +261,35 @@
 		}
 	});
 
+	// The drafts outlive a reload of the page: kept for the tab, by day.
+	const DRAFTS_KEY = 'steward.day-drafts.';
+	let draftsOf = '';
+
+	function restoreDrafts(of: string) {
+		draftsOf = of;
+		drafts.clear();
+		try {
+			const kept = JSON.parse(sessionStorage.getItem(DRAFTS_KEY + of) ?? '[]') as [
+				string,
+				{ point: LatLon; mark: PlaceMark | null }
+			][];
+			for (const [id, d] of kept) drafts.set(id, d);
+		} catch {
+			// Unreadable: none.
+		}
+	}
+
+	$effect(() => {
+		const kept = [...drafts];
+		const key = DRAFTS_KEY + untrack(() => draftsOf);
+		try {
+			if (kept.length) sessionStorage.setItem(key, JSON.stringify(kept));
+			else sessionStorage.removeItem(key);
+		} catch {
+			// Storage full or off: the drafts stay on the page only.
+		}
+	});
+
 	function leaveDrafts(how: 'confirm' | 'discard') {
 		const to = leavingDrafts;
 		if (how === 'confirm') confirmDrafts([...drafts.keys()]);
@@ -288,9 +318,12 @@
 		new Map([...(day?.photos ?? []), ...(day?.rough ?? [])].map((p) => [p.asset_id, p]))
 	);
 	const photo = $derived(chosen ? (byId.get(chosen) ?? null) : null);
-	const suggestion = $derived(
-		chosen ? (day?.suggestions.find((s) => s.asset_id === chosen) ?? null) : null
+	// The points offered for the photos without a location: the core's, or found here again
+	// (the same way) once places are put on the map on this page, confirmed or not.
+	const offered = $derived(
+		!day ? [] : drafts.size || placedHere.size ? suggestOn(day.photos, drafts) : day.suggestions
 	);
+	const suggestion = $derived(chosen ? (offered.find((s) => s.asset_id === chosen) ?? null) : null);
 	const places = $derived(day ? toPlace(day) : []);
 	const everyPhoto = $derived((day?.photos ?? []).filter((p) => !p.overlap));
 	const onMap = $derived(everyPhoto.filter(located));
@@ -355,7 +388,7 @@
 			: []
 	);
 	const rings = $derived<MapRing[]>(
-		(day?.suggestions ?? []).flatMap((s) => {
+		offered.flatMap((s) => {
 			const of = byId.get(s.asset_id);
 			if (!of || of.partner !== null || located(of) || drafts.has(s.asset_id)) return [];
 			return [
@@ -388,7 +421,7 @@
 	});
 
 	/** The pin of the chosen photo of the account's own, to drag: on its place not confirmed
-	 * yet, its location, or the point offered for it. The map is not dragged while it is there. */
+	 * yet, its location, or the point offered for it. */
 	const pin = $derived.by<LatLon | null>(() => {
 		if (!photo || photo.partner !== null) return null;
 		const at = where(photo);
@@ -605,7 +638,6 @@
 					picked={pin}
 					onpick={() => (chosen = null)}
 					ondragpin={(point) => chosen && draft(chosen, point)}
-					lockPan={pin !== null}
 					ondropasset={draft}
 					{dots}
 					ondots={(ids) => choose(ids[0])}
@@ -781,6 +813,10 @@
 						{/if}
 						{#if pending}
 							<p class="draft-note">{m.day_draft_note()}</p>
+							{#if photo.place === 'camera'}
+								<!-- The camera's own place is mostly right: moved on purpose? -->
+								<p class="warn">{m.day_draft_over_camera()}</p>
+							{/if}
 						{:else if !located(photo)}
 							<p>{suggestionText()}</p>
 						{/if}

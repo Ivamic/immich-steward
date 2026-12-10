@@ -129,7 +129,12 @@
 				{:else}
 					<span class="name" title={lane.label}>{lane.label}</span>
 				{/if}
-				{#if lane.count}<span class="count" title={lane.countTitle}>{lane.count}</span>{/if}
+				{#if lane.count}
+					<!-- Filled under as far as its photos have a location. -->
+					<span class="count" title={lane.countTitle} style:--_f="{(lane.share ?? 0) * 100}%"
+						>{lane.count}</span
+					>
+				{/if}
 				{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
 				{#if lane.differs}
 					<span class="differs" title={m.day_differs_hint()}>
@@ -317,6 +322,13 @@
 	}
 	.count {
 		flex: none;
+		padding: 0 0.25rem;
+		border-radius: 3px;
+		background: linear-gradient(
+			to right,
+			color-mix(in oklch, var(--_c) 28%, transparent) var(--_f),
+			color-mix(in oklch, var(--color-text) 6%, transparent) var(--_f)
+		);
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);
 		font-variant-numeric: tabular-nums;

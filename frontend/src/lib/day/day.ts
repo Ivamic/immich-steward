@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the Day on the map (D-319) draws, made of the day the core sends: the lanes of the time
 // scale, the ways of the cameras on the map, the points offered, the place for the sun.
-import type { Day, DayCamera, DayPhoto } from '#lib/api.js';
+import type { Day, DayCamera, DayPhoto, DaySuggestion } from '#lib/api.js';
 import { formatDelta } from '#lib/suggestions/format.js';
 import { timeMs, type Fix } from './sun.js';
 
@@ -28,6 +28,8 @@ export interface Lane {
 	/** "10/100": with a location, of all; and said in full, for its title. */
 	count?: string;
 	countTitle?: string;
+	/** Of its photos, the share with a location (0…1). */
+	share?: number;
 	/** Its photos are dated in two ways (the camera and the file differ). */
 	differs?: boolean;
 	/** After the label: the shift of its clock ("+1 h 7 min"). */
@@ -84,6 +86,7 @@ export function lanes(
 		color: colors.get(cameraKey(camera)) ?? cameraColor(0),
 		hidden: camera.hidden,
 		count: `${camera.located}/${camera.photos}`,
+		share: camera.photos ? camera.located / camera.photos : 0,
 		countTitle: count(camera),
 		differs: camera.differs,
 		badge: shiftBadge(day, camera),
@@ -226,4 +229,110 @@ export function carried(
 		shift_s: period.shift_s + Math.round((period.drift_s_per_day * earlier) / DAY_S),
 		drift_s_per_day: period.drift_s_per_day
 	};
+}
+
+// The points offered on the way of the day, as the core finds them (`day.suggest`), for places
+// not confirmed yet: the same numbers.
+const BASE_RADIUS_M = 50;
+const SPEED_M_S = 1;
+const MAX_RADIUS_M = 20_000;
+const MAX_SPEED_M_S = 70;
+const MOST_GAP_MS = 6 * 3_600_000;
+/** How far a place right only to the district, the city… may be off (D-321). */
+const ROUGH_M: Record<string, number> = {
+	country: 300_000,
+	region: 100_000,
+	city: 10_000,
+	district: 2_000
+};
+
+/** Great-circle distance (haversine), in meters. */
+export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
+	const rad = Math.PI / 180;
+	const dp = (b.lat - a.lat) * rad;
+	const dl = (b.lon - a.lon) * rad;
+	const h =
+		Math.sin(dp / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dl / 2) ** 2;
+	return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
+}
+
+/** A point for each photo without a location, between the located photos (of any camera)
+ * just before and after it, or at the nearer one; a place not confirmed yet (`drafts`) counts as
+ * the photo's location. */
+export function suggest(
+	photos: DayPhoto[],
+	drafts: ReadonlyMap<string, { point: { lat: number; lon: number }; mark: string | null }>
+): DaySuggestion[] {
+	interface Known {
+		id: string;
+		t: number;
+		lat: number;
+		lon: number;
+		mark: string | null;
+	}
+	const fixes: Known[] = photos.flatMap((p) => {
+		const draft = drafts.get(p.asset_id);
+		if (draft) return [{ id: p.asset_id, t: timeMs(p.time), ...draft.point, mark: draft.mark }];
+		return located(p)
+			? [
+					{
+						id: p.asset_id,
+						t: timeMs(p.time),
+						lat: p.latitude!,
+						lon: p.longitude!,
+						mark: p.place_mark ?? null
+					}
+				]
+			: [];
+	});
+	const rough = (...of: Known[]) => Math.max(0, ...of.map((f) => (f.mark ? ROUGH_M[f.mark] : 0)));
+	const found: DaySuggestion[] = [];
+	for (const photo of photos) {
+		if (located(photo) || drafts.has(photo.asset_id)) continue;
+		const t = timeMs(photo.time);
+		let before: Known | null = null;
+		let after: Known | null = null;
+		for (const f of fixes) {
+			if (f.t <= t && (!before || f.t > before.t)) before = f;
+			if (f.t > t && (!after || f.t < after.t)) after = f;
+		}
+		if (before && t - before.t > MOST_GAP_MS) before = null;
+		if (after && after.t - t > MOST_GAP_MS) after = null;
+		if (before && after) {
+			const gap = (after.t - before.t) / 1000;
+			const distance = distanceM(before, after);
+			if (gap > 0 && distance / gap <= MAX_SPEED_M_S) {
+				const share = (t - before.t) / 1000 / gap;
+				const nearest = Math.min(t - before.t, after.t - t) / 1000;
+				found.push({
+					asset_id: photo.asset_id,
+					latitude: before.lat + (after.lat - before.lat) * share,
+					longitude: before.lon + (after.lon - before.lon) * share,
+					radius_m: Math.max(
+						Math.min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest, MAX_RADIUS_M),
+						rough(before, after)
+					),
+					before: before.id,
+					after: after.id,
+					gap_s: nearest
+				});
+				continue;
+			}
+		}
+		const near = [before, after]
+			.filter((f): f is Known => f !== null)
+			.sort((a, b) => Math.abs(a.t - t) - Math.abs(b.t - t))[0];
+		if (!near) continue;
+		const gap = Math.abs(near.t - t) / 1000;
+		found.push({
+			asset_id: photo.asset_id,
+			latitude: near.lat,
+			longitude: near.lon,
+			radius_m: Math.max(Math.min(BASE_RADIUS_M + SPEED_M_S * gap, MAX_RADIUS_M), rough(near)),
+			before: near.t <= t ? near.id : null,
+			after: near.t > t ? near.id : null,
+			gap_s: gap
+		});
+	}
+	return found;
 }

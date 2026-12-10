@@ -1258,6 +1258,7 @@
 	"day_drafts_confirm": "Tout confirmer",
 	"day_drafts_discard": "Tout abandonner",
 	"day_draft_note": "Placée sur la carte, pas encore confirmée.",
+	"day_draft_over_camera": "L'appareil a enregistré ce lieu ; le nouveau le remplace.",
 	"day_draft_confirm": "Confirmer",
 	"day_draft_discard": "Abandonner",
 	"day_where_draft": "Non confirmé",

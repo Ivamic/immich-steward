@@ -1896,6 +1896,8 @@ export interface DayCamera {
 	carry: { period: ClockPeriod; days: number; idle_days: number | null } | null;
 	/** A partner's camera the account set another shift for than its owner did. */
 	differs: boolean;
+	/** Hidden on the Day: its photos are not in it. */
+	hidden: boolean;
 }
 
 export interface DayCut {
@@ -1921,6 +1923,9 @@ export interface Day {
 	next: string | null;
 	previous_unlocated: string | null;
 	next_unlocated: string | null;
+	/** The first and the last day with photos. */
+	first: string | null;
+	last: string | null;
 }
 
 export const getLatestDay = () => request<{ day: string | null }>('GET', '/api/day');
@@ -1932,10 +1937,17 @@ export interface TriedShift {
 	shift_s: number;
 }
 
-export function getDay(day: string, withoutPartners = false, trying: TriedShift[] = []) {
+/** The day; `hidden`: cameras left out (each "owner id|camera", as `cameraKey`). */
+export function getDay(
+	day: string,
+	withoutPartners = false,
+	trying: TriedShift[] = [],
+	hidden: string[] = []
+) {
 	const params = new URLSearchParams();
 	if (withoutPartners) params.set('without_partners', 'true');
 	for (const t of trying) params.append('trying', `${t.owner_id}|${t.shift_s}|${t.camera}`);
+	for (const key of hidden) params.append('hide', key);
 	const query = params.size ? `?${params}` : '';
 	return request<Day>('GET', `/api/day/${day}${query}`);
 }

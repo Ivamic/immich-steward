@@ -572,6 +572,25 @@ def test_a_shift_is_tried_before_it_is_set(signed_in: TestClient, library: Libra
     assert (bad.status_code, bad.json()["code"]) == (422, "clock_trying_invalid")
 
 
+def test_a_camera_is_hidden_on_the_day(signed_in: TestClient, library: Library) -> None:
+    cameras = day(signed_in)["cameras"]
+    phone = next(c for c in cameras if c["camera"] != CANON_ID)
+    hide = f"{phone['owner_id']}|{phone['camera']}"
+
+    found = signed_in.get("/api/day/2024-05-14", params={"hide": hide}).json()
+
+    # Still listed, its photos out of the day: no way, nothing offered by them.
+    assert {c["camera"]: c["hidden"] for c in found["cameras"]} == {
+        CANON_ID: False,
+        phone["camera"]: True,
+    }
+    assert all(p["camera"] != phone["camera"] for p in found["photos"])
+    offered = [s for s in found["suggestions"] if s["asset_id"] == library["IMG_0050.JPG"]]
+    assert all(library["PHONE_1.HEIC"] not in (s["before"], s["after"]) for s in offered)
+    bad = signed_in.get("/api/day/2024-05-14", params={"hide": "x|y"})
+    assert (bad.status_code, bad.json()["code"]) == (422, "day_hide_invalid")
+
+
 def test_the_journey_of_a_camera(
     signed_in: TestClient, fake_immich: FakeImmich, library: Library
 ) -> None:

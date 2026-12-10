@@ -66,7 +66,8 @@ export const day = {
 			located: 2,
 			periods: [],
 			carry: null,
-			differs: false
+			differs: false,
+			hidden: false
 		},
 		{
 			owner_id: OWNER,
@@ -76,7 +77,8 @@ export const day = {
 			located: 0,
 			periods: [],
 			carry: null,
-			differs: false
+			differs: false,
+			hidden: false
 		}
 	],
 	photos: [
@@ -101,5 +103,7 @@ export const day = {
 	previous: '2024-05-10',
 	next: null,
 	previous_unlocated: '2024-05-10',
-	next_unlocated: null
+	next_unlocated: null,
+	first: '2020-01-01',
+	last: '2024-05-14'
 };

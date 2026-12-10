@@ -238,6 +238,8 @@ export async function fakeCore(
 			/** The shifts set (POST /api/clocks), as sent; the days asked for with shifts tried. */
 			set?: object[];
 			tried?: string[][];
+			/** The cameras hidden of each day asked for. */
+			hidden?: string[][];
 		};
 	} = {}
 ) {
@@ -280,6 +282,7 @@ export async function fakeCore(
 		if (days && dayPath) {
 			const found = days.by[dayPath[1]];
 			if (params.getAll('trying').length) days.tried?.push(params.getAll('trying'));
+			days.hidden?.push(params.getAll('hide'));
 			return found ? json(route, found) : json(route, { code: 'not_found' }, 404);
 		}
 		if (days && path === '/api/clocks' && method === 'POST') {

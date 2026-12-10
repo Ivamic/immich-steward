@@ -10,6 +10,7 @@
 		getTrip,
 		resetClock,
 		setClockPeriod,
+		type AssetItem,
 		type Day,
 		type DayCamera,
 		type DayPhoto,
@@ -27,6 +28,7 @@
 		fixes,
 		lanes,
 		located,
+		placed,
 		scopeRange,
 		toPlace,
 		ways as waysOf,
@@ -34,6 +36,7 @@
 	} from '#lib/day/day.js';
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
 	import { errorMessage } from '#lib/errors.js';
+	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import { hintsOf } from '#lib/gallery/tile.js';
 	import MapView from '#lib/map/MapView.svelte';
@@ -50,8 +53,12 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { untrack } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 
 	const date = $derived(page.params.date ?? '');
+	// The cameras left out ("owner id|camera"), in the address: they stay so from day to day.
+	const hidden = $derived(page.url.searchParams.getAll('hide'));
+	const hiddenKey = $derived(hidden.join('\n'));
 
 	let day = $state<Day | null>(null);
 	let error = $state<string | null>(null);
@@ -67,6 +74,11 @@
 	let clockError = $state<string | null>(null);
 	// Leaving with a shift tried and not set: where to, once the user says what to do with it.
 	let leaving = $state<URL | null>(null);
+	// The list beside the map: the photos to place, or every photo of the day.
+	let listing = $state<'place' | 'all'>('place');
+	// Placed on this page (on any day of it): marked so in the list.
+	const placedHere = new SvelteSet<string>();
+	let peek = $state<AssetItem | null>(null);
 
 	$effect(() => {
 		getMapConfig()
@@ -81,7 +93,7 @@
 	function load() {
 		const which = date;
 		const token = ++asked;
-		getDay(which, false, trial ? [trial] : [])
+		getDay(which, false, trial ? [trial] : [], hidden)
 			.then((found) => {
 				if (token !== asked) return;
 				day = found;
@@ -106,10 +118,10 @@
 		untrack(load);
 	});
 
-	// A shift tried: the day as it would lie, a moment after the last click.
+	// A shift tried, or cameras hidden or shown: the day again, a moment after the last click.
 	let tried = false;
 	$effect(() => {
-		const shown = trial;
+		const shown = [trial, hiddenKey];
 		if (!tried) {
 			tried = true;
 			return;
@@ -128,8 +140,23 @@
 				: 0
 	);
 
+	/** The day with these cameras left out: in the address, the same day. */
+	function dayHref(to: string, hide: string[] = hidden) {
+		const params = new URLSearchParams(hide.map((key) => ['hide', key]));
+		const day = resolve('/day/[date]', { date: to });
+		return params.size ? resolve(`/day/[date]?${params}`, { date: to }) : day;
+	}
+
+	function toggleHidden(camera: DayCamera) {
+		const key = cameraKey(camera);
+		const hide = hidden.includes(key) ? hidden.filter((k) => k !== key) : [...hidden, key];
+		if (tuning === key) tuning = null;
+		goto(dayHref(date, hide), { replace: true, reset: false });
+	}
+
 	function tune(camera: DayCamera, shift: number | null = null) {
 		if (trial && cameraKey(trial) !== cameraKey(camera)) return;
+		if (camera.hidden) return;
 		tuning = cameraKey(camera);
 		clockError = null;
 		if (shift !== null)
@@ -240,6 +267,8 @@
 		chosen ? (day?.suggestions.find((s) => s.asset_id === chosen) ?? null) : null
 	);
 	const places = $derived(day ? toPlace(day) : []);
+	const everyPhoto = $derived((day?.photos ?? []).filter((p) => !p.overlap));
+	const listed = $derived(listing === 'place' ? places : everyPhoto);
 
 	/** A partner's camera: whose; null for the account's own. */
 	function partnerOf(camera: DayCamera): string | null {
@@ -272,7 +301,8 @@
 			lat: p.latitude!,
 			lon: p.longitude!,
 			chosen: p.asset_id === chosen,
-			color: mapColors.get(cameraKey(p))
+			color: mapColors.get(cameraKey(p)),
+			placed: placed(p)
 		}))
 	);
 	const ways = $derived<MapWay[]>(
@@ -334,6 +364,7 @@
 	function placeHere() {
 		if (!day || !photo || !picked) return;
 		saves.schedule(photo.asset_id, photo.file_name, picked);
+		placedHere.add(photo.asset_id);
 		// Shown at once as it will be once sent; the next photo to place is chosen.
 		const at = picked;
 		const next = places.find(
@@ -373,7 +404,7 @@
 	});
 
 	function open(to: string | null) {
-		if (to) goto(resolve('/day/[date]', { date: to }));
+		if (to) goto(dayHref(to));
 	}
 
 	function onkeydown(event: KeyboardEvent) {
@@ -386,6 +417,12 @@
 			open(event.shiftKey ? (day?.next_unlocated ?? null) : (day?.next ?? null));
 		else return;
 		event.preventDefault();
+	}
+
+	function whereLabel(where: 'here' | 'steward' | 'camera' | null): string {
+		if (where === 'here') return m.day_placed_here();
+		if (where === 'steward') return m.day_placed_steward();
+		return m.day_placed_camera();
 	}
 
 	const time = (photo: DayPhoto) => photo.time.slice(11, 16);
@@ -446,6 +483,8 @@
 			aria-label={m.day_pick_date()}
 			title={m.day_pick_date()}
 			value={date}
+			min={day?.first ?? undefined}
+			max={day?.last ?? undefined}
 			onchange={(e) => open(e.currentTarget.value || null)}
 		/>
 		{#if error}
@@ -454,14 +493,27 @@
 		{#if day}
 			<ul class="cameras" aria-label={m.day_cameras()}>
 				{#each day.cameras as camera (cameraKey(camera))}
-					<li>
+					<li class="camera-item" class:camera-item--hidden={camera.hidden}>
+						<button
+							type="button"
+							class="eye st-iconbtn st-iconbtn--sm"
+							aria-pressed={camera.hidden}
+							title={camera.hidden ? m.day_camera_show() : m.day_camera_hide()}
+							aria-label={camera.hidden
+								? m.day_camera_show_named({ camera: cameraLabel(camera) })
+								: m.day_camera_hide_named({ camera: cameraLabel(camera) })}
+							disabled={trial !== null && cameraKey(trial) === cameraKey(camera)}
+							onclick={() => toggleHidden(camera)}
+						>
+							<Icon name={camera.hidden ? 'eye-off' : 'eye'} size={14} />
+						</button>
 						<button
 							type="button"
 							class="camera"
 							style:--_c={colors.get(cameraKey(camera))}
 							aria-pressed={tuning === cameraKey(camera)}
-							title={m.day_clock_tune()}
-							disabled={trial !== null && cameraKey(trial) !== cameraKey(camera)}
+							title={camera.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
+							disabled={camera.hidden || (trial !== null && cameraKey(trial) !== cameraKey(camera))}
 							onclick={() => tune(camera)}
 						>
 							<span class="swatch"></span>
@@ -512,17 +564,62 @@
 
 		<aside class="side" aria-label={m.day_to_place()}>
 			{#if day}
-				<h2>{m.day_to_place_count({ count: String(places.length) })}</h2>
-				{#if places.length}
+				<div class="st-tabs list-tabs" role="tablist" aria-label={m.day_list()}>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={listing === 'place'}
+						onclick={() => (listing = 'place')}
+					>
+						{m.day_list_place()}<span class="st-tabs__count">{places.length}</span>
+					</button>
+					<button
+						type="button"
+						role="tab"
+						aria-selected={listing === 'all'}
+						onclick={() => (listing = 'all')}
+					>
+						{m.day_list_all()}<span class="st-tabs__count">{everyPhoto.length}</span>
+					</button>
+				</div>
+				{#if listed.length}
 					<div class="tiles">
-						{#each places as p (p.asset_id)}
+						{#each listed as p (p.asset_id)}
+							{@const where = placedHere.has(p.asset_id)
+								? 'here'
+								: placed(p)
+									? 'steward'
+									: located(p)
+										? 'camera'
+										: null}
+							{#snippet mark()}
+								<span
+									class="st-tile-marker where"
+									class:where--set={where !== 'camera'}
+									role="img"
+									aria-label={whereLabel(where)}
+									title={whereLabel(where)}
+								>
+									<Icon
+										name={where === 'here'
+											? 'check'
+											: where === 'steward'
+												? 'map-pin-check'
+												: 'map-pin'}
+										size={14}
+										strokeWidth={2.25}
+									/>
+								</span>
+							{/snippet}
 							<PhotoTile
 								item={p.item}
 								side={72}
 								href={cardHref(p.asset_id)}
 								chosen={p.asset_id === chosen}
 								title={`${p.file_name} · ${time(p)}`}
-								hints={hintsOf(p.item, 15)}
+								hints={located(p) ? [] : hintsOf(p.item, 15)}
+								state={where ? mark : undefined}
+								onpeek={() => (peek = p.item)}
 								onclick={(event) => {
 									if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 									event.preventDefault();
@@ -532,7 +629,9 @@
 						{/each}
 					</div>
 				{:else}
-					<p class="muted">{m.day_to_place_none()}</p>
+					<p class="muted">
+						{listing === 'place' ? m.day_to_place_none() : m.day_empty()}
+					</p>
 				{/if}
 
 				{#if photo}
@@ -669,6 +768,10 @@
 	{/if}
 </div>
 
+{#if peek}
+	<PhotoPeek item={peek} onclose={() => (peek = null)} />
+{/if}
+
 {#if leaving && trial}
 	{@const camera = camerasByKey.get(cameraKey(trial))}
 	<Dialog
@@ -757,6 +860,23 @@
 		cursor: default;
 		opacity: 0.6;
 	}
+	.camera-item {
+		display: inline-flex;
+		align-items: center;
+	}
+	.camera-item--hidden .camera {
+		opacity: 0.45;
+		text-decoration: line-through;
+	}
+	.list-tabs {
+		margin-bottom: var(--space-2);
+	}
+	.where {
+		color: var(--color-text-muted);
+	}
+	.where--set {
+		color: var(--color-success-text);
+	}
 	.carry {
 		display: flex;
 		flex-wrap: wrap;
@@ -808,10 +928,6 @@
 	.side {
 		overflow: auto;
 		min-height: 0;
-	}
-	.side h2 {
-		margin: 0 0 var(--space-2);
-		font-size: var(--text-base);
 	}
 	.tiles {
 		display: grid;

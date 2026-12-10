@@ -160,6 +160,9 @@ class DayCamera:
     carry: Carry | None
     # A partner's camera the account set another shift for than its owner did, on this day.
     differs: bool = False
+    # Hidden on the Day: its photos are left out of the day (the way, the points offered); the
+    # camera itself is still listed.
+    hidden: bool = False
 
 
 @dataclass
@@ -180,6 +183,9 @@ class Day:
     next: date | None = None
     previous_unlocated: date | None = None
     next_unlocated: date | None = None
+    # The first and the last day with photos at all: how far a calendar goes.
+    first: date | None = None
+    last: date | None = None
 
 
 def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[bool]]:
@@ -198,9 +204,11 @@ async def load(
     day: date,
     with_partners: bool = True,
     trying: dict[clocks.Key, int] | None = None,
+    hidden: set[clocks.Key] | None = None,
 ) -> Day:
     """The day; `trying`: shifts being tried on cameras, (owner, camera) -> seconds, over the
-    day and its overlap (not set: the Day shows how the photos would lie)."""
+    day and its overlap (not set: the Day shows how the photos would lie); `hidden`: cameras
+    left out, the user works with the others."""
     start = datetime.combine(day, time()) - OVERLAP
     end = datetime.combine(day + timedelta(days=1), time()) + OVERLAP
     known = await clocks.load(db, account_id, with_partners)
@@ -252,14 +260,18 @@ async def load(
     photos = merge_copies(photos)
     photos.sort(key=lambda p: (p.time, str(p.asset_id)))
     names = await partners.names(db, {p.account_id for p in photos if p.account_id != account_id})
+    cameras = await _cameras(db, photos, known)
+    for listed in cameras:
+        listed.hidden = (listed.owner_id, listed.camera) in (hidden or set())
+    shown = [p for p in photos if (p.account_id, p.camera) not in (hidden or set())]
     result = Day(
         day=day,
         start=start,
         end=end,
-        photos=photos,
-        cameras=await _cameras(db, photos, known),
-        suggestions=suggest(photos),
-        cuts=cuts(photos),
+        photos=shown,
+        cameras=cameras,
+        suggestions=suggest(shown),
+        cuts=cuts(shown),
         partner_names=names,
         utc_offset_s=utc_offset(photos),
     )
@@ -531,6 +543,8 @@ async def _neighbor_days(
     result.next = await _day_of(
         db, select(func.min(Asset.local_taken_at)).where(*shown, Asset.local_taken_at >= day_end)
     )
+    result.first = await _day_of(db, select(func.min(Asset.local_taken_at)).where(*shown))
+    result.last = await _day_of(db, select(func.max(Asset.local_taken_at)).where(*shown))
     result.previous_unlocated = await _day_of(
         db,
         select(func.max(Asset.local_taken_at)).where(

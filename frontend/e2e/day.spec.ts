@@ -15,7 +15,8 @@ test('a photo of the day is set on the way of the day', async ({ page }) => {
 	await page.goto('/day');
 	await expect(page).toHaveURL(/\/day\/2024-05-14$/);
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('2024');
-	await expect(page.getByRole('heading', { name: 'Without a location: 2' })).toBeVisible();
+	const toPlace = page.getByRole('tab', { name: /To place/ });
+	await expect(toPlace).toHaveText('To place2');
 	await expect(page.getByRole('img', { name: 'Time scale of the day' })).toBeVisible();
 	await expect(page.locator('.timeline .badge')).toHaveText(['−1 h 7 min']);
 
@@ -26,10 +27,15 @@ test('a photo of the day is set on the way of the day', async ({ page }) => {
 
 	await chosen.getByRole('button', { name: 'Set here' }).click();
 	// Shown at once as set; the next photo to place is chosen.
-	await expect(page.getByRole('heading', { name: 'Without a location: 1' })).toBeVisible();
+	await expect(toPlace).toHaveText('To place1');
 	await expect(page.getByRole('region', { name: 'IMG_0051.JPG' })).toBeVisible();
 	// On the scale, a stroke with a location now: three of four.
 	await expect(page.locator('.timeline .mark:not(.mark--hollow)')).toHaveCount(3);
+	await expect(page.locator('.timeline .placed')).toHaveCount(1);
+	// Every photo of the day, each with where its location comes from.
+	await page.getByRole('tab', { name: /All/ }).click();
+	await expect(page.getByRole('img', { name: 'Placed just now' })).toHaveCount(1);
+	await expect(page.getByRole('img', { name: 'Location from the camera' })).toHaveCount(2);
 
 	// The day before with photos without a location: Shift + ←.
 	await page.locator('body').click({ position: { x: 5, y: 5 } });
@@ -46,7 +52,7 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	});
 	await page.goto('/day/2024-05-14');
 
-	await page.getByRole('button', { name: /Canon EOS 600D/ }).click();
+	await page.getByRole('button', { name: /^Canon EOS 600D/ }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');
 
@@ -96,4 +102,21 @@ test('the Day opens from a day of the gallery and from the card', async ({ page 
 		'href',
 		`/day/${photos[0].local_taken_at.slice(0, 10)}`
 	);
+});
+
+test('a camera is hidden on the day, and stays so on the next', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const hidden: string[][] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day, '2024-05-10': day }, hidden }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.getByRole('button', { name: 'Hide Canon EOS 600D' }).click();
+	await expect(page).toHaveURL(/\/day\/2024-05-14\?hide=u-account%7CCanon/);
+	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Canon\u001fCanon EOS 600D']);
+
+	await page.getByRole('button', { name: 'The day before with photos (←)' }).click();
+	await expect(page).toHaveURL(/\/day\/2024-05-10\?hide=/);
+	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Canon\u001fCanon EOS 600D']);
 });

@@ -10,6 +10,8 @@ export interface Stroke {
 	/** The time of the day, ms read as UTC. */
 	t: number;
 	located: boolean;
+	/** The location was set in Steward, not by the camera. */
+	placed?: boolean;
 	chosen: boolean;
 	title: string;
 }
@@ -38,6 +40,9 @@ export function cameraColors(day: Day): Map<string, string> {
 }
 
 export const located = (p: DayPhoto) => p.latitude !== null && p.longitude !== null;
+
+/** The location was set in Steward (by hand or by a suggestion), not by the camera. */
+export const placed = (p: DayPhoto) => located(p) && p.place === 'steward';
 
 /** The account's own photos of the day itself without a location: those it can place. */
 export const toPlace = (day: Day) =>
@@ -73,6 +78,7 @@ export function lanes(
 				id: p.asset_id,
 				t: timeMs(p.time),
 				located: located(p),
+				placed: placed(p),
 				chosen: p.asset_id === chosen,
 				title: `${p.file_name} · ${p.time.slice(11, 16)}`
 			})),

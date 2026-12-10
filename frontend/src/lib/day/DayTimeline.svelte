@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   The time scale of the Day (D-319, `_dev/34-day-on-map.md` 3.1): a lane per camera, its photos
-  as strokes (filled: with a location; hollow: without), the evening before and the morning after
+  as strokes (filled: with a location, a head over it where it was set in Steward; hollow:
+  without), the evening before and the morning after
   dimmed, night and twilight behind them as the sun was where the photos were. The wheel zooms
   from the day to an hour around the pointer; the pointer shows the time.
 -->
@@ -142,6 +143,10 @@
 									width={stroke.chosen ? 4 : 3}
 									height={LANE - (stroke.chosen ? 6 : 12)}
 								/>
+								{#if stroke.placed}
+									<!-- Set in Steward, not by the camera: a head over the stroke. -->
+									<circle class="placed" cx={x(stroke.t)} cy={y + 3} r="2.5" />
+								{/if}
 							</g>
 						{/if}
 					{/each}
@@ -267,6 +272,9 @@
 		fill: var(--color-surface);
 		stroke: var(--_c);
 		stroke-width: 1.2;
+	}
+	.placed {
+		fill: var(--color-text);
 	}
 	.stroke--chosen .mark {
 		stroke: var(--color-text);

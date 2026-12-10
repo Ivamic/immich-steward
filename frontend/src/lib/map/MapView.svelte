@@ -194,6 +194,8 @@
 	const DOT_COLOR = '#0969da';
 	const DOT_CHOSEN_COLOR = '#bc4c00';
 	const DOT_APART_COLOR = '#8250df';
+	// A location set by hand or by a suggestion (the Day), not by the camera: a dark ring.
+	const DOT_PLACED_RING = '#1f2328';
 
 	let container: HTMLDivElement;
 	let map = $state.raw<MapLibreMap>();
@@ -841,8 +843,8 @@
 					['coalesce', ['get', 'color'], DOT_COLOR]
 				],
 				'circle-radius': ['step', ['coalesce', ['get', 'point_count'], 1], 6, 2, 13, 50, 17],
-				'circle-stroke-color': '#ffffff',
-				'circle-stroke-width': 2
+				'circle-stroke-color': ['case', ['==', ['get', 'placed'], 1], DOT_PLACED_RING, '#ffffff'],
+				'circle-stroke-width': ['case', ['==', ['get', 'placed'], 1], 3, 2]
 			}
 		});
 		// The numbers take a font of the style itself: a style has only the fonts it names.
@@ -903,7 +905,8 @@
 				id: dot.id,
 				chosen: dot.chosen ? 1 : 0,
 				apart: dot.apart ? 1 : 0,
-				color: dot.color ?? null
+				color: dot.color ?? null,
+				placed: dot.placed ? 1 : 0
 			}
 		}));
 		if (!map || !ready) return;

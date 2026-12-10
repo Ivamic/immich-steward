@@ -11,6 +11,8 @@ export interface MapDot {
 	apart?: boolean;
 	/** Its own color (the group in a folder); not on the circles that join several dots. */
 	color?: string;
+	/** Its location was set here, not by the camera (the Day): a dark ring around it. */
+	placed?: boolean;
 }
 
 /** The way of a camera through a day (the Day, D-319): a line through its located photos. */

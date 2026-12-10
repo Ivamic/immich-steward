@@ -81,6 +81,8 @@ class DayCameraOut(BaseModel):
     carry: CarryOut | None
     # A partner's camera the account set another shift for than its owner did.
     differs: bool
+    # Hidden: its photos are not in the day.
+    hidden: bool
 
 
 class CutOut(BaseModel):
@@ -106,6 +108,9 @@ class DayOut(BaseModel):
     next: date | None
     previous_unlocated: date | None
     next_unlocated: date | None
+    # The first and the last day with photos.
+    first: date | None
+    last: date | None
 
 
 class TripOut(BaseModel):
@@ -145,8 +150,10 @@ async def get_day(
     settings: SettingsDep,
     without_partners: bool = False,
     trying: Annotated[list[str] | None, Query(max_length=20)] = None,
+    hide: Annotated[list[str] | None, Query(max_length=100)] = None,
 ) -> DayOut:
-    """The day; `trying`: shifts being tried, each "owner id|seconds|camera" (not set)."""
+    """The day; `trying`: shifts being tried, each "owner id|seconds|camera" (not set);
+    `hide`: cameras left out, each "owner id|camera"."""
     tried: dict[tuple[UUID, str], int] = {}
     for value in trying or []:
         try:
@@ -157,7 +164,14 @@ async def get_day(
         if abs(shift_s) > clocks.MAX_SHIFT_S:
             raise ApiError(422, "clock_trying_invalid")
         tried[(await owner_of(db, account.id, owner_id), camera)] = shift_s
-    found = await days.load(db, account.id, day, not without_partners, tried)
+    hidden: set[tuple[UUID, str]] = set()
+    for value in hide or []:
+        owner, _, camera = value.partition("|")
+        try:
+            hidden.add((UUID(owner), camera))
+        except ValueError as error:
+            raise ApiError(422, "day_hide_invalid") from error
+    found = await days.load(db, account.id, day, not without_partners, tried, hidden)
     items = await _items(db, account.id, settings, found)
     return DayOut(
         day=found.day,
@@ -179,6 +193,7 @@ async def get_day(
                 if c.carry
                 else None,
                 differs=c.differs,
+                hidden=c.hidden,
             )
             for c in found.cameras
         ],
@@ -215,6 +230,8 @@ async def get_day(
         next=found.next,
         previous_unlocated=found.previous_unlocated,
         next_unlocated=found.next_unlocated,
+        first=found.first,
+        last=found.last,
     )
 
 

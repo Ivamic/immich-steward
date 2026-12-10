@@ -64,6 +64,7 @@ describe('the filter panel (D-289)', () => {
 			'spherical',
 			'live',
 			'date_marked',
+			'place_marked',
 			'archived',
 			'locked_folder'
 		]);

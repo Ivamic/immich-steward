@@ -93,6 +93,7 @@ MARKS = (
     "spherical",
     "live",
     "date_marked",
+    "place_marked",
     "failed",
 )
 # The confident hints of a photo without a location; "hinted" is any of them.
@@ -200,6 +201,9 @@ class GalleryFilter:
         if name == "date_marked":
             # Its date marked wrong or rough by the user (D-320).
             return Asset.date_mark.is_not(None)
+        if name == "place_marked":
+            # Its location marked rough by the user (D-321).
+            return and_(Asset.place_mark.is_not(None), Asset.latitude.is_not(None))
         if name == "failed":
             module = None if self.failed_module == ANY_MODULE else self.failed_module
             return latest_run_failed(module, self.failure)

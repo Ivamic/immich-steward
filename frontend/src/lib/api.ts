@@ -160,6 +160,7 @@ export const MARKS = [
 	'spherical',
 	'live',
 	'date_marked',
+	'place_marked',
 	'failed'
 ] as const;
 export type Mark = (typeof MARKS)[number];
@@ -233,6 +234,10 @@ export interface StackFrame {
  * year. */
 export type DateMark = 'wrong' | 'day' | 'month' | 'year';
 
+/** The user's word on how exact a location is (D-321): right only to the country, the region,
+ * the city or the district. */
+export type PlaceMark = 'country' | 'region' | 'city' | 'district';
+
 export interface AssetItem {
 	id: string;
 	local_taken_at: string;
@@ -268,6 +273,8 @@ export interface AssetItem {
 	stack_count?: number | null;
 	/** The user's word on its date (D-320). */
 	date_mark?: DateMark | null;
+	/** How exact its location is (D-321); null: exact, or without one. */
+	place_mark?: PlaceMark | null;
 }
 
 export type NearbyLevel = 'same_camera' | 'other_camera';
@@ -421,6 +428,8 @@ export interface AssetDetail {
 	review_status: ReviewStatus;
 	/** The owner's word on its date (D-320): wrong, or right only to the day, month or year. */
 	date_mark?: DateMark | null;
+	/** How exact its location is (D-321); null: exact, or without one. */
+	place_mark?: PlaceMark | null;
 	/** The albums the photo is in; `can_change_photos`: it can be taken out of it here. */
 	albums: { id: string; name: string; can_change_photos: boolean }[];
 	/** Newest first. */
@@ -571,6 +580,8 @@ export interface NeighborEvidence {
 	version?: string | null;
 	/** A photo of the locked folder while it is closed: no name, a lock instead of its preview. */
 	locked?: boolean;
+	/** Time neighbors only: how exact its location is (D-321). */
+	place_mark?: PlaceMark | null;
 	/** A partner's photo (D-269): whose; it is never changed and has no card of its own. */
 	partner?: string | null;
 	/** Similar photos only: 0..1, and when the photo was taken (local time). */
@@ -1082,17 +1093,25 @@ export const setReview = (id: string, status: ReviewStatus, filter: GalleryFilte
 	request<AssetDetail>('PUT', `/api/assets/${id}/review${filterQuery(filter)}`, { status });
 export const setDateMark = (id: string, mark: DateMark | null, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, { mark });
+export const setPlaceMark = (id: string, mark: PlaceMark | null, filter: GalleryFilter) =>
+	request<AssetDetail>('PUT', `/api/assets/${id}/place-mark${filterQuery(filter)}`, { mark });
 export const setLocation = (
 	id: string,
 	point: { lat: number; lon: number },
 	filter: GalleryFilter | null = null,
 	keepalive = false,
-	direction: Direction | null = null
+	direction: Direction | null = null,
+	placeMark: PlaceMark | null = null
 ) =>
 	request<AssetDetail>(
 		'PUT',
 		`/api/assets/${id}/location${filter ? filterQuery(filter) : ''}`,
-		{ latitude: point.lat, longitude: point.lon, ...(direction ? { direction } : {}) },
+		{
+			latitude: point.lat,
+			longitude: point.lon,
+			...(direction ? { direction } : {}),
+			...(placeMark ? { place_mark: placeMark } : {})
+		},
 		keepalive
 	);
 /** Keeps which way the camera looked (in the app only), the place as it is. */
@@ -1169,7 +1188,8 @@ export async function setSelectionLocation(
 	ids: string[],
 	point: { lat: number; lon: number },
 	overwrite: boolean,
-	keepalive = false
+	keepalive = false,
+	placeMark: PlaceMark | null = null
 ): Promise<SelectionWritten> {
 	const answers = await inBatches(ids, (part) =>
 		request<{
@@ -1180,7 +1200,13 @@ export async function setSelectionLocation(
 		}>(
 			'POST',
 			'/api/selection/location',
-			{ ids: part, latitude: point.lat, longitude: point.lon, overwrite },
+			{
+				ids: part,
+				latitude: point.lat,
+				longitude: point.lon,
+				overwrite,
+				...(placeMark ? { place_mark: placeMark } : {})
+			},
 			keepalive
 		)
 	);
@@ -1210,6 +1236,12 @@ export async function undoSelectionLocation(batchIds: string[]): Promise<Selecti
 export async function setSelectionReview(ids: string[], status: ReviewStatus) {
 	const answers = await inBatches(ids, (part) =>
 		request<{ changed: number }>('PUT', '/api/selection/review', { ids: part, status })
+	);
+	return { changed: sum(answers, (a) => a.changed) };
+}
+export async function setSelectionPlaceMark(ids: string[], mark: PlaceMark | null) {
+	const answers = await inBatches(ids, (part) =>
+		request<{ changed: number }>('PUT', '/api/selection/place-mark', { ids: part, mark })
 	);
 	return { changed: sum(answers, (a) => a.changed) };
 }
@@ -1882,6 +1914,8 @@ export interface DayPhoto {
 	/** camera: as recorded; steward: written by this app (`place_source`: manual or a module). */
 	place: 'camera' | 'steward' | null;
 	place_source: string | null;
+	/** How exact the location is (D-321); null: exact, or without one. */
+	place_mark?: PlaceMark | null;
 	version: string | null;
 	/** A partner's photo: whose. */
 	partner: string | null;

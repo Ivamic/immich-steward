@@ -554,6 +554,8 @@ async def similar_to(
                     select(Asset.id).where(
                         Asset.id.in_(hint.neighbor_ids),
                         Asset.latitude.is_not(None),
+                        # A rough place is no reference for another (D-321).
+                        Asset.place_mark.is_(None),
                         partners.readable(asset.account_id),
                     )
                 )

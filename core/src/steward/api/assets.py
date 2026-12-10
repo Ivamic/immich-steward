@@ -22,6 +22,7 @@ from steward import (
     account_settings,
     details,
     directions,
+    embeddings,
     locations,
     locked,
     masks,
@@ -102,6 +103,7 @@ from steward.modules import (
     RemoteModule,
     similar,
 )
+from steward.place_marks import PlaceMark, place_mark_of
 
 router = APIRouter(prefix="/assets")
 
@@ -151,6 +153,7 @@ async def gallery_filter(
     spherical: PresenceParam = "false",
     live: PresenceParam = "false",
     date_marked: PresenceParam = "false",
+    place_marked: PresenceParam = "false",
     failed: PresenceParam = "false",
     failed_module: Annotated[str | None, Query(max_length=32)] = None,
     failure: Annotated[str | None, Query(max_length=32)] = None,
@@ -171,6 +174,7 @@ async def gallery_filter(
         "spherical": spherical,
         "live": live,
         "date_marked": date_marked,
+        "place_marked": place_marked,
         # A module named alone: its failed runs only, as older links say.
         "failed": "only" if failed_module and failed == "false" else failed,
     }
@@ -220,6 +224,7 @@ def map_filter(
     spherical: PresenceParam = "false",
     live: PresenceParam = "false",
     date_marked: PresenceParam = "false",
+    place_marked: PresenceParam = "false",
 ) -> GalleryFilter:
     """The filters of the gallery that mean something for photos with a location (D-207, D-289):
     what to show, the hints and the failed runs are about photos without one, the little
@@ -232,6 +237,7 @@ def map_filter(
         "spherical": spherical,
         "live": live,
         "date_marked": date_marked,
+        "place_marked": place_marked,
     }
     return GalleryFilter(
         type=type,
@@ -309,6 +315,9 @@ class AssetItem(BaseModel):
     stack_count: int | None = None
     # The user's word on its date (D-320): wrong, or right only to the day, month or year.
     date_mark: DateMark | None = None
+    # The user's word on how exact its location is (D-321): known only to the country, region,
+    # city or district.
+    place_mark: PlaceMark | None = None
 
     @classmethod
     def of(
@@ -340,6 +349,7 @@ class AssetItem(BaseModel):
             locked=asset.visibility == "locked",
             stacked=asset.stack_id is not None,
             date_mark=date_mark_of(asset),
+            place_mark=place_mark_of(asset) if asset.latitude is not None else None,
         )
 
 
@@ -415,6 +425,8 @@ class AssetDetail(BaseModel):
     review_status: str
     # The owner's word on its date (D-320): wrong, or right only to the day, month or year.
     date_mark: DateMark | None = None
+    # How exact its location is, as the owner said (D-321); None: exact.
+    place_mark: PlaceMark | None = None
     albums: list[AlbumRef]
     # Newest first.
     location_history: list[LocationChangeItem]
@@ -464,6 +476,8 @@ class LocationUpdate(BaseModel):
     longitude: float = Field(ge=-180, le=180)
     # Which way the camera looked from there, kept with the location (not written to Immich).
     direction: DirectionIn | None = None
+    # How exact the point is (D-321), kept in Steward only; None: exact.
+    place_mark: PlaceMark | None = None
 
 
 class RegionIn(BaseModel):
@@ -536,6 +550,8 @@ class TrackPointItem(BaseModel):
     locked: bool = False
     # How far off its camera's clock is (D-319): already in `local_taken_at` and `delta_s`.
     shift_s: int = 0
+    # Its location is known only roughly (D-321).
+    place_mark: PlaceMark | None = None
 
 
 class CameraCountItem(BaseModel):
@@ -935,6 +951,7 @@ async def _detail(
         country=asset.country,
         review_status=asset.review_status,
         date_mark=date_mark_of(asset),
+        place_mark=place_mark_of(asset),
         albums=[
             AlbumRef(id=a.id, name=a.name, can_change_photos=a.role in WRITE_ROLES) for a in albums
         ],
@@ -1026,6 +1043,7 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         # How far the partner got with it is theirs; the word on its date is of the photo.
         review_status="new",
         date_mark=date_mark_of(asset),
+        place_mark=place_mark_of(asset),
         albums=[],
         location_history=[],
         can_undo=False,
@@ -1053,6 +1071,31 @@ async def set_review(
     """Marks the photo as skipped / not applicable, or returns it to the to-do list."""
     asset = await _own_asset(db, account, asset_id)
     asset.review_status = body.status
+    await db.commit()
+    return await _detail(db, account, asset, filters, settings)
+
+
+class PlaceMarkUpdate(BaseModel):
+    # None: the location is exact.
+    mark: PlaceMark | None
+
+
+@router.put("/{asset_id}/place-mark")
+async def set_place_mark(
+    asset_id: UUID,
+    body: PlaceMarkUpdate,
+    account: CurrentAccount,
+    db: DbDep,
+    filters: FilterDep,
+    settings: SettingsDep,
+) -> AssetDetail:
+    """Says how exact the location of the photo is (D-321): a rough one is no reference for
+    the place of another."""
+    asset = await _own_asset(db, account, asset_id)
+    if asset.latitude is None:
+        raise ApiError(409, "place_mark_no_location")
+    asset.place_mark = body.mark
+    await embeddings.refresh_located(db, asset_id=asset.id)
     await db.commit()
     return await _detail(db, account, asset, filters, settings)
 
@@ -1406,6 +1449,7 @@ async def set_location(
             body.longitude,
             source="manual",
             tag=settings.estimated_tag,
+            place_mark=body.place_mark,
         )
     if body.direction is not None:
         d = body.direction

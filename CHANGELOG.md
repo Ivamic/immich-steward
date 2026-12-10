@@ -36,6 +36,12 @@ between releases.
   (the calendar button beside the date in the card; **Mark the date** for the chosen photos; a
   filter of the gallery). Such a photo is no neighbor in time of another; on the Day, one right
   to the day is shown apart, at no time of it. Kept in Steward only.
+- **Place precision:** a place can be marked right only to the district, the city, the region
+  or the country, when it is saved (beside **Save** in the card, in the place of the chosen
+  photos, beside **Place here** on the Day) or later (the card; **Place precision** for the
+  chosen photos; a filter of the gallery). Nearby in time and the Day take such a photo with a
+  circle of its size (about 2, 10, 100 or 300 km); Similar photos, Matching details and Your
+  photos nearby do not take it as a reference. Kept in Steward only.
 
 ## [0.18.0] - 2026-12-09
 

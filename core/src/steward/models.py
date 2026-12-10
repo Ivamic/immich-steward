@@ -196,6 +196,10 @@ class Asset(Base):
     # right only to the "day", "month" or "year"; None: as recorded. A photo with one is no
     # neighbor in time of another (`steward.dates`).
     date_mark: Mapped[str | None] = mapped_column(String(8))
+    # The user's word on how exact its location is (D-321): known only to the "country",
+    # "region", "city" or "district"; None: exact. A photo with one is no reference for the
+    # place of another, but for the time: with the circle of its level (`steward.place_marks`).
+    place_mark: Mapped[str | None] = mapped_column(String(8))
     # The rotate job that turns the photo in Immich: while it is queued or running, the photo is
     # taken into no other turn and leaves the list of turned photos (`steward.rotation`).
     turning_job_id: Mapped[uuid.UUID | None] = mapped_column(

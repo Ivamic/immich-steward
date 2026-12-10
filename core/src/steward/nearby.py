@@ -148,6 +148,8 @@ async def around(
             Asset.type.in_(worker_queue.asset_types(MODULE_ID)),
             Asset.latitude.between(south, north),
             Asset.longitude.between(west, east),
+            # A rough place says nothing of what is near the point (D-321).
+            Asset.place_mark.is_(None),
             ~marks.is_marked(),
         )
         .order_by(near, Asset.id)

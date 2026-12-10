@@ -18,6 +18,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { dateMarkText } from './dateMark.js';
+	import { placeMarkText } from './placeMark.js';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { untrack } from 'svelte';
@@ -200,7 +201,8 @@
 								item.locked ||
 								(item.has_location && locationIsRare) ||
 								item.stacked ||
-								!!item.date_mark}
+								!!item.date_mark ||
+								!!item.place_mark}
 							<!-- Bottom right, on the tiles that have something to show there. -->
 							{#snippet marks()}
 								{#if item.date_mark}
@@ -212,6 +214,17 @@
 										title={dateMarkText(item.date_mark)}
 									>
 										<Icon name="calendar" size={14} strokeWidth={2.25} />
+									</span>
+								{/if}
+								{#if item.place_mark}
+									<!-- Its place marked approximate (D-321): no reference for others. -->
+									<span
+										class="st-tile-marker place"
+										role="img"
+										aria-label={placeMarkText(item.place_mark)}
+										title={placeMarkText(item.place_mark)}
+									>
+										<Icon name="map-pin" size={14} strokeWidth={2.25} />
 									</span>
 								{/if}
 								{#if item.stacked}
@@ -424,7 +437,8 @@
 	.location {
 		color: var(--moss-600);
 	}
-	.date {
+	.date,
+	.place {
 		color: var(--color-warning-text);
 	}
 	/* An Immich stack: dark, as the count of hints ("+N"), not a hint itself. */

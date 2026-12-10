@@ -14,7 +14,8 @@
 		type AssetItem,
 		type Candidate,
 		type MapConfig,
-		type ModuleSuggestions
+		type ModuleSuggestions,
+		type PlaceMark
 	} from '#lib/api.js';
 	import { formatCoordinates, parseCoordinates, type LatLon } from '#lib/coords.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -38,6 +39,7 @@
 	import HoverPreview from './HoverPreview.svelte';
 	import { longpress } from './longpress.js';
 	import PhotoPeek from './PhotoPeek.svelte';
+	import PlacePrecision from './PlacePrecision.svelte';
 	import { untrack } from 'svelte';
 
 	let {
@@ -79,6 +81,8 @@
 	let coordinatesInput = $state<HTMLInputElement>();
 	let coordinatesInvalid = $state(false);
 	let overwrite = $state(untrack(() => replace));
+	// How exact the place is (D-321).
+	let placeMark = $state<PlaceMark | null>(null);
 	let highlight = $state<Highlight | null>(null);
 	let unfolded = $state<string[]>([]);
 	let revealed = $state<string[]>([]);
@@ -170,7 +174,8 @@
 				keep: items.filter((item) => item.has_location).map((item) => item.id)
 			},
 			m.selection_photos({ count: items.length }),
-			picked
+			picked,
+			placeMark
 		);
 		onsaved();
 	}
@@ -301,6 +306,9 @@
 			</label>
 			{#if coordinatesInvalid}
 				<p class="st-field__error">{m.photo_coordinates_invalid()}</p>
+			{/if}
+			{#if picked}
+				<PlacePrecision bind:mark={placeMark} small />
 			{/if}
 			<button
 				type="button"

@@ -21,6 +21,7 @@
 		rotateInImmich,
 		runModule,
 		setDateMark,
+		setPlaceMark,
 		setReview,
 		setSelectionLocation,
 		getDownloadAllowed,
@@ -37,6 +38,7 @@
 		type ModuleSuggestions,
 		type Region,
 		type DateMark,
+		type PlaceMark,
 		type ReviewStatus,
 		type Turn,
 		compareDetailsAgain
@@ -45,6 +47,9 @@
 	import { albumGalleryQuery, takeOutOfAlbum } from '#lib/albums/albums.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import DateMarkDialog from '#lib/gallery/DateMarkDialog.svelte';
+	import PlaceMarkDialog from '#lib/gallery/PlaceMarkDialog.svelte';
+	import PlacePrecision from '#lib/gallery/PlacePrecision.svelte';
+	import { placeMarkLabel } from '#lib/gallery/placeMark.js';
 	import { dateMarkText } from '#lib/gallery/dateMark.js';
 	import { formatCoordinates, metersBetween, parseCoordinates, type LatLon } from '#lib/coords.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -711,6 +716,30 @@
 	let dating = $state(false);
 	let datingError = $state<string | null>(null);
 
+	// How exact the place about to be saved is, and the window to change that of the saved one
+	// (D-321). Exact for each new photo.
+	let pickedMark = $state<PlaceMark | null>(null);
+	$effect(() => {
+		void id;
+		pickedMark = null;
+	});
+	let placing = $state(false);
+	let placingError = $state<string | null>(null);
+
+	async function savePlaceMark(mark: PlaceMark | null) {
+		if (!asset || busy) return;
+		busy = true;
+		placingError = null;
+		try {
+			asset = await setPlaceMark(asset.id, mark, filter);
+			placing = false;
+		} catch (e) {
+			placingError = errorMessage(e);
+		} finally {
+			busy = false;
+		}
+	}
+
 	async function saveDateMark(mark: DateMark | null) {
 		if (!asset || busy) return;
 		busy = true;
@@ -747,7 +776,7 @@
 			error = m.error_location_null_island();
 			return;
 		}
-		saves.schedule(asset.id, asset.file_name, picked, pendingDirection);
+		saves.schedule(asset.id, asset.file_name, picked, pendingDirection, pickedMark);
 		if (asset.next_id) open(asset.next_id);
 		else clearPicked();
 	}
@@ -1276,6 +1305,9 @@
 								{m.photo_direction_will_drop({ meters: MOVED_FAR_M })}
 							</p>
 						{/if}
+						{#if picked}
+							<PlacePrecision bind:mark={pickedMark} small />
+						{/if}
 						<!-- Re-created for every new point, so that it catches the eye each time. -->
 						{#key picked}
 							<button
@@ -1552,6 +1584,23 @@
 									</button>
 								{/if}
 							</dd>
+							{#if current && partner === null}
+								<dt>{m.place_mark_title()}</dt>
+								<dd>
+									{placeMarkLabel(asset.place_mark ?? null)}
+									{#if !mode.viewing}
+										<button
+											type="button"
+											class="st-btn st-btn--ghost st-btn--sm"
+											disabled={busy}
+											onclick={() => {
+												placingError = null;
+												placing = true;
+											}}>{m.place_mark_change()}</button
+										>
+									{/if}
+								</dd>
+							{/if}
 							{#if asset.direction}
 								<dt>{m.photo_direction()}</dt>
 								<dd>
@@ -1627,6 +1676,16 @@
 			run(module, region);
 		}}
 		onclose={() => (partPicker = null)}
+	/>
+{/if}
+
+{#if placing && asset}
+	<PlaceMarkDialog
+		mark={asset.place_mark ?? null}
+		{busy}
+		error={placingError}
+		onsave={savePlaceMark}
+		onclose={() => (placing = false)}
 	/>
 {/if}
 

@@ -14,7 +14,7 @@ from typing import Literal
 
 from sqlalchemy import and_, func, or_, select
 
-from steward import clocks, partners
+from steward import clocks, partners, place_marks
 from steward.gallery import CAMERA_SEPARATOR, SCANNER
 from steward.models import Asset, LocationChange
 from steward.modules.base import (
@@ -155,6 +155,8 @@ class TimeNeighbors:
                     shift_s=known.shift(
                         n.account_id, camera_value(n.camera_make, n.camera_model), n.local_taken_at
                     ).shift_s,
+                    # Saved a moment ago: as exact as the point the user set.
+                    place_mark=None if n.id in ctx.pending else n.place_mark,
                 )
                 for n in neighbors
             ),
@@ -217,6 +219,11 @@ def _radius(seconds: float) -> float:
     return min(BASE_RADIUS_M + SPEED_M_S * abs(seconds), MAX_RADIUS_M)
 
 
+def _rough(*points: TrackPoint) -> float:
+    """The circle of the roughest place among the points (D-321); 0 when all are exact."""
+    return max(place_marks.radius_of(p.place_mark) for p in points)
+
+
 def _evidence(*points: TrackPoint) -> dict[str, object]:
     return {
         "neighbors": [
@@ -229,6 +236,7 @@ def _evidence(*points: TrackPoint) -> dict[str, object]:
                 "version": p.version,
                 "partner": p.partner,
                 "shift_s": p.shift_s,
+                "place_mark": p.place_mark,
             }
             for p in points
         ]
@@ -240,7 +248,7 @@ def single(point: TrackPoint) -> Candidate:
         latitude=point.latitude,
         longitude=point.longitude,
         score=_time_score(point.delta_s) * _camera_factor(point),
-        radius_m=_radius(point.delta_s),
+        radius_m=max(_radius(point.delta_s), _rough(point)),
         kind="before" if point.delta_s <= 0 else "after",
         evidence=_evidence(point),
     )
@@ -258,7 +266,10 @@ def _between(before: TrackPoint, after: TrackPoint) -> Candidate | None:
         longitude=before.longitude + (after.longitude - before.longitude) * share,
         # Bounded on both sides: as good as the closer neighbor, a bit better.
         score=min(1.0, _time_score(nearest_gap) * _camera_factor(before, after) * 1.1),
-        radius_m=min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest_gap, MAX_RADIUS_M),
+        radius_m=max(
+            min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest_gap, MAX_RADIUS_M),
+            _rough(before, after),
+        ),
         kind="between",
         evidence=_evidence(before, after) | {"share": share},
     )

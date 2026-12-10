@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import clocks, gallery, partners
+from steward import clocks, gallery, partners, place_marks
 from steward.clocks import Clocks, Period
 from steward.dates import DAY_MARK
 from steward.models import Asset, LocationChange
@@ -105,6 +105,8 @@ class DayPhoto:
     copies: list[uuid.UUID] = field(default_factory=list)
     # The photo itself, for its tile.
     asset: Asset | None = None
+    # How precise the location is (`place_marks`), None when exact or without one.
+    place_mark: str | None = None
 
     @property
     def located(self) -> bool:
@@ -269,6 +271,7 @@ async def load(
                 place=None if not located else "steward" if source else "camera",
                 place_source=source,
                 version=asset.thumbhash,
+                place_mark=asset.place_mark if located else None,
                 overlap=not day_start <= laid < day_end,
                 asset=asset,
             )
@@ -424,7 +427,10 @@ def _between(photo: DayPhoto, before: DayPhoto | None, after: DayPhoto | None) -
                 asset_id=photo.asset_id,
                 latitude=before.latitude + (after.latitude - before.latitude) * share,
                 longitude=before.longitude + (after.longitude - before.longitude) * share,
-                radius_m=min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest, MAX_RADIUS_M),
+                radius_m=max(
+                    min(BASE_RADIUS_M + distance / 4 + SPEED_M_S * nearest, MAX_RADIUS_M),
+                    _rough(before, after),
+                ),
                 before=before.asset_id,
                 after=after.asset_id,
                 gap_s=nearest,
@@ -442,7 +448,7 @@ def _between(photo: DayPhoto, before: DayPhoto | None, after: DayPhoto | None) -
         asset_id=photo.asset_id,
         latitude=near.latitude,
         longitude=near.longitude,
-        radius_m=min(BASE_RADIUS_M + SPEED_M_S * gap, MAX_RADIUS_M),
+        radius_m=max(min(BASE_RADIUS_M + SPEED_M_S * gap, MAX_RADIUS_M), _rough(near)),
         before=near.asset_id if near.time <= photo.time else None,
         after=near.asset_id if near.time > photo.time else None,
         gap_s=gap,
@@ -614,3 +620,8 @@ async def month(
         .order_by(taken)
     )
     return [CalendarDay(day, photos, unlocated) for day, photos, unlocated in rows]
+
+
+def _rough(*photos: DayPhoto) -> float:
+    """The widest circle of the rough places among these photos (0 when all are exact)."""
+    return max(place_marks.radius_of(p.place_mark) for p in photos)

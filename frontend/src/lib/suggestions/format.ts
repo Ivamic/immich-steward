@@ -2,6 +2,7 @@
 // Labels for module suggestions. Modules return a kind and evidence; the text is made here so
 // that it follows the interface language.
 import type { Candidate, ModuleSuggestions, NeighborEvidence } from '#lib/api.js';
+import { PLACE_MARKS, placeMarkText } from '#lib/gallery/placeMark.js';
 import { m } from '#lib/paraglide/messages.js';
 
 /** "45 s", "12 min", "2 h 5 min" (sign is not shown). */
@@ -129,6 +130,7 @@ export function neighborMeta(neighbor: NeighborEvidence, camera: string): string
 	if (neighbor.shift_s)
 		parts.push(m.neighbor_clock_shift({ shift: formatDelta(neighbor.shift_s) }));
 	if (neighbor.estimated) parts.push(m.candidate_estimated());
+	if (neighbor.place_mark) parts.push(placeMarkText(neighbor.place_mark));
 	if (neighbor.partner) parts.push(m.neighbor_partner({ name: neighbor.partner }));
 	return parts.filter(Boolean).join(' · ');
 }
@@ -214,6 +216,9 @@ export function candidateRemarks(candidate: Candidate): string[] {
 	const partners = partnersOf(neighbors);
 	if (partners.length) remarks.push(m.candidate_partner({ names: partners.join(', ') }));
 	if (neighbors.some((n) => n.estimated)) remarks.push(m.candidate_estimated());
+	// The roughest place among them (D-321): the circle is as wide as it.
+	const rough = PLACE_MARKS.findLast((mark) => neighbors.some((n) => n.place_mark === mark));
+	if (rough) remarks.push(placeMarkText(rough));
 	return remarks;
 }
 

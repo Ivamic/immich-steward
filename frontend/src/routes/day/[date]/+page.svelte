@@ -14,6 +14,7 @@
 		type Day,
 		type DayCamera,
 		type DayPhoto,
+		type PlaceMark,
 		type MapConfig,
 		type TriedShift
 	} from '#lib/api.js';
@@ -38,6 +39,7 @@
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
 	import { errorMessage } from '#lib/errors.js';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
+	import PlacePrecision from '#lib/gallery/PlacePrecision.svelte';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import { hintsOf } from '#lib/gallery/tile.js';
 	import MapView from '#lib/map/MapView.svelte';
@@ -364,9 +366,16 @@
 		photo !== null && !located(photo) && photo.partner === null && picked !== null
 	);
 
+	// How exact the place about to be set is (D-321): exact for each photo chosen.
+	let placeMark = $state<PlaceMark | null>(null);
+	$effect(() => {
+		void chosen;
+		placeMark = null;
+	});
+
 	function placeHere() {
 		if (!day || !photo || !picked) return;
-		saves.schedule(photo.asset_id, photo.file_name, picked);
+		saves.schedule(photo.asset_id, photo.file_name, picked, null, placeMark);
 		placedHere.add(photo.asset_id);
 		// Shown at once as it will be once sent; the next photo to place is chosen.
 		const at = picked;
@@ -375,7 +384,14 @@
 		);
 		const set = (p: DayPhoto): DayPhoto =>
 			p.asset_id === photo.asset_id
-				? { ...p, latitude: at.lat, longitude: at.lon, place: 'steward', place_source: 'manual' }
+				? {
+						...p,
+						latitude: at.lat,
+						longitude: at.lon,
+						place: 'steward',
+						place_source: 'manual',
+						place_mark: placeMark
+					}
 				: p;
 		day.photos = day.photos.map(set);
 		day.rough = day.rough.map(set);
@@ -690,6 +706,9 @@
 							{#if photo.partner === null}
 								<p class="muted">{m.day_pick_hint()}</p>
 							{/if}
+						{/if}
+						{#if !located(photo) && photo.partner === null}
+							<PlacePrecision bind:mark={placeMark} small />
 						{/if}
 						<div class="actions">
 							{#if !located(photo) && photo.partner === null}

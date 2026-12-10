@@ -32,7 +32,7 @@ describe('Saves', () => {
 		await vi.advanceTimersByTimeAsync(GRACE_MS - 1);
 		expect(api.save).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
-		expect(api.save).toHaveBeenCalledWith('a', point, false, null);
+		expect(api.save).toHaveBeenCalledWith('a', point, false, null, null);
 		expect(saves.items[0].phase).toBe('saved');
 		expect(saves.changed?.assetId).toBe('a');
 
@@ -57,7 +57,7 @@ describe('Saves', () => {
 		saves.schedule('a', 'IMG_1.JPG', { lat: 1, lon: 2 });
 		await vi.advanceTimersByTimeAsync(GRACE_MS);
 		expect(api.save).toHaveBeenCalledTimes(1);
-		expect(api.save).toHaveBeenCalledWith('a', { lat: 1, lon: 2 }, false, null);
+		expect(api.save).toHaveBeenCalledWith('a', { lat: 1, lon: 2 }, false, null, null);
 	});
 
 	it('sends the direction with the location', async () => {
@@ -66,7 +66,15 @@ describe('Saves', () => {
 		const direction = { heading: 48, accuracy: 30, source: 'street', source_ref: 'mapillary:1' };
 		saves.schedule('a', 'IMG_1.JPG', point, direction);
 		await vi.advanceTimersByTimeAsync(GRACE_MS);
-		expect(api.save).toHaveBeenCalledWith('a', point, false, direction);
+		expect(api.save).toHaveBeenCalledWith('a', point, false, direction, null);
+	});
+
+	it('sends how exact the point is', async () => {
+		const api = fakeApi();
+		const saves = new Saves(api);
+		saves.schedule('a', 'IMG_1.JPG', point, null, 'city');
+		await vi.advanceTimersByTimeAsync(GRACE_MS);
+		expect(api.save).toHaveBeenCalledWith('a', point, false, null, 'city');
 	});
 
 	it('flushes pending saves with keepalive when the page closes', async () => {
@@ -76,7 +84,7 @@ describe('Saves', () => {
 		saves.schedule('b', 'IMG_2.JPG', point);
 		saves.flush();
 		expect(api.save).toHaveBeenCalledTimes(2);
-		expect(api.save).toHaveBeenLastCalledWith('b', point, true, null);
+		expect(api.save).toHaveBeenLastCalledWith('b', point, true, null, null);
 		await vi.advanceTimersByTimeAsync(GRACE_MS);
 		expect(api.save).toHaveBeenCalledTimes(2);
 	});
@@ -114,7 +122,7 @@ describe('Saves', () => {
 		const batch = { ids: ['a', 'b', 'c'], overwrite: false };
 		saves.scheduleBatch(batch, '3 photos', point);
 		await vi.advanceTimersByTimeAsync(GRACE_MS);
-		expect(api.saveBatch).toHaveBeenCalledWith(batch, point, false);
+		expect(api.saveBatch).toHaveBeenCalledWith(batch, point, false, null);
 		const [save] = saves.items;
 		expect([save.phase, save.batchIds, save.skipped, save.canUndo]).toEqual([
 			'saved',

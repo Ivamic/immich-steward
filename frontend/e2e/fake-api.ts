@@ -384,6 +384,15 @@ export async function fakeCore(
 			const { mark } = route.request().postDataJSON() as { mark: string | null };
 			return json(route, { ...detail(p, photos), date_mark: mark });
 		}
+		// How exact the place is (D-321): kept on the photo as sent.
+		const placed = path.match(/^\/api\/assets\/([^/]+)\/place-mark$/);
+		if (placed && method === 'PUT') {
+			const p = photos.find((photo) => photo.id === placed[1]);
+			if (!p) return json(route, { code: 'not_found' }, 404);
+			const { mark } = route.request().postDataJSON() as { mark: string | null };
+			p.fields = { ...p.fields, place_mark: mark };
+			return json(route, detail(p, photos));
+		}
 		const asset = path.match(/^\/api\/assets\/([^/]+)$/);
 		if (asset) {
 			const p = photos.find((photo) => photo.id === asset[1]);

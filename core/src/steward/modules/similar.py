@@ -283,6 +283,8 @@ async def confirmed_beyond(
         Asset.id.in_(list(others)),
         Asset.latitude.is_not(None),
         Asset.longitude.is_not(None),
+        # A rough place is no reference for another (D-321).
+        Asset.place_mark.is_(None),
         Asset.is_trashed.is_(False),
         partners.readable(account_id, with_partners),
         ~marks.is_marked(),

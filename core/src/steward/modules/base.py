@@ -56,6 +56,8 @@ class TrackPoint:
     # How far off its camera's clock is, as the account set it (D-319): already added to
     # `local_taken_at` and `delta_s`.
     shift_s: int = 0
+    # Its location is known only roughly (D-321): "country", "region", "city", "district".
+    place_mark: str | None = None
 
 
 @dataclass(frozen=True)

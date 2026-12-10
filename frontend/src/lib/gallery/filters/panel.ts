@@ -92,6 +92,7 @@ export const ENTRIES: readonly Entry[] = [
 	{ kind: 'mark', key: 'spherical', section: 'which' },
 	{ kind: 'mark', key: 'live', section: 'which' },
 	{ kind: 'mark', key: 'date_marked', section: 'which' },
+	{ kind: 'mark', key: 'place_marked', section: 'which' },
 	{ kind: 'place', key: 'place', section: 'place' },
 	{ kind: 'inclusion', key: 'archived', section: 'service' },
 	{ kind: 'inclusion', key: 'locked_folder', section: 'service' },
@@ -130,6 +131,7 @@ const MARK_LABEL: Record<Mark, () => string> = {
 	spherical: m.filter_spherical,
 	live: m.filter_live,
 	date_marked: m.filter_date_marked,
+	place_marked: m.filter_place_marked,
 	failed: m.filter_failed
 };
 
@@ -187,6 +189,7 @@ export function entryHint(entry: Entry, context: PanelContext): string {
 				spherical: m.filter_spherical_hint,
 				live: m.filter_live_hint,
 				date_marked: m.filter_date_marked_hint,
+				place_marked: m.filter_place_marked_hint,
 				failed: m.filter_failed_hint
 			}[entry.key]();
 	}

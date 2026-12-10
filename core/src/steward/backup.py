@@ -37,7 +37,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import __version__
+from steward import __version__, embeddings
 from steward.models import (
     Account,
     AccountSetting,
@@ -256,6 +256,15 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
             for immich_id, mark in await db.execute(
                 select(Asset.immich_id, Asset.date_mark).where(
                     Asset.account_id == aid, Asset.date_mark.is_not(None)
+                )
+            )
+        ],
+        # How precise the locations are (D-321).
+        "place_marks": [
+            {"photo": str(immich_id), "mark": mark}
+            for immich_id, mark in await db.execute(
+                select(Asset.immich_id, Asset.place_mark).where(
+                    Asset.account_id == aid, Asset.place_mark.is_not(None)
                 )
             )
         ],
@@ -703,6 +712,24 @@ async def _restore_account(
             report.count("date marks", "added")
         else:
             report.count("date marks", "present")
+
+    rough = False
+    for r in saved.get("place_marks", []):
+        asset_id = find("place marks", r["photo"])
+        if asset_id is None:
+            continue
+        asset = await db.get(Asset, asset_id)
+        assert asset is not None
+        if asset.place_mark is None:
+            asset.place_mark = r["mark"]
+            report.count("place marks", "added")
+            rough = True
+        else:
+            report.count("place marks", "present")
+    if rough:
+        # A rough place serves no more as a reference.
+        await db.flush()
+        await embeddings.refresh_located(db, account_id=aid)
 
     await _restore_clocks(db, aid, saved.get("camera_clocks", []), report)
 

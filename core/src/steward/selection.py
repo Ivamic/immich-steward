@@ -327,6 +327,7 @@ def _point(
         same_camera=cameras is None or (camera in cameras and camera != CAMERA_SEPARATOR),
         estimated=asset.id in estimated,
         version=asset.thumbhash,
+        place_mark=asset.place_mark,
     )
 
 
@@ -339,6 +340,7 @@ def _neighbor(point: TrackPoint) -> dict[str, Any]:
         "estimated": point.estimated,
         "version": point.version,
         "local_taken_at": point.local_taken_at.isoformat(),
+        "place_mark": point.place_mark,
     }
 
 

@@ -50,8 +50,10 @@ async def write_location(
     *,
     source: str,
     tag: str,
+    place_mark: str | None = None,
 ) -> LocationChange:
-    """Writes the location to Immich and records the change; `tag` may be empty."""
+    """Writes the location to Immich and records the change; `tag` may be empty;
+    `place_mark`: how exact the point is (D-321), kept in Steward only."""
     if is_null_island(latitude, longitude):
         # Immich would take it for "no location" and clear it.
         raise ApiError(422, "location_null_island")
@@ -77,6 +79,8 @@ async def write_location(
         await directions.forget_many(db, [asset.id])
     # A located photo is no longer skipped or "not applicable".
     asset.review_status = "new"
+    # A new point, as exact as said with it.
+    asset.place_mark = place_mark
     await embeddings.refresh_located(db, asset_id=asset.id)
     await db.commit()
     return change
@@ -113,6 +117,8 @@ async def undo_last(db: AsyncSession, client: ImmichClient, asset: Asset, *, tag
     change.undone_at = datetime.now(UTC)
     if _set_local_location(asset, change.prev_latitude, change.prev_longitude):
         await directions.forget_many(db, [asset.id])
+    # The point before is taken as exact: the user marks it again if it was not.
+    asset.place_mark = None
     await embeddings.refresh_located(db, asset_id=asset.id)
     await db.commit()
 
@@ -134,6 +140,7 @@ async def write_batch(
     *,
     overwrite: bool,
     tag: str,
+    place_mark: str | None = None,
 ) -> BatchResult:
     """Writes one location to several photos; the changes share a batch, undone together.
 
@@ -173,6 +180,7 @@ async def write_batch(
             far.append(asset.id)
         # A located photo is no longer skipped or "not applicable".
         asset.review_status = "new"
+        asset.place_mark = place_mark
     await directions.forget_many(db, far)
     result.written = len(targets)
     await embeddings.refresh_located(db, account_id=targets[0].account_id)
@@ -254,6 +262,7 @@ async def undo_batch(
     for change, asset in done:
         change.status = "undone"
         change.undone_at = now
+        asset.place_mark = None
         if _set_local_location(asset, change.prev_latitude, change.prev_longitude):
             far.append(asset.id)
     await directions.forget_many(db, far)

@@ -9,6 +9,7 @@
 <script lang="ts">
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
 	import DateMarkDialog from './DateMarkDialog.svelte';
+	import PlaceMarkDialog from './PlaceMarkDialog.svelte';
 	import { takeOutOfAlbum } from '#lib/albums/albums.js';
 	import {
 		askDownload,
@@ -18,10 +19,12 @@
 		originalUrl,
 		rotateSelection,
 		setSelectionDateMark,
+		setSelectionPlaceMark,
 		setSelectionReview,
 		type Album,
 		type AlbumList,
 		type DateMark,
+		type PlaceMark,
 		type ReviewStatus
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
@@ -201,6 +204,17 @@
 			bulkNotices.done(m.date_mark_done({ count: changed }));
 		});
 		dating = false;
+	}
+
+	let placing = $state(false);
+
+	async function markPlace(mark: PlaceMark | null) {
+		await act(async () => {
+			const { changed } = await setSelectionPlaceMark(selection.ids, mark);
+			galleryChanged();
+			bulkNotices.done(m.place_mark_done({ count: changed }));
+		});
+		placing = false;
 	}
 
 	async function act(work: () => Promise<void>) {
@@ -397,6 +411,19 @@
 							<Icon name="calendar" size={14} />
 							{m.date_mark_open()}
 						</button>
+						<button
+							type="button"
+							role="menuitem"
+							class="st-btn st-btn--ghost st-btn--sm"
+							disabled={busy}
+							onclick={() => {
+								more = false;
+								placing = true;
+							}}
+						>
+							<Icon name="map-pin" size={14} />
+							{m.place_mark_open()}
+						</button>
 					{/if}
 					{#if shownAlbum && albums}
 						<button
@@ -431,6 +458,17 @@
 		{error}
 		onsave={markDate}
 		onclose={() => (dating = false)}
+	/>
+{/if}
+
+{#if placing}
+	<PlaceMarkDialog
+		mark={null}
+		count={selection.size}
+		{busy}
+		{error}
+		onsave={markPlace}
+		onclose={() => (placing = false)}
 	/>
 {/if}
 

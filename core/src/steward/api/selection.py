@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from steward import (
     details,
+    embeddings,
     jobs,
     locations,
     locked,
@@ -40,6 +41,7 @@ from steward.deps import (
 )
 from steward.errors import ApiError
 from steward.models import Asset, Job, ViewFolder, ViewGroup
+from steward.place_marks import PlaceMark
 from steward.worker_queue import PRIORITY_USER
 
 router = APIRouter(prefix="/selection")
@@ -64,6 +66,8 @@ class SelectionLocation(BaseModel):
     longitude: float = Field(ge=-180, le=180)
     # Also the photos that already have a location.
     overwrite: bool = False
+    # How exact the point is (D-321), kept in Steward only; None: exact.
+    place_mark: PlaceMark | None = None
 
 
 class LocationWritten(BaseModel):
@@ -92,6 +96,12 @@ class SelectionReview(BaseModel):
 
 class ReviewChanged(BaseModel):
     changed: int
+
+
+class SelectionPlaceMark(BaseModel):
+    ids: AssetIds
+    # None: the locations are exact.
+    mark: PlaceMark | None
 
 
 class SelectionDateMark(BaseModel):
@@ -205,6 +215,7 @@ async def set_location(
             body.longitude,
             overwrite=body.overwrite,
             tag=settings.estimated_tag,
+            place_mark=body.place_mark,
         )
     if written.batch_id is not None:
         located = await locations.batch_assets(db, account.id, written.batch_id)
@@ -242,6 +253,21 @@ async def set_review(body: SelectionReview, account: CurrentAccount, db: DbDep) 
     changed = [a for a in assets if a.review_status != body.status]
     for asset in changed:
         asset.review_status = body.status
+    await db.commit()
+    return ReviewChanged(changed=len(changed))
+
+
+@router.put("/place-mark")
+async def set_place_mark(
+    body: SelectionPlaceMark, account: CurrentAccount, db: DbDep
+) -> ReviewChanged:
+    """Says how exact the locations of the chosen photos are (D-321); those without a location
+    and the photos of partners are left as they are."""
+    assets = await _own_assets(db, account, body.ids)
+    changed = [a for a in assets if a.latitude is not None and a.place_mark != body.mark]
+    for asset in changed:
+        asset.place_mark = body.mark
+    await embeddings.refresh_located(db, account_id=account.id)
     await db.commit()
     return ReviewChanged(changed=len(changed))
 

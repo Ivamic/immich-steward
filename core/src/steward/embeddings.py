@@ -3,7 +3,8 @@
 
 Workers compute the vectors; the core keeps one per photo and module (the newest run replaces the
 older vector) and one for the latest part of the photo. The search looks among the vectors of the
-user's own photos that have a location (`Embedding.located`, kept in step with the assets here).
+user's own photos that have an exact location (`Embedding.located`, kept in step with the assets
+here): one marked rough (D-321) is no reference for the place of another.
 """
 
 import base64
@@ -32,6 +33,17 @@ def located() -> ColumnElement[bool]:
         not_(and_(Asset.latitude == 0, Asset.longitude == 0)),
         Asset.is_trashed.is_(False),
     )
+
+
+def reference() -> ColumnElement[bool]:
+    """Assets whose point can be taken for the place of another photo: located, and not marked
+    as known only roughly (D-321)."""
+    return and_(located(), Asset.place_mark.is_(None))
+
+
+def is_reference(asset: Asset) -> bool:
+    """`reference()` for an asset already loaded."""
+    return is_located(asset) and asset.place_mark is None
 
 
 def is_located(asset: Asset) -> bool:
@@ -78,7 +90,7 @@ async def store(
             module_id=run.module_id,
             module_version=module_version,
             region=region,
-            located=not region and is_located(asset),
+            located=not region and is_reference(asset),
             vector=vector,
         )
     )
@@ -94,7 +106,7 @@ async def index_counts(db: AsyncSession, account: Account, module_id: str) -> di
         Asset.type.in_(asset_types(module_id)),
         Asset.visibility.in_(("timeline", "archive", "locked")),
         Asset.is_trashed.is_(False),
-        located(),
+        reference(),
     )
     located_photos = await db.scalar(select(func.count()).where(*photos))
     indexed = await db.scalar(
@@ -116,9 +128,9 @@ async def refresh_located(
         .where(
             Embedding.asset_id == Asset.id,
             Embedding.region.is_(False),
-            Embedding.located.is_distinct_from(located()),
+            Embedding.located.is_distinct_from(reference()),
         )
-        .values(located=located())
+        .values(located=reference())
         .execution_options(synchronize_session=False)
     )
     if account_id is not None:

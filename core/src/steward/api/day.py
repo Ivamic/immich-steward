@@ -43,6 +43,8 @@ class DayPhotoOut(BaseModel):
     # camera | steward | None, and what put it there for "steward" (manual, or a module).
     place: str | None
     place_source: str | None
+    # How precise the location is: country | region | city | district, None when exact.
+    place_mark: str | None
     version: str | None
     # A partner's photo: whose (D-269).
     partner: str | None
@@ -265,6 +267,7 @@ def _photo_out(
         longitude=p.longitude,
         place=p.place,
         place_source=p.place_source,
+        place_mark=p.place_mark,
         version=p.version,
         partner=found.partner_names.get(p.account_id) if p.account_id != account_id else None,
         overlap=p.overlap,

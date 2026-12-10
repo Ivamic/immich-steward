@@ -141,6 +141,22 @@ test('the date of a photo is marked rough in the card', async ({ page }) => {
 	);
 });
 
+test('the place of a photo is marked approximate in the card', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const photos = library();
+	photos[0].location = { lat: 42.4, lon: 18.7 };
+	await fakeCore(page, photos);
+	await page.goto(`/photo/${photos[0].id}`);
+
+	await page.getByRole('button', { name: 'Change', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: 'Place precision' });
+	await dialog.getByRole('radio', { name: 'To the city' }).click();
+	await dialog.getByRole('button', { name: 'Save' }).click();
+
+	await expect(dialog).toBeHidden();
+	await expect(page.locator('dd', { hasText: 'To the city' })).toBeVisible();
+});
+
 test('a day is chosen in the calendar of the Day', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	await fakeCore(page, undefined, {

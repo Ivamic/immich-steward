@@ -40,7 +40,9 @@ between releases.
   into account for the day, the journey, from the day on or always; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days
   between); where the clock seems set back within a day (the file numbers go on, the time goes
-  back), a new shift from that photo. A partner's camera takes the shift its owner set unless
+  back), a new shift from that photo; **Clock from this photo** beside a chosen photo starts a
+  shift there by hand (a camera set to another zone during a journey), tried on the photos from
+  it on, those before keeping theirs. A partner's camera takes the shift its owner set unless
   you set your own. Nothing is written to Immich.
 - **Nearby in time** (the card, the chosen photos, the mark and filter of the gallery) takes the
   shifts of the clocks.

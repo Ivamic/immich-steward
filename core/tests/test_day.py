@@ -572,6 +572,22 @@ def test_a_shift_is_tried_before_it_is_set(signed_in: TestClient, library: Libra
     assert (bad.status_code, bad.json()["code"]) == (422, "clock_trying_invalid")
 
 
+def test_a_shift_is_tried_from_a_photo_on(signed_in: TestClient, library: Library) -> None:
+    owner = day(signed_in)["cameras"][0]["owner_id"]
+    tried = f"{owner}|-3600|{CANON_ID}"
+
+    found = signed_in.get(
+        "/api/day/2024-05-14", params={"trying": tried, "trying_from": "2024-05-14T12:07:00"}
+    ).json()
+
+    shown = photos(found)
+    # Before the photo: as they were; from it on: moved.
+    assert shown["IMG_0050.JPG"]["shift_s"] == 0
+    assert shown["IMG_0100.JPG"]["shift_s"] == -3600
+    assert shown["IMG_0200.JPG"]["time"] == "2024-05-14T14:00:00"
+    assert signed_in.get("/api/clocks").json() == []
+
+
 def test_a_camera_is_hidden_on_the_day(signed_in: TestClient, library: Library) -> None:
     cameras = day(signed_in)["cameras"]
     phone = next(c for c in cameras if c["camera"] != CANON_ID)

@@ -77,6 +77,11 @@
 	// The camera whose clock is being set, and the shift tried on it (not set until applied).
 	let tuning = $state<string | null>(null);
 	let trial = $state<TriedShift | null>(null);
+	// The shift starts at this photo of the camera (D-322): those before keep theirs.
+	let tuneFrom = $state<DayPhoto | null>(null);
+	$effect(() => {
+		if (!tuning) tuneFrom = null;
+	});
 	let clockBusy = $state(false);
 	let clockError = $state<string | null>(null);
 	// Leaving with a shift tried and not set: where to, once the user says what to do with it.
@@ -142,9 +147,11 @@
 	const tunedShift = $derived(
 		trial && tuned && cameraKey(trial) === cameraKey(tuned)
 			? trial.shift_s
-			: day && tuned
-				? cameraShift(day, tuned)
-				: 0
+			: tuneFrom
+				? tuneFrom.shift_s
+				: day && tuned
+					? cameraShift(day, tuned)
+					: 0
 	);
 
 	/** The day with these cameras left out: in the address, the same day. */
@@ -164,15 +171,44 @@
 	function tune(camera: DayCamera, shift: number | null = null) {
 		if (trial && cameraKey(trial) !== cameraKey(camera)) return;
 		if (camera.hidden) return;
+		if (tuning !== cameraKey(camera)) tuneFrom = null;
 		tuning = cameraKey(camera);
 		clockError = null;
 		if (shift !== null)
-			trial = { owner_id: camera.owner_id, camera: camera.camera, shift_s: shift };
+			trial = {
+				owner_id: camera.owner_id,
+				camera: camera.camera,
+				shift_s: shift,
+				from: tuneFrom?.clock ?? null
+			};
 	}
 
 	function tryShift(shift: number) {
 		if (!tuned) return;
-		trial = { owner_id: tuned.owner_id, camera: tuned.camera, shift_s: shift };
+		trial = {
+			owner_id: tuned.owner_id,
+			camera: tuned.camera,
+			shift_s: shift,
+			from: tuneFrom?.clock ?? null
+		};
+	}
+
+	/** The clock of the camera of the chosen photo set from this photo on: a camera set to
+	 * another zone, or reset, in the middle of a journey. */
+	function tuneFromPhoto() {
+		const at = photo;
+		const camera = at ? camerasByKey.get(cameraKey(at)) : null;
+		if (!at || !camera || camera.hidden) return;
+		if (trial && cameraKey(trial) !== cameraKey(camera)) return;
+		tuning = cameraKey(camera);
+		clockError = null;
+		tuneFrom = at;
+		if (trial) trial = { ...trial, from: at.clock };
+	}
+
+	function tuneWhole() {
+		tuneFrom = null;
+		if (trial) trial = { ...trial, from: null };
 	}
 
 	async function clockAction(action: () => Promise<unknown>) {
@@ -196,10 +232,11 @@
 		if (!camera) return false;
 		const shift = tunedShift;
 		return clockAction(async () => {
-			const range =
+			const whole =
 				scope === 'trip'
 					? await getTrip(date, camera.owner_id, camera.camera)
 					: scopeRange(scope, date, shift);
+			const range = tuneFrom ? { ...whole, valid_from: tuneFrom.clock } : whole;
 			await setClockPeriod({
 				camera: camera.camera,
 				owner_id: camera.owner_id,
@@ -924,6 +961,17 @@
 									{m.day_open_card()}
 								</a>
 							{/if}
+							{#if !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
+								<button
+									type="button"
+									class="st-btn st-btn--sm"
+									title={m.day_clock_from_here_hint()}
+									disabled={clockBusy}
+									onclick={tuneFromPhoto}
+								>
+									<Icon name="clock" size={14} />{m.day_clock_from_here()}
+								</button>
+							{/if}
 							{#if cut && trial === null}
 								<button
 									type="button"
@@ -960,6 +1008,8 @@
 					onreset={partnerOf(tuned) && tuned.periods.some((p) => p.mine)
 						? () => clockAction(() => resetClock(tuned.owner_id, tuned.camera))
 						: null}
+					from={tuneFrom ? `${tuneFrom.file_name}, ${tuneFrom.clock.slice(11, 19)}` : null}
+					onwhole={tuneWhole}
 					onclose={() => {
 						trial = null;
 						tuning = null;

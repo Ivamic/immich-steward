@@ -86,6 +86,42 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	await expect(clock).not.toContainText('nothing is saved');
 });
 
+test('a shift of a clock is set from a photo on', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const set: object[] = [];
+	const triedFrom: string[] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, set, triedFrom }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page
+		.getByTitle(/^IMG_0051\.JPG/)
+		.first()
+		.click();
+	const chosen = page.getByRole('region', { name: 'IMG_0051.JPG' });
+	await chosen.getByRole('button', { name: 'Clock from this photo' }).click();
+	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
+	await expect(clock).toContainText('From IMG_0051.JPG, 11:30:00 on');
+	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');
+
+	await clock.getByRole('button', { name: '+1 h' }).click();
+	await expect.poll(() => triedFrom.at(-1)).toBe('2024-05-14T11:30:00');
+	await clock.getByRole('button', { name: 'Take into account' }).click();
+	await expect
+		.poll(() => set)
+		.toEqual([
+			{
+				camera: 'Canon\u001fCanon EOS 600D',
+				owner_id: 'u-account',
+				valid_from: '2024-05-14T11:30:00',
+				valid_to: '2024-05-15T00:07:00',
+				shift_s: -420,
+				source: 'manual'
+			}
+		]);
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {

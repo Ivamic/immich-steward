@@ -238,6 +238,8 @@ export async function fakeCore(
 			/** The shifts set (POST /api/clocks), as sent; the days asked for with shifts tried. */
 			set?: object[];
 			tried?: string[][];
+			// The starts of the shifts tried from a photo on.
+			triedFrom?: string[];
 			/** The cameras hidden of each day asked for. */
 			hidden?: string[][];
 		};
@@ -300,6 +302,7 @@ export async function fakeCore(
 		if (days && dayPath) {
 			const found = days.by[dayPath[1]];
 			if (params.getAll('trying').length) days.tried?.push(params.getAll('trying'));
+			if (params.get('trying_from')) days.triedFrom?.push(params.get('trying_from')!);
 			days.hidden?.push(params.getAll('hide'));
 			return found ? json(route, found) : json(route, { code: 'not_found' }, 404);
 		}

@@ -2,8 +2,9 @@
 <!--
   The clock of a camera of the Day (D-319, `_dev/34-day-on-map.md` 3.3): its shift moved by
   buttons or typed, tried on the day at once (the photos move on the map and the scale), and set
-  ("Take into account") for the day, the journey, from the day on or always. Until then nothing
-  is saved.
+  ("Take into account") for the day, the journey, from the day on or always, or from a photo on
+  over those (D-322: a clock set to another zone from some photo on). Until then nothing is
+  saved.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
@@ -22,6 +23,8 @@
 		onapply,
 		ondiscard,
 		onreset = null,
+		from = null,
+		onwhole = null,
 		onclose
 	}: {
 		label: string;
@@ -39,6 +42,10 @@
 		ondiscard: () => void;
 		/** A partner's camera the account set its own shift for: back to the owner's. */
 		onreset?: (() => void) | null;
+		/** The shift starts at this photo (its name and time): the photos before keep theirs. */
+		from?: string | null;
+		/** Back to the shift of the whole scope, not from the photo. */
+		onwhole?: (() => void) | null;
 		onclose: () => void;
 	} = $props();
 
@@ -114,6 +121,16 @@
 			>
 		{/each}
 	</div>
+	{#if from}
+		<p class="from">
+			<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}
+			{#if onwhole}
+				<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onwhole}>
+					{m.day_clock_from_whole()}
+				</button>
+			{/if}
+		</p>
+	{/if}
 	{#if changed}
 		<p class="muted">{m.day_clock_trying()}</p>
 	{/if}
@@ -197,6 +214,12 @@
 	}
 	p {
 		margin: 0;
+	}
+	.from {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 	}
 	.muted {
 		color: var(--color-text-muted);

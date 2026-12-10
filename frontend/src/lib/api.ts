@@ -1992,6 +1992,8 @@ export interface TriedShift {
 	owner_id: string;
 	camera: string;
 	shift_s: number;
+	/** From this time of the clock of the camera on (a shift from a photo on); else the day. */
+	from?: string | null;
 }
 
 /** The day; `hidden`: cameras left out (each "owner id|camera", as `cameraKey`). */
@@ -2004,6 +2006,8 @@ export function getDay(
 	const params = new URLSearchParams();
 	if (withoutPartners) params.set('without_partners', 'true');
 	for (const t of trying) params.append('trying', `${t.owner_id}|${t.shift_s}|${t.camera}`);
+	const from = trying.find((t) => t.from)?.from;
+	if (from) params.set('trying_from', from);
 	for (const key of hidden) params.append('hide', key);
 	const query = params.size ? `?${params}` : '';
 	return request<Day>('GET', `/api/day/${day}${query}`);

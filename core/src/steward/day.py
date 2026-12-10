@@ -216,16 +216,18 @@ async def load(
     with_partners: bool = True,
     trying: dict[clocks.Key, int] | None = None,
     hidden: set[clocks.Key] | None = None,
+    trying_from: datetime | None = None,
 ) -> Day:
     """The day; `trying`: shifts being tried on cameras, (owner, camera) -> seconds, over the
-    day and its overlap (not set: the Day shows how the photos would lie); `hidden`: cameras
-    left out, the user works with the others."""
+    day and its overlap, or from `trying_from` of their clock on (not set: the Day shows how
+    the photos would lie); `hidden`: cameras left out, the user works with the others."""
     start = datetime.combine(day, time()) - OVERLAP
     end = datetime.combine(day + timedelta(days=1), time()) + OVERLAP
     known = await clocks.load(db, account_id, with_partners)
     for (owner_id, camera), shift_s in (trying or {}).items():
         moved = timedelta(seconds=shift_s)
-        known.trying(owner_id, camera, shift_s, start - moved, end - moved)
+        since = start - moved if trying_from is None else max(start - moved, trying_from)
+        known.trying(owner_id, camera, shift_s, since, end - moved)
     rows = (
         await db.scalars(
             select(Asset)

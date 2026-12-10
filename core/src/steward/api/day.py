@@ -186,8 +186,10 @@ async def get_day(
     without_partners: bool = False,
     trying: Annotated[list[str] | None, Query(max_length=20)] = None,
     hide: Annotated[list[str] | None, Query(max_length=100)] = None,
+    trying_from: datetime | None = None,
 ) -> DayOut:
-    """The day; `trying`: shifts being tried, each "owner id|seconds|camera" (not set);
+    """The day; `trying`: shifts being tried, each "owner id|seconds|camera" (not set), from
+    `trying_from` of the clock of the camera on when given (a shift from a photo on);
     `hide`: cameras left out, each "owner id|camera"."""
     tried: dict[tuple[UUID, str], int] = {}
     for value in trying or []:
@@ -199,7 +201,10 @@ async def get_day(
         if abs(shift_s) > clocks.MAX_SHIFT_S:
             raise ApiError(422, "clock_trying_invalid")
         tried[(await owner_of(db, account.id, owner_id), camera)] = shift_s
-    found = await days.load(db, account.id, day, not without_partners, tried, _hidden(hide))
+    since = trying_from.replace(tzinfo=None) if trying_from is not None else None
+    found = await days.load(
+        db, account.id, day, not without_partners, tried, _hidden(hide), trying_from=since
+    )
     items = await _items(db, account.id, settings, found)
 
     def photo_out(p: days.DayPhoto) -> DayPhotoOut:

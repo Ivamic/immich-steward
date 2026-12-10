@@ -350,13 +350,14 @@
 					src: assetId ? thumbnailUrl(assetId, 'preview') : photo,
 					alt: m.street_your_photo(),
 					caption: m.street_your_photo(),
-					mask: assetId && p.masked ? maskUrl(assetId) : null
+					// Where the people and animals are, however the pair was compared: the note says.
+					mask: assetId ? maskUrl(assetId) : null
 				}}
 				second={{
 					src: thumbnailUrl(p.asset_id, 'preview', 0, p.version),
 					alt: m.nearby_photo_alt(),
 					caption: describe(p),
-					mask: p.masked ? maskUrl(p.asset_id) : null
+					mask: maskUrl(p.asset_id)
 				}}
 				lines={p.details !== null ? p.lines : []}
 			>

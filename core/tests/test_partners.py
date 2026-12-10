@@ -231,6 +231,12 @@ def test_the_preview_of_a_partners_photo_is_shown_and_nobody_elses(
 
     assert signed_in.get(f"/api/assets/{theirs}/thumbnail").status_code == 200
     assert signed_in.get(f"/api/assets/{strangers}/thumbnail").status_code == 404
+    # The masks too, laid over the partner's photo in the window of the shared details: this one
+    # has none yet, the stranger's is not there at all.
+    theirs_mask = signed_in.get(f"/api/assets/{theirs}/mask.png")
+    strangers_mask = signed_in.get(f"/api/assets/{strangers}/mask.png")
+    assert (theirs_mask.status_code, theirs_mask.json()["code"]) == (404, "objects_not_found")
+    assert (strangers_mask.status_code, strangers_mask.json()["code"]) == (404, "asset_not_found")
 
 
 def test_a_partners_photo_opens_only_to_look_at(

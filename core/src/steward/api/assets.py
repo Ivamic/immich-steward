@@ -840,8 +840,9 @@ async def mask_picture(
     groups: Annotated[list[Literal["person", "animal", "vehicle"]] | None, Query()] = None,
 ) -> Response:
     """The masks of the photo (the groups asked for; else those of the settings) as a half
-    transparent picture to lay over it, the size of the label map (96 px long)."""
-    asset = await _own_asset(db, account, asset_id)
+    transparent picture to lay over it, the size of the label map (96 px long). Also of a
+    partner's photo, shown beside the account's own with the details they share."""
+    asset = await _readable_asset(db, account, asset_id)
     found = await db.get(AssetObjects, asset.id)
     if found is None:
         raise ApiError(404, "objects_not_found")

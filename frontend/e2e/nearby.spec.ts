@@ -43,7 +43,7 @@ const compared = {
 	status: 'done',
 	left: 0,
 	photos: [
-		{ ...found.photos[0], details: 12 },
+		{ ...found.photos[0], details: 12, masked: null },
 		{
 			...found.photos[1],
 			details: 180,
@@ -92,6 +92,13 @@ test('own photos near the point are compared and the same place comes first', as
 	).toBeVisible();
 	await expect(dialog.locator(`img.mask[src="/api/assets/${alike.id}/mask.png"]`)).toHaveCount(1);
 	await expect(dialog.locator(`img.mask[src="/api/assets/${photo.id}/mask.png"]`)).toHaveCount(1);
+	// A pair compared without masks shows where the people are too, and says how it was compared.
+	await page.keyboard.press('ArrowRight');
+	await expect(
+		dialog.getByText('Compared without masks: points on people may count.')
+	).toBeVisible();
+	await expect(dialog.locator(`img.mask[src="/api/assets/${other.id}/mask.png"]`)).toBeVisible();
+	await page.keyboard.press('ArrowLeft');
 	await expect(dialog.getByText('1 / 3')).toBeVisible();
 	await dialog.getByRole('button', { name: 'Put the point here' }).click();
 	await expect(dialog).toHaveCount(0);

@@ -39,13 +39,14 @@
 			src: thumbnailUrl(assetId, 'preview'),
 			alt: m.details_dialog_this(),
 			caption: m.details_dialog_this(),
-			mask: pair?.masked ? maskUrl(assetId) : null
+			// Where the people and animals are, however the pair was compared: the note says.
+			mask: maskUrl(assetId)
 		}}
 		second={{
 			src: thumbnailUrl(other.asset_id, 'preview', 0, other.version ?? null),
 			alt: other.file_name,
 			caption: `${m.details_dialog_other()} · ${other.file_name}`,
-			mask: pair?.masked ? maskUrl(other.asset_id) : null
+			mask: maskUrl(other.asset_id)
 		}}
 		lines={pair?.lines ?? []}
 	>

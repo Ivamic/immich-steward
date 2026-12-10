@@ -33,8 +33,10 @@
 	// The pair of details under the pointer: it stands out, the others fade.
 	let active = $state<number | null>(null);
 
-	/** A photo the module `objects` has not looked at yet has no masks to show. */
+	/** A photo the module `objects` has not looked at yet has no masks to show; the next photo
+	 *  stepped to in the same window may have. */
 	const hide = (event: Event) => ((event.currentTarget as HTMLImageElement).hidden = true);
+	const show = (event: Event) => ((event.currentTarget as HTMLImageElement).hidden = false);
 
 	let frame = $state<HTMLElement>();
 	let firstImage = $state<HTMLImageElement>();
@@ -103,12 +105,18 @@
 	<div class="frame" bind:this={frame} style:width="{zoom * 100}%">
 		<figure>
 			<img bind:this={firstImage} src={first.src} alt={first.alt} onload={measure} />
-			{#if first.mask}<img class="mask" src={first.mask} alt="" onerror={hide} />{/if}
+			{#if first.mask}<img class="mask" src={first.mask} alt="" onerror={hide} onload={show} />{/if}
 			<figcaption>{first.caption}</figcaption>
 		</figure>
 		<figure>
 			<img bind:this={secondImage} src={second.src} alt={second.alt} onload={measure} />
-			{#if second.mask}<img class="mask" src={second.mask} alt="" onerror={hide} />{/if}
+			{#if second.mask}<img
+					class="mask"
+					src={second.mask}
+					alt=""
+					onerror={hide}
+					onload={show}
+				/>{/if}
 			<figcaption>
 				{#if secondCaption}{@render secondCaption()}{:else}{second.caption}{/if}
 			</figcaption>

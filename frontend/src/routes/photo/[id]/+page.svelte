@@ -237,15 +237,23 @@
 			? { lat: asset.latitude, lon: asset.longitude }
 			: null
 	);
-	const takenAt = $derived(
-		asset
-			? new Intl.DateTimeFormat(getLocale(), {
-					dateStyle: 'long',
-					timeStyle: 'medium',
-					// Local wall-clock time arrives without a zone: show it exactly as it is.
-					timeZone: 'UTC'
-				}).format(new Date(asset.local_taken_at + 'Z'))
-			: ''
+	const clockFormat = $derived(
+		new Intl.DateTimeFormat(getLocale(), {
+			dateStyle: 'long',
+			timeStyle: 'medium',
+			// Local wall-clock time arrives without a zone: show it exactly as it is.
+			timeZone: 'UTC'
+		})
+	);
+	const takenAt = $derived(asset ? clockFormat.format(new Date(asset.local_taken_at + 'Z')) : '');
+	/** Immich moved the camera clock to the zone of the location (D-322): its time, and zone. */
+	const immichShows = $derived(
+		asset?.immich_local_at
+			? m.photo_clock_moved({
+					time: clockFormat.format(new Date(asset.immich_local_at + 'Z')),
+					zone: asset.time_zone ?? ''
+				})
+			: null
 	);
 	const camera = $derived(
 		cameraName(asset?.camera_make ?? null, asset?.camera_model ?? null) || m.photo_no_camera()
@@ -874,7 +882,9 @@
 			<div class="title">
 				<strong>{asset.file_name}</strong>
 				<span
-					>{takenAt}{#if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_mark}<em
+					>{takenAt}{#if immichShows}<Tooltip text={m.photo_clock_moved_hint()} below
+							><em class="date-mark">&nbsp;· {immichShows}</em></Tooltip
+						>{:else if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_mark}<em
 							class="date-mark">&nbsp;· {dateMarkText(asset.date_mark)}</em
 						>{/if}</span
 				>

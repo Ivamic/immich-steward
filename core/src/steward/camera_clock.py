@@ -1,0 +1,240 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""What the camera clock showed when a photo was taken (D-322), whatever zone Immich gave it.
+
+Immich reads the time of a photo from its file: with the zone the camera wrote (`UTC+2`), or
+the one it works out from the location and the GPS time in the file (`Europe/Rome`). A photo
+that gets its location later (in Immich, from Steward, from any app writing to Immich) and has
+no zone of its own is moved instead: Immich takes its clock for UTC and shows it in the zone of
+the place, 19:34 becoming 21:34 in Rome. Its photos then mix with those of the other cameras,
+and with those of the same camera without a location.
+
+Immich keeps the clock of such a photo in `dateTimeOriginal`. A zone name alone does not tell
+whether the photo was moved (checked on a test library: no camera model tells it either; it
+depends on where the location came from). So the sync tells it, in this order:
+1. by what it saw of the photo before: no zone (then it was moved), or a zone of the file (then
+   the time Immich shows is right), while `dateTimeOriginal` stays;
+2. by the clock in the name of the file (`IMG_20221016_162144.jpg`), when it has one;
+3. by the date in the original file, read from its first bytes, when the API key may download:
+   the same as `dateTimeOriginal` of Immich, the time it shows being another, means moved.
+When none of these tells, the time Immich shows is kept. A photo whose file cannot be read (no
+`asset.download`) is looked at again by the next syncs.
+
+The rule follows how Immich moves the photos (see the live test in `test_immich_live_write.py`).
+"""
+
+import asyncio
+import logging
+import re
+import struct
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
+from uuid import UUID
+
+from PIL import Image
+from sqlalchemy import ColumnElement, Table, and_, bindparam, case, func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from steward.immich import ImmichClient, ImmichError, ImmichPermissionError
+from steward.models import Asset
+
+log = logging.getLogger(__name__)
+
+# The time Immich shows is right: the zone is the one of the file.
+FILE = "file"
+# No zone: Immich shows the clock as it was.
+NONE = "none"
+# Immich moved the clock to the zone of the location: the clock is in `dateTimeOriginal`.
+GPS = "gps"
+# A zone name that moves nothing (UTC+0 at the place then): the clock is the same either way.
+SAME = "same"
+# Nothing tells, the file read too: the time Immich shows is kept. (None: not told yet, kept
+# as Immich shows it until the sync can read the file.)
+UNKNOWN = "unknown"
+
+# The zone Immich has is the one of the file: the time shown is the time of the place.
+ZONED = (FILE,)
+
+# A zone Immich read from the file: an offset ("UTC+2", "UTC-03:30") or UTC itself.
+_OFFSET = re.compile(r"UTC([+-]\d{1,2}(:\d\d)?)?")
+# The clock in the name of a file, as phones write it: 20221016_162144, 20221016-162144.
+_NAME_CLOCK = re.compile(r"(?<!\d)((?:19|20)\d\d)(\d\d)(\d\d)[_-]?(\d\d)(\d\d)(\d\d)(?!\d)")
+# How far two times of the same photo may be apart (the name is written when it is saved).
+SLACK = timedelta(seconds=5)
+# The EXIF of a JPEG is in its first 64 KB; that of a HEIC comes a little later.
+HEAD_BYTES = 256 * 1024
+# The start of the EXIF data (TIFF, big or little endian), in a JPEG or a HEIC alike.
+_TIFF = re.compile(rb"Exif\x00\x00(?:MM\x00\x2a|II\x2a\x00)")
+# The photos whose originals the API key reads (those of the locked folder need its session).
+READABLE = ("timeline", "archive")
+# Originals read by one sync at most (the rest by the next ones), and at once.
+FILES_PER_SYNC = 500
+FILES_AT_ONCE = 4
+
+
+def kind(time_zone: str | None, local: datetime, taken: datetime | None) -> str | None:
+    """What the zone of a photo tells by itself: FILE, NONE, SAME, or None when the sync has to
+    find out (a zone name, and a time Immich moved)."""
+    if time_zone is None:
+        return NONE
+    if _OFFSET.fullmatch(time_zone):
+        return FILE
+    if taken is None or local == naive_utc(taken):
+        return SAME
+    return None
+
+
+def naive_utc(moment: datetime) -> datetime:
+    return moment.astimezone(UTC).replace(tzinfo=None) if moment.tzinfo else moment
+
+
+def clock_in_name(name: str) -> datetime | None:
+    found = _NAME_CLOCK.search(name)
+    if found is None:
+        return None
+    try:
+        year, month, day, hour, minute, second = (int(part) for part in found.groups())
+        return datetime(year, month, day, hour, minute, second)
+    except ValueError:
+        return None
+
+
+def clock_in_file(head: bytes) -> datetime | None:
+    """`DateTimeOriginal` of the EXIF in the first bytes of a file, None when there is none."""
+    found = _TIFF.search(head)
+    if found is None:
+        return None
+    try:
+        exif = Image.Exif()
+        exif.load(head[found.start() :])
+        value = exif.get_ifd(0x8769).get(0x9003)
+        if not value:
+            return None
+        return datetime.strptime(str(value).strip("\x00 "), "%Y:%m:%d %H:%M:%S")
+    except (ValueError, SyntaxError, OSError, struct.error):
+        return None
+
+
+def clock(zone: str | None, shown: datetime, taken: datetime | None) -> datetime:
+    """The camera clock of a photo: `dateTimeOriginal` when Immich moved it, otherwise as
+    Immich shows it."""
+    return naive_utc(taken) if zone == GPS and taken is not None else shown
+
+
+def on_resync(old_zone: Any, old_taken: Any, new_zone: Any, new_taken: Any) -> ColumnElement[Any]:
+    """The zone of a photo the sync has seen before: what its new state tells, or else what was
+    known of it, while `dateTimeOriginal` stays."""
+    same = old_taken.is_not_distinct_from(new_taken)
+    return case(
+        (new_zone.is_not(None), new_zone),
+        (and_(same, old_zone.in_((NONE, GPS))), GPS),
+        (and_(same, old_zone.in_((FILE, UNKNOWN))), old_zone),
+        else_=None,
+    )
+
+
+def clock_column(zone: Any, shown: Any, taken: Any) -> ColumnElement[Any]:
+    """`clock` in SQL."""
+    return case(
+        (and_(zone == GPS, taken.is_not(None)), func.timezone("UTC", taken)),
+        else_=shown,
+    )
+
+
+def by_clock(found: datetime | None, shown: datetime, taken: datetime) -> str | None:
+    """What a clock found elsewhere (the name of the file, the file itself) tells: the time
+    Immich shows is right (FILE), or the clock is its `dateTimeOriginal` (GPS)."""
+    if found is None:
+        return None
+    if abs(found - shown) <= SLACK:
+        return FILE
+    if abs(found - naive_utc(taken)) <= SLACK:
+        return GPS
+    return None
+
+
+async def settle(db: AsyncSession, account_id: UUID, client: ImmichClient | None = None) -> int:
+    """Tells the zone of the photos of an account the sync could not tell by themselves (with
+    `client`, by their files too); those it cannot read stay for the next sync. Returns how many
+    were told."""
+    rows: Sequence[Any] = (
+        await db.execute(
+            select(
+                Asset.id,
+                Asset.immich_id,
+                Asset.type,
+                Asset.visibility,
+                Asset.original_file_name,
+                Asset.immich_local_at,
+                Asset.taken_at,
+                Asset.clock_zone,
+            )
+            .where(
+                Asset.account_id == account_id,
+                Asset.clock_zone.is_(None),
+            )
+            .order_by(Asset.immich_local_at.desc())
+        )
+    ).all()
+    if not rows:
+        return 0
+    zones: dict[UUID, str] = {}
+    unread = []
+    for row in rows:
+        zone = (
+            by_clock(clock_in_name(row.original_file_name), row.immich_local_at, row.taken_at)
+            if row.taken_at is not None
+            else None
+        )
+        if zone is not None:
+            zones[row.id] = zone
+        elif row.taken_at is None or row.type != "IMAGE":
+            zones[row.id] = UNKNOWN  # no file to read a date from
+        elif row.visibility in READABLE:
+            unread.append(row)
+    if client is not None and unread:
+        zones |= await _by_files(client, unread[:FILES_PER_SYNC])
+    changes = [
+        {
+            "row_id": row.id,
+            "zone": zones[row.id],
+            "clock": clock(zones[row.id], row.immich_local_at, row.taken_at),
+        }
+        for row in rows
+        if row.id in zones
+    ]
+    if changes:
+        # Many rows, each by its own values: the Core table runs it as one executemany.
+        table = cast(Table, Asset.__table__)
+        statement = (
+            update(table)
+            .where(table.c.id == bindparam("row_id"))
+            .values(clock_zone=bindparam("zone"), local_taken_at=bindparam("clock"))
+        )
+        await db.execute(statement, changes)
+    return len(zones)
+
+
+async def _by_files(client: ImmichClient, rows: Sequence[Any]) -> dict[UUID, str]:
+    """The zones told by the dates in the originals read; none when the key may not download."""
+    told: dict[UUID, str] = {}
+    gate = asyncio.Semaphore(FILES_AT_ONCE)
+    refused = False
+
+    async def read(row: Any) -> None:
+        nonlocal refused
+        async with gate:
+            if refused:
+                return
+            try:
+                head = await client.original_head(row.immich_id, HEAD_BYTES)
+            except ImmichPermissionError:
+                refused = True
+                return
+            except ImmichError as exc:
+                log.info("cannot read the original of %s: %s", row.immich_id, exc)
+                return
+        told[row.id] = by_clock(clock_in_file(head), row.immich_local_at, row.taken_at) or UNKNOWN
+
+    await asyncio.gather(*(read(row) for row in rows))
+    return told

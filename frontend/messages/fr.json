@@ -1337,6 +1337,8 @@
 	"date_mark_save": "Enregistrer",
 	"date_mark_cancel": "Annuler",
 	"date_mark_open": "Marquer la date",
+	"photo_clock_moved": "dans Immich {time} ({zone})",
+	"photo_clock_moved_hint": "L’appareil n’a enregistré aucun fuseau horaire. Quand la photo a reçu un lieu, Immich a décalé son heure vers le fuseau du lieu. Steward garde l’heure de l’appareil, pour que les photos d’un même appareil restent dans l’ordre.",
 	"date_mark_done": "Date marquée : {count}",
 	"date_mark_is_wrong": "date fausse",
 	"date_mark_is_day": "date au jour près",

@@ -18,7 +18,8 @@ REQUIRED_PERMISSIONS = frozenset(
     }
 )
 
-# Used when granted: asset.download shows originals in full size in the photo viewer; the
+# Used when granted: asset.download shows originals in full size in the photo viewer, downloads
+# them and reads the date of a photo Immich may have moved in time (D-322); the
 # asset.edit ones save a photo rotated in the app to Immich; the album ones change albums.
 EDIT_PERMISSIONS = ("asset.edit.get", "asset.edit.create", "asset.edit.delete")
 # What each change of albums needs (D-233).

@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy import ColumnElement, Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import clocks, gallery, partners, place_marks
+from steward import camera_clock, clocks, gallery, partners, place_marks
 from steward.clocks import Clocks, Period
 from steward.dates import DAY_MARK
 from steward.models import Asset, LocationChange
@@ -302,11 +302,15 @@ async def load(
 
 def utc_offset(photos: list[DayPhoto]) -> int | None:
     """The offset from UTC of the time of the day: the middle one of the photos of the day with a
-    zone (their clock is the time of the place; Immich keeps the moment in UTC as well)."""
+    zone from the file (their clock is the time of the place; Immich keeps the moment in UTC as
+    well). A zone Immich took from the location of a photo without one tells nothing (D-322)."""
     offsets = sorted(
         round((p.time - p.asset.file_created_at.replace(tzinfo=None)).total_seconds() / 60) * 60
         for p in photos
-        if p.asset is not None and p.asset.time_zone and p.asset.file_created_at is not None
+        if p.asset is not None
+        and p.asset.time_zone
+        and p.asset.clock_zone in camera_clock.ZONED
+        and p.asset.file_created_at is not None
     )
     return offsets[len(offsets) // 2] if offsets else None
 

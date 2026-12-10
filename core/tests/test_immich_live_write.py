@@ -11,10 +11,12 @@ The photo's coordinates are restored at the end.
 
 import asyncio
 import os
+from datetime import timedelta
 from uuid import UUID
 
 import pytest
 
+from steward import camera_clock
 from steward.immich import ImmichClient
 from steward.locations import CLEAR_ATTEMPTS, CLEAR_POLL_S
 
@@ -57,5 +59,44 @@ def test_null_island_clears_location() -> None:
                     await client.set_location(asset_id, latitude, longitude)
                 elif await _location(client, asset_id) != (None, None):
                     await client.set_location(asset_id, 0.0, 0.0)
+
+    asyncio.run(run())
+
+
+def test_a_location_moves_a_photo_without_a_zone() -> None:
+    """The rule of `steward.camera_clock` (D-322): a photo without a zone that gets a location
+    gets the zone name of the place, its time moved by the offset there and its clock left in
+    `dateTimeOriginal`. If this fails, the camera clocks Steward reads are wrong."""
+
+    async def run() -> None:
+        assert URL and API_KEY and ASSET_ID
+        asset_id = UUID(ASSET_ID)
+        async with ImmichClient(URL, API_KEY) as client:
+            before = await client.asset(asset_id)
+            exif = before.exif_info
+            if exif is None or exif.time_zone is not None or exif.latitude is not None:
+                pytest.skip("the test photo has a zone or a location: needs one with neither")
+            clock = before.local_date_time.replace(tzinfo=None)
+            try:
+                await client.set_location(asset_id, 41.9028, 12.4964)  # Rome
+                after = before
+                for _ in range(CLEAR_ATTEMPTS):
+                    await asyncio.sleep(CLEAR_POLL_S)
+                    after = await client.asset(asset_id)
+                    if after.exif_info and after.exif_info.time_zone:
+                        break
+                moved = after.exif_info
+                assert moved is not None and moved.time_zone == "Europe/Rome"
+                assert moved.date_time_original == exif.date_time_original
+                assert camera_clock.naive_utc(moved.date_time_original) == clock
+                # Rome is an hour ahead of UTC in winter, two in summer.
+                shift = after.local_date_time.replace(tzinfo=None) - clock
+                assert shift in (timedelta(hours=1), timedelta(hours=2))
+            finally:
+                await client.set_location(asset_id, 0.0, 0.0)
+                for _ in range(CLEAR_ATTEMPTS):
+                    await asyncio.sleep(CLEAR_POLL_S)
+                    if (await client.asset(asset_id)).local_date_time.replace(tzinfo=None) == clock:
+                        break
 
     asyncio.run(run())

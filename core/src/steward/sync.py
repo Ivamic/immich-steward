@@ -16,7 +16,7 @@ from sqlalchemy import Table, bindparam, delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import embeddings, locked, worker_queue
+from steward import camera_clock, embeddings, locked, worker_queue
 from steward.immich import ImmichClient, ImmichPermissionError
 from steward.immich.models import ImmichAlbum, ImmichAsset
 from steward.models import Account, Album, Asset, AssetAlbum, LockedFolder
@@ -139,6 +139,8 @@ async def sync_account(
     if stats.removed:
         await worker_queue.drop_orphan_jobs(db, account.id)
 
+    # The camera clock of the photos with a zone name the sync could not tell by themselves.
+    await camera_clock.settle(db, account.id, client)
     await sync_stacks(db, client, account)
     stats.albums = await sync_albums(db, client, account, refresh_all=full)
     # Photos that got (or lost) a location in Immich join (or leave) the similar-photos search.
@@ -168,6 +170,11 @@ def duration_seconds(value: str | float | None) -> float | None:
 
 def _asset_row(account: Account, item: ImmichAsset, synced_at: datetime) -> dict[str, Any]:
     exif = item.exif_info
+    # Immich encodes the local wall-clock time as if it were UTC; drop the fake zone.
+    shown = item.local_date_time.replace(tzinfo=None)
+    taken = exif.date_time_original if exif else None
+    time_zone = exif.time_zone if exif else None
+    zone = camera_clock.kind(time_zone, shown, taken)
     return {
         "account_id": account.id,
         "immich_id": item.id,
@@ -176,10 +183,13 @@ def _asset_row(account: Account, item: ImmichAsset, synced_at: datetime) -> dict
         "is_trashed": item.is_trashed,
         "original_file_name": item.original_file_name,
         "file_created_at": item.file_created_at,
-        # Immich encodes the local wall-clock time as if it were UTC; drop the fake zone.
-        "local_taken_at": item.local_date_time.replace(tzinfo=None),
-        "taken_at": exif.date_time_original if exif else None,
-        "time_zone": exif.time_zone if exif else None,
+        # The camera clock: told by `_upsert_assets` and `camera_clock.settle` when Immich gave
+        # the photo a zone name.
+        "local_taken_at": shown,
+        "immich_local_at": shown,
+        "clock_zone": zone,
+        "taken_at": taken,
+        "time_zone": time_zone,
         "camera_make": exif.make if exif else None,
         "camera_model": exif.model if exif else None,
         "lens_model": exif.lens_model if exif else None,
@@ -223,11 +233,23 @@ async def _upsert_assets(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
     statement = insert(Asset).values(rows)
-    updated = {
+    updated: dict[str, Any] = {
         column: statement.excluded[column]
         for column in rows[0]
         if column not in ("account_id", "immich_id", "added_at")
     }
+    # What was known of the zone of a photo stays while its `dateTimeOriginal` does (D-322).
+    table = cast(Table, Asset.__table__)
+    zone = camera_clock.on_resync(
+        table.c.clock_zone,
+        table.c.taken_at,
+        statement.excluded.clock_zone,
+        statement.excluded.taken_at,
+    )
+    updated["clock_zone"] = zone
+    updated["local_taken_at"] = camera_clock.clock_column(
+        zone, statement.excluded.immich_local_at, statement.excluded.taken_at
+    )
     await db.execute(
         statement.on_conflict_do_update(index_elements=["account_id", "immich_id"], set_=updated)
     )

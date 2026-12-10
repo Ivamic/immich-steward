@@ -54,6 +54,16 @@ between releases.
   chosen photos; a filter of the gallery). Nearby in time and the Day take such a photo with a
   circle of its size (about 2, 10, 100 or 300 km); Similar photos, Matching details and Your
   photos nearby do not take it as a reference. Kept in Steward only.
+- **The camera clock is kept** when Immich moves a photo in time. A camera that writes no
+  time zone leaves Immich to take its clock for UTC; once such a photo gets a location (in
+  Immich, in Steward or elsewhere), Immich moves its time to the zone of the place, 19:34
+  becoming 21:34 in Rome. Steward now keeps the clock of the camera, so the photos of one camera
+  stay in order beside each other and beside the other cameras: the gallery, the Day, the
+  calendar and Nearby in time. The card of such a photo says the time Immich shows. Whether a
+  photo was moved is told by what Steward saw of it before, the time in the name of the file
+  (`IMG_20221016_162144.jpg`), or the date in the original file, read from its first bytes when
+  the API key has the optional `asset.download` permission; without it, a photo nothing else
+  tells about keeps the time Immich shows. Nothing is written to Immich.
 
 ## [0.18.0] - 2026-12-09
 

@@ -1337,6 +1337,8 @@
 	"date_mark_save": "Speichern",
 	"date_mark_cancel": "Abbrechen",
 	"date_mark_open": "Datum markieren",
+	"photo_clock_moved": "in Immich {time} ({zone})",
+	"photo_clock_moved_hint": "Die Kamera hat keine Zeitzone gespeichert. Als das Foto einen Ort bekam, hat Immich seine Zeit in die Zeitzone des Ortes verschoben. Steward behält die Uhrzeit der Kamera, damit die Fotos einer Kamera in der richtigen Reihenfolge bleiben.",
 	"date_mark_done": "Datum markiert: {count}",
 	"date_mark_is_wrong": "Datum falsch",
 	"date_mark_is_day": "Datum auf den Tag",

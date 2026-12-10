@@ -415,6 +415,8 @@ export interface AssetDetail {
 	local_taken_at: string;
 	taken_at: string | null;
 	time_zone: string | null;
+	/** The time Immich shows when it moved the camera clock to the zone of the location. */
+	immich_local_at?: string | null;
 	camera_make: string | null;
 	camera_model: string | null;
 	lens_model: string | null;

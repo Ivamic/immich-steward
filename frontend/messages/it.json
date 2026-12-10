@@ -1337,6 +1337,8 @@
 	"date_mark_save": "Salva",
 	"date_mark_cancel": "Annulla",
 	"date_mark_open": "Segna la data",
+	"photo_clock_moved": "in Immich {time} ({zone})",
+	"photo_clock_moved_hint": "La fotocamera non ha salvato alcun fuso orario. Quando la foto ha ricevuto un luogo, Immich ha spostato la sua ora nel fuso del luogo. Steward mantiene l’ora della fotocamera, così le foto di una stessa fotocamera restano in ordine.",
 	"date_mark_done": "Data segnata: {count}",
 	"date_mark_is_wrong": "data errata",
 	"date_mark_is_day": "data al giorno",

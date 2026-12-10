@@ -408,6 +408,9 @@ class AssetDetail(BaseModel):
     local_taken_at: datetime
     taken_at: datetime | None
     time_zone: str | None
+    # The time Immich shows when it is not the camera clock: moved to the zone of the location
+    # (D-322).
+    immich_local_at: datetime | None = None
     camera_make: str | None
     camera_model: str | None
     lens_model: str | None
@@ -937,6 +940,7 @@ async def _detail(
         local_taken_at=asset.local_taken_at,
         taken_at=asset.taken_at,
         time_zone=asset.time_zone,
+        immich_local_at=_moved(asset),
         camera_make=asset.camera_make,
         camera_model=asset.camera_model,
         lens_model=asset.lens_model,
@@ -1017,6 +1021,10 @@ async def get_asset(
     return await _detail(db, account, asset, filters, settings)
 
 
+def _moved(asset: Asset) -> datetime | None:
+    return asset.immich_local_at if asset.immich_local_at != asset.local_taken_at else None
+
+
 async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetDetail:
     """A partner's photo as its card shows it (D-269): what the photo is, not what its owner did
     with it."""
@@ -1028,6 +1036,7 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         local_taken_at=asset.local_taken_at,
         taken_at=asset.taken_at,
         time_zone=asset.time_zone,
+        immich_local_at=_moved(asset),
         camera_make=asset.camera_make,
         camera_model=asset.camera_model,
         lens_model=asset.lens_model,

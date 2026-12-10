@@ -1337,6 +1337,8 @@
 	"date_mark_save": "Сохранить",
 	"date_mark_cancel": "Отмена",
 	"date_mark_open": "Отметить дату",
+	"photo_clock_moved": "в Immich {time} ({zone})",
+	"photo_clock_moved_hint": "Камера не записала часовой пояс. Когда у фото появилось место, Immich перевёл его время в пояс этого места. Steward хранит время по часам камеры, чтобы фото одной камеры шли по порядку.",
 	"date_mark_done": "Дата отмечена: {count}",
 	"date_mark_is_wrong": "дата неверна",
 	"date_mark_is_day": "дата до дня",

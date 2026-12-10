@@ -1337,6 +1337,8 @@
 	"date_mark_save": "Save",
 	"date_mark_cancel": "Cancel",
 	"date_mark_open": "Mark the date",
+	"photo_clock_moved": "in Immich {time} ({zone})",
+	"photo_clock_moved_hint": "The camera wrote no time zone. When the photo got a location, Immich moved its time to the zone of the place. Steward keeps the camera clock, so photos of one camera stay in order.",
 	"date_mark_done": "Date marked: {count}",
 	"date_mark_is_wrong": "date wrong",
 	"date_mark_is_day": "date to the day",

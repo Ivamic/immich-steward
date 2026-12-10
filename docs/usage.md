@@ -484,6 +484,16 @@ place, and the direction goes when the point is saved; the card says so beforeha
 actions marks the photo. **Open in Immich** (the arrow in the top right corner) opens the photo in Immich in a
 new tab.
 
+**When it was taken** is the time the camera clock showed. A camera that writes no time zone
+leaves Immich to take its clock for UTC, and once such a photo gets a location later (in Immich, in
+Steward or elsewhere), Immich shows it moved to the zone of the place: 19:34 becomes 21:34 in Rome.
+Steward keeps the clock of the camera, so the photos of a camera stay in order, and the card adds
+the time Immich shows ("in Immich 21:34 (Europe/Rome)"). To tell a moved photo from one whose zone
+is right, Steward goes by what it saw of the photo before, by the time in the name of the file
+(`IMG_20221016_162144.jpg`), or by the date in the original file. That last one reads the first
+256 KB of the original, once for each such photo, and needs the API key permission
+`asset.download`; without it such a photo keeps the time Immich shows. Nothing is written to Immich.
+
 The albums are shown as labels: a click on one shows that album in the gallery, the cross takes
 the photo out of it (after asking; only in albums you may change). **Add to album** (or **A**)
 puts the photo into another one.

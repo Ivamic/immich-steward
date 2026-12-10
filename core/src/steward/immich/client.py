@@ -235,6 +235,18 @@ class ImmichClient:
     async def asset(self, asset_id: UUID) -> ImmichAsset:
         return await self._get(f"/assets/{asset_id}", ImmichAsset)
 
+    async def original_head(self, asset_id: UUID, size: int) -> bytes:
+        """The first `size` bytes of the original file (or all of it, when Immich sends the
+        whole). Needs `asset.download`."""
+        try:
+            response = await self._http.get(
+                f"/assets/{asset_id}/original", headers={"range": f"bytes=0-{size - 1}"}
+            )
+        except httpx2.HTTPError as exc:
+            raise ImmichUnreachableError(f"GET original: {type(exc).__name__}") from exc
+        raise_for_status(response, "GET original")
+        return response.content[:size]
+
     async def set_location(self, asset_id: UUID, latitude: float, longitude: float) -> None:
         """Writes coordinates. Immich 3.3 cannot clear them: null is rejected."""
         body = {"latitude": latitude, "longitude": longitude}

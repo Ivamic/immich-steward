@@ -152,8 +152,17 @@ class Asset(Base):
     is_trashed: Mapped[bool] = mapped_column(Boolean, default=False)
     original_file_name: Mapped[str]
     file_created_at: Mapped[datetime]
-    # Wall-clock time of capture without a time zone: what the camera clock showed.
+    # Wall-clock time of capture without a time zone: what the camera clock showed. Immich may
+    # show another one, moved to the zone of the location (`steward.camera_clock`, D-322).
     local_taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    # The time as Immich shows it (its `localDateTime`); the camera clock when not given.
+    immich_local_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=False),
+        default=lambda context: context.get_current_parameters()["local_taken_at"],
+    )
+    # How the camera clock was told from it: see `steward.camera_clock`; None until the sync
+    # has looked at the photo.
+    clock_zone: Mapped[str | None] = mapped_column(String(16))
     # Absolute capture time, when EXIF has it.
     taken_at: Mapped[datetime | None]
     time_zone: Mapped[str | None] = mapped_column(String(64))

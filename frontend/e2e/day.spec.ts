@@ -522,8 +522,8 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 			{
 				device_id: 'd1',
 				name: 'OsmAnd~',
-				mine: true,
 				cameras: [],
+				likely: ['Canon\u001fCanon EOS 600D'],
 				points: [
 					{ time: '2024-05-14T08:30:00', latitude: 38.705, longitude: -9.14, accuracy: 10 },
 					{ time: '2024-05-14T09:30:00', latitude: 38.71, longitude: -9.141, accuracy: 10 },
@@ -574,8 +574,11 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 	await clock.getByRole('button', { name: 'Try' }).click();
 	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-4080|Canon\u001fCanon EOS 600D']);
 
-	// The Canon went with the track this day: joined for the day only.
-	await clock.getByRole('checkbox', { name: 'OsmAnd~' }).check();
+	// The Canon seems to have gone with the track this day: joined, for the day only.
+	const joining = page.getByRole('group', { name: 'With the track OsmAnd~:' });
+	await expect(joining).toContainText('No camera joined: the track gives no point yet.');
+	await expect(joining.getByText('seems so')).toHaveCount(1);
+	await joining.getByRole('checkbox', { name: /Canon EOS 600D/ }).check();
 	await expect
 		.poll(() => calls.find((c) => c.path.endsWith('/cameras')))
 		.toEqual({

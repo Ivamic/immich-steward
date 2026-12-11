@@ -206,8 +206,8 @@ describe('the GPS tracks of a day (D-329)', () => {
 			{
 				device_id: 'd1',
 				name: 'Logger',
-				mine: true,
 				cameras: [],
+				likely: [],
 				points: [
 					point('2024-05-13T23:58:00', 38.7),
 					point('2024-05-14T00:01:00', 38.701),

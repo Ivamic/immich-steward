@@ -1,22 +1,26 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
-<!-- The tracks of the day a camera of the account went with (D-329): checked, its photos of this
-     day are set by that track first; on another day the camera may have gone with another. Taken
-     off as easily. -->
+<!-- The cameras of the account that went with a track of the day (D-330): only those checked get
+     their photos of the day set on it; on another day a camera may have gone with another. One
+     whose photos with a location already lie on the track is marked so. -->
 <script lang="ts">
 	import { linkTrackCamera, unlinkTrackCamera, type DayTrack } from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import Icon from '#lib/ui/Icon.svelte';
 
 	let {
 		day,
-		camera,
-		tracks,
+		track,
+		cameras,
+		color,
 		disabled = false,
 		onchange
 	}: {
 		day: string;
-		camera: string;
-		tracks: DayTrack[];
+		track: DayTrack;
+		/** The account's own cameras of the day. */
+		cameras: { camera: string; label: string }[];
+		color: string;
 		disabled?: boolean;
 		onchange: () => void;
 	} = $props();
@@ -24,7 +28,7 @@
 	let busy = $state(false);
 	let error = $state<string | null>(null);
 
-	async function set(track: DayTrack, on: boolean) {
+	async function set(camera: string, on: boolean) {
 		busy = true;
 		error = null;
 		try {
@@ -38,19 +42,34 @@
 	}
 </script>
 
-<div class="links" role="group" aria-label={m.day_track_with()}>
-	<span class="label" title={m.day_track_with_hint()}>{m.day_track_with()}</span>
-	{#each tracks as track (track.device_id)}
+<div
+	class="links"
+	role="group"
+	aria-label={m.day_track_with({ track: track.name })}
+	style:--_c={color}
+>
+	<span class="label" title={m.day_track_with_hint()}>
+		<Icon name="route" size={14} />{m.day_track_with({ track: track.name })}
+	</span>
+	{#each cameras as one (one.camera)}
 		<label class="st-check st-check--sm">
 			<input
 				type="checkbox"
-				checked={track.cameras.includes(camera)}
+				checked={track.cameras.includes(one.camera)}
 				disabled={disabled || busy}
-				onchange={(e) => set(track, e.currentTarget.checked)}
+				onchange={(e) => set(one.camera, e.currentTarget.checked)}
 			/>
-			<span>{track.name}</span>
+			<span>{one.label}</span>
+			{#if track.likely.includes(one.camera)}
+				<span class="st-badge st-badge--info" title={m.day_track_likely_hint()}
+					>{m.day_track_likely()}</span
+				>
+			{/if}
 		</label>
 	{/each}
+	{#if !track.cameras.length}
+		<span class="none">{m.day_track_none_joined()}</span>
+	{/if}
 	{#if error}<span class="error" role="alert">{error}</span>{/if}
 </div>
 
@@ -59,10 +78,17 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: var(--space-2) var(--space-3);
+		gap: var(--space-1) var(--space-3);
 		font-size: var(--text-sm);
 	}
 	.label {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		font-weight: 600;
+		color: var(--_c);
+	}
+	.none {
 		color: var(--color-text-muted);
 	}
 	.error {

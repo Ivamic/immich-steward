@@ -79,10 +79,10 @@ class TrackPointOut(BaseModel):
 class DayTrackOut(BaseModel):
     device_id: UUID
     name: str
-    # The account's own way: offered for any of its photos.
-    mine: bool
-    # The cameras of the account that went with it.
+    # The cameras of the account that went with it that day: their photos are set on it.
     cameras: list[str]
+    # Of the others, those whose photos with a location lie on it already.
+    likely: list[str]
     # Every point, or every n-th of a long one (the ends of the runs always).
     points: list[TrackPointOut]
     # The spans it covers, on the time of the day.
@@ -310,8 +310,8 @@ def _track_out(found: days.DayTrack, offset_s: int) -> DayTrackOut:
     return DayTrackOut(
         device_id=way.device_id,
         name=way.name,
-        mine=way.mine,
         cameras=found.cameras,
+        likely=found.likely,
         points=[
             TrackPointOut(
                 time=_local(p.at, offset_s),

@@ -293,6 +293,14 @@ def load(client: TestClient, data: bytes, name: str = "walk.gpx", **params: Any)
     return files
 
 
+def join(client: TestClient, device: str, on: str = "2024-05-14") -> None:
+    """The Canon went with the device that day."""
+    response = client.post(
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": on}
+    )
+    assert response.is_success, response.text
+
+
 def devices(client: TestClient) -> list[dict[str, Any]]:
     response = client.get("/api/tracks")
     assert response.status_code == 200, response.text
@@ -358,9 +366,7 @@ def test_a_device_is_named_joined_and_given_cameras(signed_in: TestClient) -> No
     assert named["device_name"] == "Car"
 
     device = phone["device_id"]
-    assert signed_in.patch(
-        f"/api/tracks/devices/{device}", json={"name": "My phone", "mine": True}
-    ).is_success
+    assert signed_in.patch(f"/api/tracks/devices/{device}", json={"name": "My phone"}).is_success
     assert signed_in.post(
         f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-14"}
     ).is_success
@@ -449,6 +455,7 @@ def test_the_day_shows_the_track_and_sets_photos_on_it(
     library: Library,  # noqa: F811
 ) -> None:
     [loaded] = load(signed_in, gpx())
+    join(signed_in, loaded["device_id"])
     found = day(signed_in)
     # No photo of the day tells its zone: the longitude does, roughly (139 degrees: UTC+9).
     assert (found["track_offset_s"], found["track_offset_rough"]) == (9 * 3600, True)
@@ -480,13 +487,12 @@ def test_the_day_shows_the_track_and_sets_photos_on_it(
     assert moved["track_id"] == loaded["device_id"]
 
 
-def test_a_track_not_of_the_account_itself_is_only_for_its_cameras(
+def test_a_track_is_only_for_the_cameras_joined_to_it_on_the_day(
     signed_in: TestClient,
     library: Library,  # noqa: F811
 ) -> None:
     [loaded] = load(signed_in, gpx(), device_name="Car")
     device = loaded["device_id"]
-    assert signed_in.patch(f"/api/tracks/devices/{device}", json={"mine": False}).is_success
     photo = library["IMG_0050.JPG"]
     offered = next(s for s in day(signed_in)["suggestions"] if s["asset_id"] == photo)
     assert offered["track_id"] is None
@@ -532,6 +538,19 @@ def test_the_shift_of_a_camera_is_found_by_the_track(
     assert fit["median_m"] < 5
     # An hour off, the photos lie hundreds of metres from it.
     assert fit["next_m"] is None or fit["next_m"] > 300
+
+    # With the clock set, the photos of the Canon with a location lie on the track: it seems to
+    # have gone with it, until joined.
+    # (The phone's photos lie on it from the first.)
+    assert CANON_ID not in day(signed_in)["tracks"][0]["likely"]
+    shift(signed_in, "2024-05-14T00:00:00", "2024-05-15T00:00:00", -FAST_S)
+    [track] = day(signed_in)["tracks"]
+    assert track["cameras"] == []
+    assert CANON_ID in track["likely"]
+    join(signed_in, loaded["device_id"])
+    [track] = day(signed_in)["tracks"]
+    assert track["cameras"] == [CANON_ID]
+    assert CANON_ID not in track["likely"]
 
 
 def test_fit_finds_the_shift_among_photos_off_the_track() -> None:
@@ -630,6 +649,11 @@ def test_the_card_suggests_the_point_of_a_track_at_the_time_of_the_photo(
     # No track loaded: no block.
     assert track_block() is None
     [loaded] = load(signed_in, gpx())
+    # A track then, the Canon not joined to it that day: said so.
+    block = track_block()
+    assert block is not None
+    assert (block["candidates"], block["note"]) == ([], "track_not_joined")
+    join(signed_in, loaded["device_id"])
     block = track_block()
     assert block is not None
     [candidate] = block["candidates"]

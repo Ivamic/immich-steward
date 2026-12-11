@@ -20,6 +20,7 @@ Nothing is saved here: the shifts are set through `steward.clocks`, the places a
 
 import itertools
 import re
+import statistics
 import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable
@@ -149,8 +150,10 @@ class DayTrack:
     """The way of a track device over the day, on the time of the day."""
 
     way: tracks.Way
-    # The cameras of the account that went with it.
+    # The cameras of the account that went with it that day.
     cameras: list[str]
+    # Of the others, those whose photos with a location lie on it already: they seem to have.
+    likely: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -370,7 +373,12 @@ async def load(
         rough=rough,
         undated=undated,
         moved=left_behind(shown, account_id, on_track),
-        tracks=[DayTrack(w, w.cameras_on(day)) for w in ways] if offset_s is not None else [],
+        tracks=[
+            DayTrack(w, w.cameras_on(day), _likely(w, offset_s, shown, account_id, day))
+            for w in ways
+        ]
+        if offset_s is not None
+        else [],
         track_offset_s=offset_s if ways else None,
         track_offset_rough=rough_offset,
     )
@@ -478,7 +486,7 @@ def _on_track(
     ways: list[tracks.Way], offset_s: int | None, account_id: uuid.UUID
 ) -> OnTrack | None:
     """Where the tracks put a photo of the account: by the tracks of the devices its camera went
-    with first, else by those of the account's own way; the one nearest in time to a point."""
+    with that day only (D-330), the one nearest in time to a point."""
     if not ways or offset_s is None:
         return None
     lines = [(w, tracks.Line(w.points)) for w in ways]
@@ -490,26 +498,59 @@ def _on_track(
         # A camera goes with a device on a day: the day the photo lies on.
         on = photo.time.date()
         joined = [(w, line) for w, line in lines if w.went_with(photo.camera, on)]
-        mine = [(w, line) for w, line in lines if w.mine and not w.went_with(photo.camera, on)]
         at = (photo.time - offset).replace(tzinfo=UTC)
-        for group in (joined, mine):
-            spots = [(w, line.spot(at)) for w, line in group]
-            found = [(w, s) for w, s in spots if s is not None]
-            if found:
-                way, best = min(found, key=lambda ws: ws[1].gap_s)
-                return Suggestion(
-                    asset_id=photo.asset_id,
-                    latitude=best.latitude,
-                    longitude=best.longitude,
-                    radius_m=best.radius_m,
-                    before=None,
-                    after=None,
-                    gap_s=best.gap_s,
-                    track_id=way.device_id,
-                )
-        return None
+        spots = [(w, line.spot(at)) for w, line in joined]
+        found = [(w, s) for w, s in spots if s is not None]
+        if not found:
+            return None
+        way, best = min(found, key=lambda ws: ws[1].gap_s)
+        return Suggestion(
+            asset_id=photo.asset_id,
+            latitude=best.latitude,
+            longitude=best.longitude,
+            radius_m=best.radius_m,
+            before=None,
+            after=None,
+            gap_s=best.gap_s,
+            track_id=way.device_id,
+        )
 
     return place
+
+
+# A camera seems to have gone with a track when its photos with a location lie this near it at
+# their times (the median, of at least two).
+LIKELY_M = 200.0
+
+
+def _likely(
+    way: tracks.Way, offset_s: int, photos: list[DayPhoto], account_id: uuid.UUID, day: date
+) -> list[str]:
+    """The cameras of the account not joined to the track that day whose photos with a location
+    of their own (not set by a shift) lie on the track at their times: offered to be joined."""
+    line = tracks.Line(way.points)
+    offset = timedelta(seconds=offset_s)
+    apart: dict[str, list[float]] = defaultdict(list)
+    for p in photos:
+        if (
+            p.account_id != account_id
+            or p.latitude is None
+            or p.longitude is None
+            or p.place_source in FROM_SHIFTS
+            or p.time.date() != day
+            or way.went_with(p.camera, day)
+        ):
+            continue
+        spot = line.spot((p.time - offset).replace(tzinfo=UTC))
+        if spot is not None:
+            apart[p.camera].append(
+                distance_m(p.latitude, p.longitude, spot.latitude, spot.longitude)
+            )
+    return sorted(
+        camera
+        for camera, found in apart.items()
+        if len(found) >= 2 and statistics.median(found) <= LIKELY_M
+    )
 
 
 def suggest(photos: list[DayPhoto], on_track: OnTrack | None = None) -> list[Suggestion]:
@@ -906,9 +947,10 @@ class TrackFit:
 def fit_camera(
     found: Day, account_id: uuid.UUID, owner_id: uuid.UUID, camera: str
 ) -> TrackFit | None:
-    """By the tracks of the devices the camera went with, else by those of the account's own
-    way: the fit that puts the most of its photos on a track, the nearest of those. The photos
-    are those with a location that did not follow from a shift (`FROM_SHIFTS`)."""
+    """By the tracks of the devices the camera went with that day, else by every track of the
+    day (the fit tells whether it went with one): the fit that puts the most of its photos on a
+    track, the nearest of those. The photos are those with a location that did not follow from a
+    shift (`FROM_SHIFTS`)."""
     if found.track_offset_s is None or not found.tracks:
         return None
     anchors = [
@@ -922,8 +964,8 @@ def fit_camera(
     ]
     ways = [t.way for t in found.tracks]
     joined = [w for w in ways if owner_id == account_id and w.went_with(camera, found.day)]
-    mine = [w for w in ways if w.mine and w not in joined]
-    for group in (joined, mine):
+    others = [w for w in ways if w not in joined]
+    for group in (joined, others):
         fits = [
             TrackFit(w.device_id, w.name, f)
             for w in group

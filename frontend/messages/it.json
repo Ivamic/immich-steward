@@ -1465,10 +1465,8 @@
 	"tracks_none_text": "Aggiungi il file di una traccia: il Giorno la mostra con le foto e vi colloca i loro luoghi.",
 	"tracks_new_device": "Nuovo: dagli un nome o uniscilo a un tuo dispositivo",
 	"tracks_rename": "Rinomina",
-	"tracks_mine": "Il mio percorso",
-	"tracks_mine_hint": "Proposto per tutte le tue foto. Spento: un’auto, un bambino, il telefono di un altro, solo per le fotocamere collegate.",
 	"tracks_cameras": "Erano con lui in alcuni giorni:",
-	"tracks_cameras_hint": "Una fotocamera che era con questo dispositivo quel giorno: le sue foto del giorno vanno prima sulla traccia e la Giornata le mostra insieme. Solo quel giorno; si può togliere in qualsiasi momento.",
+	"tracks_cameras_hint": "Una fotocamera che era con questo dispositivo quel giorno: solo le sue foto del giorno vanno sulla traccia e la Giornata le mostra insieme. Solo quel giorno; si può togliere in qualsiasi momento.",
 	"tracks_camera_add": "Aggiungi una fotocamera",
 	"tracks_camera_remove": "Scollega {camera}",
 	"tracks_join": "Unisci a…",
@@ -1525,7 +1523,11 @@
 	"tracks_files_search": "Cerca un file",
 	"tracks_files_none": "Nessun file trovato.",
 	"tracks_open_day": "Giornata",
-	"day_track_with": "Con la traccia oggi:",
-	"day_track_with_hint": "Spuntato: le foto di questa fotocamera di questo giorno vanno prima su quella traccia. Solo questo giorno.",
-	"day_all_hidden": "Tutte le fotocamere sono nascoste: mostrane di nuovo una sulla scala del tempo."
+	"day_track_with": "Con la traccia {track}:",
+	"day_track_with_hint": "Le fotocamere che erano con questa traccia oggi: solo le loro foto del giorno vengono collocate su di essa. Solo questo giorno.",
+	"day_all_hidden": "Tutte le fotocamere sono nascoste: mostrane di nuovo una sulla scala del tempo.",
+	"day_track_likely": "sembra di sì",
+	"day_track_likely_hint": "Le sue foto con posizione stanno già su questa traccia alla loro ora.",
+	"day_track_none_joined": "Nessuna fotocamera collegata: la traccia non dà ancora nessun punto.",
+	"module_note_track_not_joined": "A quell’ora c’è una traccia, ma questa fotocamera non è collegata per quel giorno: collegala nella Giornata."
 }

@@ -73,37 +73,34 @@ class TrackModule:
         at_utc = at.replace(tzinfo=UTC)
         # The day the photo lies on, as the Day has it: a camera goes with a device on a day.
         on = (local + shift).date()
+        # Only the tracks the camera went with that day (D-330).
         joined = [w for w in found if w.went_with(camera, on)]
-        mine = [w for w in found if w.mine and w not in joined]
         candidates: list[Candidate] = []
-        for group in (joined, mine):
-            for way in group:
-                spot = tracks.spot(way.points, at_utc)
-                if spot is None:
-                    continue
-                candidates.append(
-                    Candidate(
-                        latitude=spot.latitude,
-                        longitude=spot.longitude,
-                        score=1.0 / (1.0 + spot.gap_s / SURE_S),
-                        radius_m=spot.radius_m,
-                        kind="track",
-                        evidence={
-                            "device": way.name,
-                            "device_id": str(way.device_id),
-                            "gap_s": round(spot.gap_s),
-                            "joined": way in joined,
-                        },
-                    )
+        for way in joined:
+            spot = tracks.spot(way.points, at_utc)
+            if spot is None:
+                continue
+            candidates.append(
+                Candidate(
+                    latitude=spot.latitude,
+                    longitude=spot.longitude,
+                    score=1.0 / (1.0 + spot.gap_s / SURE_S),
+                    radius_m=spot.radius_m,
+                    kind="track",
+                    evidence={
+                        "device": way.name,
+                        "device_id": str(way.device_id),
+                        "gap_s": round(spot.gap_s),
+                    },
                 )
-            if candidates:
-                break
+            )
         candidates.sort(key=lambda c: -c.score)
-        return ModuleResult(
-            candidates=candidates,
-            note=None if candidates else "no_track_then",
-            shift_s=shift_s,
-        )
+        if candidates:
+            return ModuleResult(candidates=candidates, shift_s=shift_s)
+        # A track there at that time, the camera not joined to it that day: said so, the Day
+        # joins it.
+        there = any(tracks.spot(w.points, at_utc) is not None for w in found if w not in joined)
+        return ModuleResult(note="track_not_joined" if there else "no_track_then", shift_s=shift_s)
 
 
 async def _day_offset(ctx: ModuleContext, local: datetime) -> int | None:

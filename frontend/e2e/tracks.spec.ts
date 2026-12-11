@@ -9,7 +9,6 @@ const CANON = 'Canon\u001fCanon EOS 600D';
 const device = (id: string, name: string, more: object = {}) => ({
 	id,
 	name,
-	mine: true,
 	confirmed: true,
 	cameras: [],
 	points: 1200,

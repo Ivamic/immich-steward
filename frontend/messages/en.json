@@ -1465,10 +1465,8 @@
 	"tracks_none_text": "Add the file of a track: the Day shows it with the photos and sets their places on it.",
 	"tracks_new_device": "New: name it, or join it to a device you have",
 	"tracks_rename": "Rename",
-	"tracks_mine": "My own way",
-	"tracks_mine_hint": "Offered for all your photos. Off: a car, a child, someone else's phone, used only for the cameras joined to it.",
 	"tracks_cameras": "Went with it on some days:",
-	"tracks_cameras_hint": "A camera that went with this device on the day: its photos of the day are set on the track first, and the Day shows them with it. Only that day; take it off at any time.",
+	"tracks_cameras_hint": "A camera that went with this device on the day: only its photos of the day are set on the track, and the Day shows them with it. Only that day; take it off at any time.",
 	"tracks_camera_add": "Add a camera",
 	"tracks_camera_remove": "Take {camera} off",
 	"tracks_join": "Join to…",
@@ -1525,7 +1523,11 @@
 	"tracks_files_search": "Find a file",
 	"tracks_files_none": "No file found.",
 	"tracks_open_day": "Day",
-	"day_track_with": "Went with the track today:",
-	"day_track_with_hint": "Checked: the photos of this camera of this day are set on that track first. Only this day.",
-	"day_all_hidden": "Every camera is hidden: show one again on the time scale."
+	"day_track_with": "With the track {track}:",
+	"day_track_with_hint": "The cameras that went with this track today: only their photos of the day are set on it. Only this day.",
+	"day_all_hidden": "Every camera is hidden: show one again on the time scale.",
+	"day_track_likely": "seems so",
+	"day_track_likely_hint": "Its photos with a location already lie on this track at their times.",
+	"day_track_none_joined": "No camera joined: the track gives no point yet.",
+	"module_note_track_not_joined": "A track was recorded at that time, but this camera is not joined to it for that day: join it on the Day."
 }

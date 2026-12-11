@@ -37,8 +37,6 @@ class TrackFileOut(BaseModel):
 class TrackDeviceOut(BaseModel):
     id: UUID
     name: str
-    # The account's own way (not a car, a child): offered for any of its photos.
-    mine: bool
     # Named by the user: a device made for a file is not, until then.
     confirmed: bool
     # The cameras of the account that went with it, on any of its days.
@@ -128,14 +126,13 @@ async def load_file(
 
 class DeviceIn(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=128)
-    mine: bool | None = None
 
 
 @router.patch("/devices/{device_id}", status_code=204)
 async def change_device(
     device_id: UUID, body: DeviceIn, account: CurrentAccount, db: DbDep
 ) -> None:
-    await tracks.change(db, account.id, device_id, body.name, body.mine)
+    await tracks.change(db, account.id, device_id, body.name)
 
 
 class JoinIn(BaseModel):

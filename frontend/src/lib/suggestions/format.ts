@@ -151,6 +151,8 @@ export function moduleNote(note: string): string {
 			return m.module_note_date_marked();
 		case 'no_track_then':
 			return m.module_note_no_track_then();
+		case 'track_not_joined':
+			return m.module_note_track_not_joined();
 		default:
 			return note;
 	}

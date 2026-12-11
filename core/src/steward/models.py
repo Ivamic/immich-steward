@@ -857,9 +857,6 @@ class TrackDevice(Base):
     signs: Mapped[list[str]] = mapped_column(
         JSON().with_variant(JSONB(), "postgresql"), default=list
     )
-    # The way of the account itself: offered for any of its photos (not only those of the cameras
-    # joined to it). Not: a car, a child, someone else's phone.
-    mine: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
     # Named by the user (or joined): the files said nothing sure of it before.
     confirmed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)

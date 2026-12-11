@@ -55,6 +55,7 @@
 		suggest as suggestOn,
 		toPlace,
 		trackColors,
+		trackKey,
 		trackLanes,
 		trackOf,
 		trackWays,
@@ -467,6 +468,13 @@
 			camera.partner ?? day?.photos.find((p) => cameraKey(p) === cameraKey(camera))?.partner ?? null
 		);
 	}
+
+	/** The account's own cameras of the day: they may be joined to its tracks. */
+	const ownCameras = $derived(
+		(day?.cameras ?? [])
+			.filter((c) => !partnerOf(c))
+			.map((c) => ({ camera: c.camera, label: c.label || m.device_unknown() }))
+	);
 
 	function cameraLabel(camera: DayCamera): string {
 		const name = camera.label || m.device_unknown();
@@ -1477,15 +1485,6 @@
 						tuning = null;
 					}}
 				>
-					{#if day.tracks?.length && !partnerOf(tuned)}
-						<TrackLinks
-							day={day.day}
-							camera={tuned.camera}
-							tracks={day.tracks}
-							disabled={clockBusy}
-							onchange={load}
-						/>
-					{/if}
 					{#if day.tracks?.length && !tuned.hidden}
 						<TrackFit
 							day={day.day}
@@ -1531,6 +1530,16 @@
 						onclick={() => tune(camera, carry.period.shift_s)}>{m.day_carry_try()}</button
 					>
 				</p>
+			{/each}
+			{#each day.tracks ?? [] as track (track.device_id)}
+				<TrackLinks
+					day={day.day}
+					{track}
+					cameras={ownCameras}
+					color={colors.get(trackKey(track)) ?? 'currentColor'}
+					disabled={clockBusy}
+					onchange={load}
+				/>
 			{/each}
 			{#if day.track_offset_rough && day.tracks?.length}
 				<p class="muted track-offset">

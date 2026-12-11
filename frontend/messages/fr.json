@@ -1465,10 +1465,8 @@
 	"tracks_none_text": "Ajoutez le fichier d’une trace : le Jour la montre avec les photos et y place leurs lieux.",
 	"tracks_new_device": "Nouveau : nommez-le, ou joignez-le à un de vos appareils",
 	"tracks_rename": "Renommer",
-	"tracks_mine": "Mon propre trajet",
-	"tracks_mine_hint": "Proposé pour toutes vos photos. Désactivé : une voiture, un enfant, le téléphone d’un autre, seulement pour les appareils photo joints.",
 	"tracks_cameras": "L’ont accompagné certains jours :",
-	"tracks_cameras_hint": "Un appareil photo qui accompagnait cet appareil ce jour-là : ses photos du jour sont placées d’abord sur la trace, et la Journée les montre ensemble. Ce jour seulement ; à retirer à tout moment.",
+	"tracks_cameras_hint": "Un appareil photo qui accompagnait cet appareil ce jour-là : seules ses photos du jour sont placées sur la trace, et la Journée les montre ensemble. Ce jour seulement ; à retirer à tout moment.",
 	"tracks_camera_add": "Ajouter un appareil photo",
 	"tracks_camera_remove": "Détacher {camera}",
 	"tracks_join": "Joindre à…",
@@ -1525,7 +1523,11 @@
 	"tracks_files_search": "Chercher un fichier",
 	"tracks_files_none": "Aucun fichier trouvé.",
 	"tracks_open_day": "Journée",
-	"day_track_with": "Avec la trace aujourd’hui :",
-	"day_track_with_hint": "Coché : les photos de cet appareil ce jour-là sont placées d’abord sur cette trace. Ce jour seulement.",
-	"day_all_hidden": "Tous les appareils sont masqués : affichez-en un de nouveau sur l’échelle de temps."
+	"day_track_with": "Avec la trace {track} :",
+	"day_track_with_hint": "Les appareils photo qui accompagnaient cette trace aujourd’hui : seules leurs photos du jour y sont placées. Ce jour seulement.",
+	"day_all_hidden": "Tous les appareils sont masqués : affichez-en un de nouveau sur l’échelle de temps.",
+	"day_track_likely": "semble-t-il",
+	"day_track_likely_hint": "Ses photos avec un lieu sont déjà sur cette trace à leur heure.",
+	"day_track_none_joined": "Aucun appareil joint : la trace ne donne encore aucun point.",
+	"module_note_track_not_joined": "Une trace existe à cette heure, mais cet appareil n’y est pas joint pour ce jour : joignez-le dans la Journée."
 }

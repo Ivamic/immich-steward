@@ -429,22 +429,6 @@
 			</header>
 
 			{#if !shut}
-				<label class="st-check st-check--sm">
-					<input
-						type="checkbox"
-						checked={device.mine}
-						disabled={busy}
-						onchange={(e) => {
-							const mine = e.currentTarget.checked;
-							act(() => changeTrackDevice(device.id, { mine }));
-						}}
-					/>
-					<span>
-						{m.tracks_mine()}
-						<span class="hint">{m.tracks_mine_hint()}</span>
-					</span>
-				</label>
-
 				{#if device.cameras.length}
 					<div class="cameras">
 						<span class="hint">{m.tracks_cameras()}</span>

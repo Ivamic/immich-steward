@@ -278,7 +278,6 @@ class FileInfo:
 class DeviceInfo:
     id: uuid.UUID
     name: str
-    mine: bool
     confirmed: bool
     cameras: list[str]
     points: int
@@ -354,7 +353,6 @@ async def devices(db: AsyncSession, account_id: uuid.UUID) -> list[DeviceInfo]:
             DeviceInfo(
                 id=device.id,
                 name=device.name,
-                mine=device.mine,
                 confirmed=device.confirmed,
                 cameras=cameras[device.id],
                 points=n,
@@ -371,13 +369,10 @@ async def change(
     account_id: uuid.UUID,
     device_id: uuid.UUID,
     name: str | None = None,
-    mine: bool | None = None,
 ) -> None:
     device = await _device(db, account_id, device_id)
     if name is not None:
         device.name = name[:128]
-    if mine is not None:
-        device.mine = mine
     device.confirmed = True
     await db.commit()
 
@@ -596,7 +591,6 @@ class Way:
 
     device_id: uuid.UUID
     name: str
-    mine: bool
     links: dict[date, list[str]]
     points: list[WayPoint]
 
@@ -676,9 +670,7 @@ async def ways(
         .order_by(TrackDeviceCamera.camera)
     ):
         links[link.device_id][link.day].append(link.camera)
-    return [
-        Way(d.id, d.name, d.mine, dict(links[d.id]), points[d.id]) for d in rows if d.id in points
-    ]
+    return [Way(d.id, d.name, dict(links[d.id]), points[d.id]) for d in rows if d.id in points]
 
 
 @dataclass
@@ -875,7 +867,6 @@ async def export(db: AsyncSession, account_id: uuid.UUID) -> list[dict[str, obje
             {
                 "name": device.name,
                 "signs": device.signs or [],
-                "mine": device.mine,
                 "confirmed": device.confirmed,
                 "created_at": device.created_at.isoformat(),
                 "cameras": [
@@ -911,7 +902,6 @@ async def restore(
                 account_id=account_id,
                 name=d["name"],
                 signs=d.get("signs") or [],
-                mine=d.get("mine", True),
                 confirmed=d.get("confirmed", False),
                 created_at=datetime.fromisoformat(d["created_at"]),
             )

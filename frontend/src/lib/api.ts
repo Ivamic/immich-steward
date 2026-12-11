@@ -2001,10 +2001,10 @@ export interface DayTrackPoint {
 export interface DayTrack {
 	device_id: string;
 	name: string;
-	/** The account's own way: offered for any of its photos. */
-	mine: boolean;
-	/** The cameras of the account that went with it. */
+	/** The cameras of the account that went with it that day: their photos are set on it. */
 	cameras: string[];
+	/** Of the others, those whose photos with a location lie on it already. */
+	likely: string[];
 	points: DayTrackPoint[];
 	/** The spans it covers, on the time of the day. */
 	runs: [string, string][];
@@ -2225,8 +2225,6 @@ export interface TrackFile {
 export interface TrackDevice {
 	id: string;
 	name: string;
-	/** The account's own way (not a car, a child): offered for any of its photos. */
-	mine: boolean;
 	/** Named by the user; a device made for a file is not, until then. */
 	confirmed: boolean;
 	/** The cameras of the account that went with it, on any of its days. */
@@ -2286,7 +2284,7 @@ export function loadTrack(file: File, into: { device_id?: string; device_name?: 
 	return request<{ files: TrackLoaded[] }>('POST', `/api/tracks/files?${params}`, file);
 }
 
-export const changeTrackDevice = (id: string, change: { name?: string; mine?: boolean }) =>
+export const changeTrackDevice = (id: string, change: { name: string }) =>
 	request<void>('PATCH', `/api/tracks/devices/${id}`, change);
 /** The device becomes one with another: its points, files and cameras go there. */
 export const joinTrackDevice = (id: string, intoId: string) =>

@@ -1465,10 +1465,8 @@
 	"tracks_none_text": "Fügen Sie die Datei eines Tracks hinzu: der Tag zeigt ihn mit den Fotos und setzt ihre Orte darauf.",
 	"tracks_new_device": "Neu: benennen oder einem Ihrer Geräte zuordnen",
 	"tracks_rename": "Umbenennen",
-	"tracks_mine": "Mein eigener Weg",
-	"tracks_mine_hint": "Für alle Ihre Fotos angeboten. Aus: ein Auto, ein Kind, das Handy eines anderen, nur für die zugeordneten Kameras.",
 	"tracks_cameras": "An manchen Tagen dabei:",
-	"tracks_cameras_hint": "Eine Kamera, die an diesem Tag mit dem Gerät unterwegs war: ihre Fotos des Tages werden zuerst nach dem Track gesetzt, der Tag zeigt sie zusammen. Nur an diesem Tag; jederzeit wieder lösbar.",
+	"tracks_cameras_hint": "Eine Kamera, die an diesem Tag mit dem Gerät unterwegs war: nur ihre Fotos des Tages werden nach dem Track gesetzt, der Tag zeigt sie zusammen. Nur an diesem Tag; jederzeit wieder lösbar.",
 	"tracks_camera_add": "Kamera hinzufügen",
 	"tracks_camera_remove": "{camera} lösen",
 	"tracks_join": "Zusammenführen mit…",
@@ -1525,7 +1523,11 @@
 	"tracks_files_search": "Datei suchen",
 	"tracks_files_none": "Keine Datei gefunden.",
 	"tracks_open_day": "Tag",
-	"day_track_with": "Heute mit dem Track unterwegs:",
-	"day_track_with_hint": "Angehakt: die Fotos dieser Kamera an diesem Tag werden zuerst nach diesem Track gesetzt. Nur an diesem Tag.",
-	"day_all_hidden": "Alle Kameras sind ausgeblendet: zeige eine auf der Zeitleiste wieder an."
+	"day_track_with": "Mit dem Track {track}:",
+	"day_track_with_hint": "Die Kameras, die heute mit diesem Track unterwegs waren: nur ihre Fotos des Tages werden danach gesetzt. Nur an diesem Tag.",
+	"day_all_hidden": "Alle Kameras sind ausgeblendet: zeige eine auf der Zeitleiste wieder an.",
+	"day_track_likely": "wohl ja",
+	"day_track_likely_hint": "Ihre Fotos mit Ort liegen zu ihrer Zeit schon auf diesem Track.",
+	"day_track_none_joined": "Keine Kamera zugeordnet: der Track gibt noch keinen Punkt.",
+	"module_note_track_not_joined": "Zu dieser Zeit gibt es einen Track, aber diese Kamera ist ihm für diesen Tag nicht zugeordnet: auf dem Tag zuordnen."
 }

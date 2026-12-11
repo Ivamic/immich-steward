@@ -37,7 +37,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import __version__, embeddings
+from steward import __version__, embeddings, tracks
 from steward.models import (
     Account,
     AccountSetting,
@@ -347,6 +347,8 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
         ],
         "groups": await _export_groups(db, aid, photo),
     }
+    # The GPS tracks (D-329), with every point: they are nowhere else once loaded.
+    result["tracks"] = await tracks.export(db, aid)
     auto = await db.get(MapAuto, aid)
     if auto is not None:
         result["map_auto"] = {
@@ -732,6 +734,8 @@ async def _restore_account(
         await embeddings.refresh_located(db, account_id=aid)
 
     await _restore_clocks(db, aid, saved.get("camera_clocks", []), report)
+    # The GPS tracks (D-329): the files not there yet, with their devices.
+    await tracks.restore(db, aid, saved.get("tracks", []), report.count)
 
     for r in saved.get("location_changes", []):
         asset_id = find("location history", r["photo"])

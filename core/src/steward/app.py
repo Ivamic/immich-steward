@@ -39,6 +39,7 @@ from steward.api import (
     selection,
     street,
     time_writes,
+    tracks,
     updates,
     worker,
 )
@@ -179,6 +180,7 @@ def create_app(
     app.include_router(clocks.router, prefix="/api")
     app.include_router(day.router, prefix="/api")
     app.include_router(time_writes.router, prefix="/api")
+    app.include_router(tracks.router, prefix="/api")
     app.include_router(selection.router, prefix="/api")
     app.include_router(worker.router, prefix="/api")
     app.include_router(updates.router, prefix="/api")

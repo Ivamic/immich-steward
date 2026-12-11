@@ -22,15 +22,15 @@ import itertools
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field, replace
-from datetime import date, datetime, time, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, clocks, partners, place_marks
+from steward import camera_clock, clocks, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
 from steward.dates import DAY_MARK
 from steward.models import Asset, LocationChange
@@ -63,8 +63,14 @@ TRIP_MOST = 120
 # The file numbers go on, the time goes back more than this: the clock was set back.
 STEP_BACK = timedelta(minutes=2)
 SAME_STEP = timedelta(minutes=3)
-# What put a location set on the way of the day ("Set here" on the Day), in its history.
+# What put a location set on the way of the day ("Set here" on the Day), in its history; and
+# one set on a track by the Day (D-329).
 WAY_SOURCE = "day_way"
+TRACK_SOURCE = "day_track"
+# Places that follow from the shifts of the clocks: no reference for the way, nor for a shift.
+FROM_SHIFTS = (WAY_SOURCE, TRACK_SOURCE)
+# The tracks are looked up this far around the day: its zone is not known before them.
+TRACK_SLACK = timedelta(hours=14)
 # A photo set on the way, its point on the way this far off now (the clocks changed since):
 # offered to set again.
 MOVED_M = 25.0
@@ -134,6 +140,17 @@ class Suggestion:
     after: uuid.UUID | None
     # To the nearer of the two, in seconds.
     gap_s: float
+    # On the track of this device (D-329), not between the photos.
+    track_id: uuid.UUID | None = None
+
+
+@dataclass
+class DayTrack:
+    """The way of a track device over the day, on the time of the day."""
+
+    way: tracks.Way
+    # The cameras of the account that went with it.
+    cameras: list[str]
 
 
 @dataclass
@@ -146,6 +163,8 @@ class Moved:
     longitude: float
     radius_m: float
     distance_m: float
+    # On the track of this device now (D-329), not on the way of the photos.
+    track_id: uuid.UUID | None = None
 
 
 @dataclass
@@ -218,6 +237,12 @@ class Day:
     last: date | None = None
     # The photos set on the way that the way has left behind (`left_behind`).
     moved: list[Moved] = field(default_factory=list)
+    # The tracks of the account over the day (D-329), and the offset from UTC they are laid on
+    # the time of the day with: `utc_offset_s`, else what the tracks tell (`tracks.offset_of`;
+    # `track_offset_rough`: only by the longitude).
+    tracks: list[DayTrack] = field(default_factory=list)
+    track_offset_s: int | None = None
+    track_offset_rough: bool = False
 
 
 def _has_day() -> ColumnElement[bool]:
@@ -322,19 +347,32 @@ async def load(
     for listed in cameras:
         listed.hidden = (listed.owner_id, listed.camera) in (hidden or set())
     shown = [p for p in photos if (p.account_id, p.camera) not in (hidden or set())]
+    ways = await tracks.ways(
+        db,
+        account_id,
+        (start - TRACK_SLACK).replace(tzinfo=UTC),
+        (end + TRACK_SLACK).replace(tzinfo=UTC),
+    )
+    offset_s, rough_offset = offsets.get(day), False
+    if offset_s is None and ways:
+        offset_s, rough_offset = tracks.offset_of(ways)
+    on_track = _on_track(ways, offset_s, account_id)
     result = Day(
         day=day,
         start=start,
         end=end,
         photos=shown,
         cameras=cameras,
-        suggestions=suggest(shown),
+        suggestions=suggest(shown, on_track),
         cuts=cuts(shown),
         partner_names=names,
         utc_offset_s=offsets.get(day),
         rough=rough,
         undated=undated,
-        moved=left_behind(shown, account_id),
+        moved=left_behind(shown, account_id, on_track),
+        tracks=[DayTrack(w, w.cameras) for w in ways] if offset_s is not None else [],
+        track_offset_s=offset_s if ways else None,
+        track_offset_rough=rough_offset,
     )
     await _neighbor_days(db, account_id, with_partners, result, known, hidden)
     return result
@@ -433,14 +471,58 @@ def _copy_of(a: datetime, b: datetime) -> bool:
     return abs(apart - timedelta(hours=hours)) <= COPY_SLACK
 
 
-def suggest(photos: list[DayPhoto]) -> list[Suggestion]:
-    """A point for each photo without a location: between the photos with one just before and
-    after it in time (of any camera, lined up), as long as the way between them can be walked
-    or driven; else at the nearer one. Nothing past `MOST_GAP`."""
+OnTrack = Callable[[DayPhoto], Suggestion | None]
+
+
+def _on_track(
+    ways: list[tracks.Way], offset_s: int | None, account_id: uuid.UUID
+) -> OnTrack | None:
+    """Where the tracks put a photo of the account: by the tracks of the devices its camera went
+    with first, else by those of the account's own way; the one nearest in time to a point."""
+    if not ways or offset_s is None:
+        return None
+    lines = [(w, tracks.Line(w.points)) for w in ways]
+    offset = timedelta(seconds=offset_s)
+
+    def place(photo: DayPhoto) -> Suggestion | None:
+        if photo.account_id != account_id:
+            return None
+        joined = [(w, line) for w, line in lines if photo.camera in w.cameras]
+        mine = [(w, line) for w, line in lines if w.mine and photo.camera not in w.cameras]
+        at = (photo.time - offset).replace(tzinfo=UTC)
+        for group in (joined, mine):
+            spots = [(w, line.spot(at)) for w, line in group]
+            found = [(w, s) for w, s in spots if s is not None]
+            if found:
+                way, best = min(found, key=lambda ws: ws[1].gap_s)
+                return Suggestion(
+                    asset_id=photo.asset_id,
+                    latitude=best.latitude,
+                    longitude=best.longitude,
+                    radius_m=best.radius_m,
+                    before=None,
+                    after=None,
+                    gap_s=best.gap_s,
+                    track_id=way.device_id,
+                )
+        return None
+
+    return place
+
+
+def suggest(photos: list[DayPhoto], on_track: OnTrack | None = None) -> list[Suggestion]:
+    """A point for each photo without a location: on a track at its time (`on_track`, D-329);
+    else between the photos with one just before and after it in time (of any camera, lined up),
+    as long as the way between them can be walked or driven; else at the nearer one. Nothing past
+    `MOST_GAP`."""
     located = [p for p in photos if p.located]
     found: list[Suggestion] = []
     for photo in photos:
         if photo.located:
+            continue
+        tracked = on_track(photo) if on_track is not None else None
+        if tracked is not None:
+            found.append(tracked)
             continue
         before = max(
             (p for p in located if p.time <= photo.time), key=lambda p: p.time, default=None
@@ -456,8 +538,10 @@ def suggest(photos: list[DayPhoto]) -> list[Suggestion]:
     return found
 
 
-def left_behind(photos: list[DayPhoto], account_id: uuid.UUID) -> list[Moved]:
-    """The account's own photos of the day set on its way, whose point on the way, found again
+def left_behind(
+    photos: list[DayPhoto], account_id: uuid.UUID, on_track: OnTrack | None = None
+) -> list[Moved]:
+    """The account's own photos of the day set on its way or on a track, whose point, found again
     with the shifts of the clocks as they are now (or tried), is more than `MOVED_M` from where
     they are. They are no reference for it themselves: a place they got from an older shift
     would only pull the way back to it."""
@@ -465,7 +549,7 @@ def left_behind(photos: list[DayPhoto], account_id: uuid.UUID) -> list[Moved]:
         p.asset_id
         for p in photos
         if p.located
-        and p.place_source == WAY_SOURCE
+        and p.place_source in FROM_SHIFTS
         and p.account_id == account_id
         and not p.overlap
     }
@@ -476,14 +560,21 @@ def left_behind(photos: list[DayPhoto], account_id: uuid.UUID) -> list[Moved]:
         replace(p, latitude=None, longitude=None) if p.asset_id in on_way else p for p in photos
     ]
     found: list[Moved] = []
-    for point in suggest(unplaced):
+    for point in suggest(unplaced, on_track):
         photo = by_id[point.asset_id]
         if point.asset_id not in on_way or photo.latitude is None or photo.longitude is None:
             continue
         far = distance_m(photo.latitude, photo.longitude, point.latitude, point.longitude)
         if far > MOVED_M:
             found.append(
-                Moved(point.asset_id, point.latitude, point.longitude, point.radius_m, far)
+                Moved(
+                    point.asset_id,
+                    point.latitude,
+                    point.longitude,
+                    point.radius_m,
+                    far,
+                    point.track_id,
+                )
             )
     return found
 
@@ -789,3 +880,44 @@ async def month(
 def _rough(*photos: DayPhoto) -> float:
     """The widest circle of the rough places among these photos (0 when all are exact)."""
     return max(place_marks.radius_of(p.place_mark) for p in photos)
+
+
+@dataclass
+class TrackFit:
+    """The shift of the clock of a camera that lays its photos with a location of the day on a
+    track (`tracks.fit`): offered, never set by itself (step 4 of D-329)."""
+
+    device_id: uuid.UUID
+    device_name: str
+    fit: tracks.Fit
+
+
+def fit_camera(
+    found: Day, account_id: uuid.UUID, owner_id: uuid.UUID, camera: str
+) -> TrackFit | None:
+    """By the tracks of the devices the camera went with, else by those of the account's own
+    way: the fit that puts the most of its photos on a track, the nearest of those. The photos
+    are those with a location that did not follow from a shift (`FROM_SHIFTS`)."""
+    if found.track_offset_s is None or not found.tracks:
+        return None
+    anchors = [
+        tracks.Anchor(p.asset_id, p.time - timedelta(seconds=p.shift_s), p.latitude, p.longitude)
+        for p in found.photos
+        if p.account_id == owner_id
+        and p.camera == camera
+        and p.latitude is not None
+        and p.longitude is not None
+        and p.place_source not in FROM_SHIFTS
+    ]
+    ways = [t.way for t in found.tracks]
+    joined = [w for w in ways if owner_id == account_id and camera in w.cameras]
+    mine = [w for w in ways if w.mine and w not in joined]
+    for group in (joined, mine):
+        fits = [
+            TrackFit(w.device_id, w.name, f)
+            for w in group
+            if (f := tracks.fit(anchors, w.points, found.track_offset_s)) is not None
+        ]
+        if fits:
+            return min(fits, key=lambda t: (-t.fit.anchors, t.fit.median_m))
+    return None

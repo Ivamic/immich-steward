@@ -488,8 +488,8 @@ class LocationUpdate(BaseModel):
     # How exact the point is (D-321), kept in Steward only; None: exact.
     place_mark: PlaceMark | None = None
     # Set on the way of the Day ("Set here"): so its history says, and the Day offers to set it
-    # again once the clocks change (D-328). None: by hand.
-    via: Literal["day_way"] | None = None
+    # again once the clocks change (D-328); or on a track of the Day (D-329). None: by hand.
+    via: Literal["day_way", "day_track"] | None = None
 
 
 class RegionIn(BaseModel):

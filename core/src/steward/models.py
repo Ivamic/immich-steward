@@ -839,3 +839,89 @@ class TimeWrite(Base):
     before_shift_s: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     undone_at: Mapped[datetime | None]
+
+
+class TrackDevice(Base):
+    """A thing that recorded GPS tracks of the account: a logger, a watch, a phone (D-329). The
+    files of a track seldom name it (`signs`: what the files said of it, so the next file of the
+    same goes to it); the user names it, joins two into one. Not shared with partners."""
+
+    __tablename__ = "track_device"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(128))
+    # What the files said of where they came from (`steward.track_files`), each once.
+    signs: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), default=list
+    )
+    # The way of the account itself: offered for any of its photos (not only those of the cameras
+    # joined to it). Not: a car, a child, someone else's phone.
+    mine: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Named by the user (or joined): the files said nothing sure of it before.
+    confirmed: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TrackDeviceCamera(Base):
+    """A camera of the account that went with a track device (D-329): its photos are set by that
+    track first, and the Day shows them with it. Any number of cameras to a device, and back."""
+
+    __tablename__ = "track_device_camera"
+
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("track_device.id", ondelete="CASCADE"), primary_key=True
+    )
+    # As `CameraClock.camera`; the account's own camera.
+    camera: Mapped[str] = mapped_column(String(512), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TrackFile(Base):
+    """A file of a track as it was loaded: the points it added to its device go with it."""
+
+    __tablename__ = "track_file"
+    __table_args__ = (UniqueConstraint("account_id", "sha256", name="uq_track_file_sha256"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("track_device.id", ondelete="CASCADE"), index=True
+    )
+    name: Mapped[str] = mapped_column(String(255))
+    # gpx | tcx | kml | geojson | google_timeline | google_records | google_semantic
+    format: Mapped[str] = mapped_column(String(32))
+    # Of the bytes loaded: the same file again is refused.
+    sha256: Mapped[str] = mapped_column(String(64))
+    size: Mapped[int] = mapped_column(Integer)
+    # The points in the file (after thinning), those it added, and those its device had already.
+    points: Mapped[int] = mapped_column(Integer)
+    added: Mapped[int] = mapped_column(Integer)
+    start_at: Mapped[datetime | None]
+    end_at: Mapped[datetime | None]
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TrackPoint(Base):
+    """A point of the way of a track device: one a second at most (the first file wins)."""
+
+    __tablename__ = "track_point"
+
+    device_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("track_device.id", ondelete="CASCADE"), primary_key=True
+    )
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    altitude: Mapped[float | None] = mapped_column(REAL)
+    # How far off it may be, in metres, as the file said (hdop is turned into metres).
+    accuracy: Mapped[float | None] = mapped_column(REAL)
+    # The offset of the local time from UTC the file gave with the time (Google Timeline), minutes.
+    utc_offset_min: Mapped[int | None] = mapped_column(Integer)
+    file_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("track_file.id", ondelete="CASCADE"), index=True
+    )

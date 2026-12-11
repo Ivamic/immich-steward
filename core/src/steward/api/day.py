@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The Day on the map: the photos of all the cameras of a day on one time (`steward.day`, D-319)."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
@@ -64,6 +64,29 @@ class SuggestionOut(BaseModel):
     before: UUID | None
     after: UUID | None
     gap_s: float
+    # On the track of this device (D-329), not between the photos of the day.
+    track_id: UUID | None = None
+
+
+class TrackPointOut(BaseModel):
+    # On the time of the day.
+    time: datetime
+    latitude: float
+    longitude: float
+    accuracy: float | None
+
+
+class DayTrackOut(BaseModel):
+    device_id: UUID
+    name: str
+    # The account's own way: offered for any of its photos.
+    mine: bool
+    # The cameras of the account that went with it.
+    cameras: list[str]
+    # Every point, or every n-th of a long one (the ends of the runs always).
+    points: list[TrackPointOut]
+    # The spans it covers, on the time of the day.
+    runs: list[tuple[datetime, datetime]]
 
 
 class MovedOut(BaseModel):
@@ -72,6 +95,8 @@ class MovedOut(BaseModel):
     longitude: float
     radius_m: float
     distance_m: float
+    # On the track of this device now (D-329).
+    track_id: UUID | None = None
 
 
 class CarryOut(BaseModel):
@@ -132,6 +157,11 @@ class DayOut(BaseModel):
     # The first and the last day with photos.
     first: date | None
     last: date | None
+    # The tracks of the account over the day (D-329), and the offset from UTC they are laid with
+    # (`track_offset_rough`: told only by their longitude).
+    tracks: list[DayTrackOut] = []
+    track_offset_s: int | None = None
+    track_offset_rough: bool = False
 
 
 class TripOut(BaseModel):
@@ -264,6 +294,81 @@ async def get_day(
         next_unlocated=found.next_unlocated,
         first=found.first,
         last=found.last,
+        tracks=[_track_out(t, found.track_offset_s or 0) for t in found.tracks],
+        track_offset_s=found.track_offset_s,
+        track_offset_rough=found.track_offset_rough,
+    )
+
+
+def _local(at: datetime, offset_s: int) -> datetime:
+    """A moment (UTC) on the time of the day, without a zone, as the photos are."""
+    return at.replace(tzinfo=None) + timedelta(seconds=offset_s) - (at.utcoffset() or timedelta())
+
+
+def _track_out(found: days.DayTrack, offset_s: int) -> DayTrackOut:
+    way = found.way
+    return DayTrackOut(
+        device_id=way.device_id,
+        name=way.name,
+        mine=way.mine,
+        cameras=found.cameras,
+        points=[
+            TrackPointOut(
+                time=_local(p.at, offset_s),
+                latitude=p.latitude,
+                longitude=p.longitude,
+                accuracy=p.accuracy,
+            )
+            for p in way.drawn()
+        ],
+        runs=[(_local(a, offset_s), _local(b, offset_s)) for a, b in way.runs()],
+    )
+
+
+class FitOut(BaseModel):
+    device_id: UUID
+    device_name: str
+    # The shift of the clock found, and the photos with a location it laid on the track.
+    shift_s: int
+    anchors: int
+    median_m: float
+    # The best of the shifts an hour or more off: how clear the one found is.
+    next_m: float | None
+    # Each of those photos: how far from its place the track would be.
+    distances: dict[UUID, float]
+
+
+class FitsOut(BaseModel):
+    # None: no track of the day takes two of its photos with a location.
+    fit: FitOut | None
+
+
+@router.get("/{day}/fit")
+async def get_fit(
+    day: date,
+    camera: str,
+    account: CurrentAccount,
+    db: DbDep,
+    owner_id: UUID | None = None,
+    without_partners: bool = False,
+) -> FitsOut:
+    """The shift of the clock of the camera that lays its photos with a location of the day on a
+    track (D-329): offered, nothing is set."""
+    owner = await owner_of(db, account.id, owner_id)
+    found = await days.load(db, account.id, day, not without_partners)
+    best = days.fit_camera(found, account.id, owner, camera)
+    if best is None:
+        return FitsOut(fit=None)
+    return FitsOut(
+        fit=FitOut(
+            device_id=best.device_id,
+            device_name=best.device_name,
+            shift_s=best.fit.shift_s,
+            anchors=best.fit.anchors,
+            median_m=round(best.fit.median_m, 1),
+            next_m=round(best.fit.next_m, 1) if best.fit.next_m is not None else None,
+            distances={k: round(v, 1) for k, v in best.fit.distances.items()},
+        )
     )
 
 

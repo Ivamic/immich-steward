@@ -1368,7 +1368,7 @@
 							{#if camera && !camera.hidden && tuning !== cameraKey(camera) && (trial === null || cameraKey(trial) === cameraKey(photo))}
 								<button
 									type="button"
-									class="st-btn st-btn--ghost st-btn--sm"
+									class="st-btn st-btn--sm"
 									title={m.day_clock_open_hint()}
 									disabled={clockBusy}
 									onclick={() => tune(camera)}
@@ -1379,7 +1379,7 @@
 							{#if !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
 								<button
 									type="button"
-									class="st-btn st-btn--ghost st-btn--sm"
+									class="st-btn st-btn--sm"
 									title={m.day_clock_from_here_hint()}
 									disabled={clockBusy}
 									onclick={tuneFromPhoto}
@@ -1987,7 +1987,7 @@
 		display: flex;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 0 var(--space-1);
+		gap: var(--space-1) var(--space-2);
 	}
 	.partner-note {
 		display: flex;

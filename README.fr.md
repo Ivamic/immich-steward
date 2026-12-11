@@ -162,6 +162,13 @@ du temps ; l'heure avec le décalage peut être écrite dans Immich d'un bouton,
 et une annulation après. Une date ou un lieu connus seulement à peu près peuvent être marqués comme
 tels, et n'induisent plus aucune autre photo en erreur.
 
+**Traces GPS** *(bêta)* : les fichiers d'un enregistreur, d'une montre, d'une appli de téléphone ou de
+Google Timeline (GPX, TCX, KML, GeoJSON, l'export Timeline du téléphone et l'ancien Takeout) sont lus
+sur votre serveur, par l'appareil qui les a enregistrés, sans aucun point en double. Sur la journée,
+une trace apparaît comme une piste et une ligne, et une photo sans lieu reçoit le point de la trace à
+son heure ; le décalage de l'horloge d'un appareil photo se déduit de la trace elle-même. Les
+appareils photo emportés peuvent être joints à un appareil.
+
 **Vos photos à proximité** *(bêta)* : vos propres photos avec un lieu près d'un point sont comparées
 à la photo détail par détail sur un worker, si bien qu'une prise du même endroit d'un autre côté ou
 en une autre saison est trouvée même là où les photos similaires la manquent.

@@ -155,6 +155,13 @@ lo spostamento si può scrivere in Immich con un pulsante, con un'anteprima prim
 dopo. Una data o un luogo noti solo a grandi linee si possono segnare così, e allora non traggono
 più in inganno nessun'altra foto.
 
+**Tracce GPS** *(beta)*: i file di un logger, di un orologio, di un'app del telefono o di Google
+Timeline (GPX, TCX, KML, GeoJSON, l'esportazione Timeline del telefono e il vecchio Takeout) vengono
+letti sul tuo server, per il dispositivo che li ha registrati, senza alcun punto doppio. Nella
+giornata una traccia appare come una corsia e una linea, e una foto senza posizione riceve il punto
+della traccia alla sua ora; lo spostamento dell'orologio di una fotocamera si ricava dalla traccia
+stessa. Le fotocamere portate con sé si possono collegare a un dispositivo.
+
 **Le tue foto vicine** *(beta)*: le tue foto con una posizione vicino a un punto vengono confrontate
 con la foto dettaglio per dettaglio su un worker, così uno scatto dello stesso posto da un altro
 lato o in un'altra stagione viene trovato anche dove le foto simili lo mancano.

@@ -160,6 +160,13 @@ ausprobiert; die Zeit mit der Verschiebung lässt sich per Knopf in Immich schre
 vorher und Rückgängig danach. Ein nur ungefähr bekanntes Datum oder ein ungefährer Ort lässt sich
 so markieren und führt dann kein anderes Foto mehr in die Irre.
 
+**GPS-Tracks** *(Beta)*: Dateien eines Loggers, einer Uhr, einer Handy-App oder von Google Timeline
+(GPX, TCX, KML, GeoJSON, der Timeline-Export des Telefons und das ältere Takeout) werden auf deinem
+Server gelesen, nach dem Gerät, das sie aufgezeichnet hat, ohne einen Punkt doppelt. Auf dem Tag
+erscheint ein Track als Spur und Linie, und ein Foto ohne Ort bekommt den Punkt des Tracks zu seiner
+Zeit; die Verschiebung der Uhr einer Kamera wird aus dem Track selbst gefunden. Die mitgenommenen
+Kameras lassen sich einem Gerät zuordnen.
+
 **Deine Fotos in der Nähe** *(Beta)*: deine eigenen Fotos mit Standort nahe einem Punkt werden auf
 einem Worker Detail für Detail mit dem Foto verglichen, sodass eine Aufnahme derselben Stelle von
 einer anderen Seite oder in einer anderen Jahreszeit gefunden wird, auch wo ähnliche Fotos sie

@@ -36,6 +36,21 @@ between releases.
   photo too (**Photo on the pin**, off for a plain pin). A calendar goes to a date: the days
   with photos only, counted as the Day lays them (the shifts of the clocks, the cameras left
   out), a dot on those with photos without a location.
+- **GPS tracks** (*beta*), a new page (menu **Tracks**, while working): files of a logger, a
+  watch, a phone app or Google Timeline — GPX, TCX, KML, GeoJSON, the Timeline export of the
+  phone (Android and iPhone) and the older Takeout (`Records.json`, Semantic Location History),
+  one by one or in a ZIP — read on the server only, nothing leaves it. A file seldom names its
+  device: the next file that says the same goes to the same device, a new one is marked so until
+  you name it or join it to one you have; a file can be moved to another device or deleted with
+  the points it added. The same file twice is refused, and a device keeps one point a second, so
+  a newer export of the same history adds only what is new. The cameras that went with a device
+  are joined to it (any number, and taken off again); a device that is not your own way (a car,
+  a child) is used only for them. On the Day, a track has a lane over the cameras and a thin line
+  on the map; a photo without a location is offered the point of a track at its time (after the
+  shift of its camera's clock), set by hand as always and offered again once the clocks change.
+  **By the track** in the clock panel of a camera finds the shift that lays its photos with a
+  location on a track, and tries it when asked. The card suggests the point of a track as a
+  module of its own (**GPS track**). The tracks go into the backups.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days

@@ -4,7 +4,7 @@ This page shows how to go through your photos without a location: find them in t
 look at the suggestions in the photo card, and save the right place. The app is made to be used
 mostly with the keyboard, but everything works with the mouse too.
 
-The pages are at the top: **Gallery**, **Map**, **Day**, **Albums**, **Groups**, **Status** and **Settings**. On the right are the
+The pages are at the top: **Gallery**, **Map**, **Day**, **Tracks**, **Albums**, **Groups**, **Status** and **Settings**. On the right are the
 mode, the language and the theme (light, dark, or as in your system).
 
 ## View and Work
@@ -365,6 +365,10 @@ other photos and videos. GeoCLIP looks at photos only.
   dashed line between them; a click near that line lands on it. Under **Devices** you can leave
   out another camera whose clock was wrong, or use **Only this camera**. A photo you saved a
   moment ago counts at once, while its save can still be cancelled.
+- **GPS track** (pentagons), once you have loaded a track (see [GPS tracks](#gps-tracks)): where
+  a track was at the time the photo was taken, after the shift of its camera's clock, and how
+  far in time that is from a point of the track. A track of a device the camera went with comes
+  first. The block is not shown while no track is loaded.
 - **Similar photos** (purple diamonds): photos of your own library that look like this one and
   have a location: the same street, house or view. The thumbnails show which ones; hover a
   thumbnail to enlarge it. How sure a suggestion is depends on how alike the photos are and on
@@ -668,6 +672,61 @@ marked approximate, dates changed in Immich, already written). Only **Write** ch
 in Immich: the clock plus its shift, with the offset of the zone Immich has for the photo. **Undo
 the write** puts back what was there, except for photos whose date was changed since. Only your
 own photos are written, never a partner's.
+
+## GPS tracks
+
+*Beta.* The **Tracks** page (in the menu while working) keeps the tracks recorded by a GPS
+logger, a watch, a phone app or Google Timeline. The files are read on your server and never
+leave it. It reads:
+
+- **GPX** (most loggers, watches and apps: OsmAnd, GPSLogger, Strava, Komoot, Garmin and others),
+  **TCX**, **KML** and **GeoJSON** (for example an export of Dawarich or OwnTracks);
+- **Google Timeline**: the export of the phone (*Settings → Location → Location services →
+  Timeline → Export Timeline data* on Android; in Google Maps on an iPhone), and the older
+  Google Takeout (`Records.json`, the monthly files of the Semantic Location History);
+- a **ZIP** of any of these (the other files in it are left out).
+
+**Add files** (or drop them on the page) loads them **into** the device the file names, a device
+you choose, or a new one you name. Each file says what it did: how many of its points are new,
+that it was loaded before, or that every point was there already.
+
+A file seldom says which device recorded it: often only the name of the app. Such a device is
+marked **New** until you **Rename** it, or **Join** it to a device you have (its files, points and
+cameras go there); the next file that says the same goes to the same device. A file loaded into
+the wrong device is moved with **Move to…**; deleting a file removes the points it added.
+
+**No points twice.** The same file is refused the second time, and a device keeps one point a
+second: a newer export of the same history (Google Timeline exports all of it every time) adds
+only what is new. Very close points (under 5 m and a minute apart) are left out when a file is
+read.
+
+**Cameras that went with it.** Add the cameras you carried with the device (a camera, a video
+camera, the phone itself), any number, and take them off again at any time. Their photos are set
+on this track first. **My own way** (on by default) offers the track for all your photos; turn it
+off for a track that is not yours (a car, a child, someone else's phone): it is then used only
+for the cameras joined to it.
+
+A track belongs to your account (partners do not see it) and goes into the backups.
+
+### Tracks on the Day
+
+A track of the day has a lane of its own on the time scale, filled where it has points, and a
+thin line on the map, broken where it has none for more than five minutes. A photo without a
+location is offered the point of the track at its time: the clock of its camera with its shift,
+in the time zone of the day. The chosen photo then says "On the track …", and **Set here** saves
+that point; once the clock of the camera changes, the photo is offered to be set again, as one
+set on the way. A photo that is outside every track is offered a point on the way of the photos
+as before. When no photo of the day knows its time zone, the Day guesses the zone of the tracks
+from their longitude and says so: set the clock of a camera by the track, then the guess no longer
+matters.
+
+**By the track.** In the clock panel of a camera, **By the track** looks for the shift at which the
+photos of that camera with a location lie nearest a track of the day (at least two of them),
+from −14 to +14 hours, and says how near they are on average; it says so when a shift an hour off
+fits almost as well. **Try** tries that shift like one typed in: nothing is saved until **Take
+into account**. This is the quickest way to set the clock of a camera without GPS: take a few
+photos with a phone that records where it is (or set two or three places by hand), load the
+track, and let the track tell the shift.
 
 ## Albums
 

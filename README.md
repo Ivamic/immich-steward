@@ -147,6 +147,12 @@ map and on a time scale; the time with the shift can be written to Immich by a b
 first and undo after. A date or a place known only roughly can be marked so, and then misleads no
 other photo.
 
+**GPS tracks** *(beta)*: files of a logger, a watch, a phone app or Google Timeline (GPX, TCX, KML,
+GeoJSON, the Timeline export of the phone and the older Takeout) are read on your server, by the
+device that recorded them, with no point loaded twice. On the Day a track shows as a lane and a line,
+and a photo without a location gets the point of the track at its time; the shift of a camera's
+clock is found from the track itself. The cameras you carried can be joined to a device.
+
 **Your photos nearby** *(beta)*: your own photos with a location near a point are compared with the
 photo detail by detail on a worker, so that a shot of the same spot from another side or in
 another season is found even where similar photos miss it.

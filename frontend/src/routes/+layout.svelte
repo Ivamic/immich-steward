@@ -93,6 +93,11 @@
 			label: m.nav_day(),
 			current: page.route.id?.startsWith('/day') ?? false
 		},
+		{
+			href: resolve('/tracks'),
+			label: m.nav_tracks(),
+			current: page.route.id === '/tracks'
+		},
 		{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
 		{
 			href: resolve('/groups'),
@@ -121,7 +126,7 @@
 			page.route.id === '/about' ? m.about_heading() : allPages.find((item) => item.current)?.label;
 		return name ? `${name} · ${m.app_title()}` : m.app_title();
 	});
-	const WORK_PAGES: string[] = [resolve('/groups'), resolve('/day')];
+	const WORK_PAGES: string[] = [resolve('/groups'), resolve('/day'), resolve('/tracks')];
 
 	// The mode of the account, while signed in.
 	$effect(() => {

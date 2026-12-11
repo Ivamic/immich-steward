@@ -33,11 +33,16 @@ async function request<T>(
 	keepalive = false
 ): Promise<T> {
 	let response: Response;
+	// A file goes as it is (a track: D-329), anything else as JSON.
+	const raw = body instanceof Blob;
 	try {
 		response = await fetch(path, {
 			method,
-			headers: body === undefined ? {} : { 'content-type': 'application/json' },
-			body: body === undefined ? undefined : JSON.stringify(body),
+			headers:
+				body === undefined
+					? {}
+					: { 'content-type': raw ? 'application/octet-stream' : 'application/json' },
+			body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
 			keepalive
 		});
 	} catch {
@@ -1100,8 +1105,9 @@ export const setDateMark = (id: string, mark: DateMark | null, filter: GalleryFi
 	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, { mark });
 export const setPlaceMark = (id: string, mark: PlaceMark | null, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/place-mark${filterQuery(filter)}`, { mark });
-/** What put a location there, where it is not the user's hand alone (D-328). */
-export type LocationVia = 'day_way';
+/** What put a location there, where it is not the user's hand alone: the way of the Day
+ * (D-328), or a track on it (D-329). */
+export type LocationVia = 'day_way' | 'day_track';
 
 export const setLocation = (
 	id: string,
@@ -1967,6 +1973,8 @@ export interface DayMoved {
 	longitude: number;
 	radius_m: number;
 	distance_m: number;
+	/** On the track of this device now (D-329), not on the way of the photos. */
+	track_id?: string | null;
 }
 
 export interface DaySuggestion {
@@ -1977,6 +1985,29 @@ export interface DaySuggestion {
 	before: string | null;
 	after: string | null;
 	gap_s: number;
+	/** On the track of this device (D-329), not between the photos of the day. */
+	track_id?: string | null;
+}
+
+/** A point of a track on the time of the day. */
+export interface DayTrackPoint {
+	time: string;
+	latitude: number;
+	longitude: number;
+	accuracy: number | null;
+}
+
+/** The way of a track device over the day (D-329). */
+export interface DayTrack {
+	device_id: string;
+	name: string;
+	/** The account's own way: offered for any of its photos. */
+	mine: boolean;
+	/** The cameras of the account that went with it. */
+	cameras: string[];
+	points: DayTrackPoint[];
+	/** The spans it covers, on the time of the day. */
+	runs: [string, string][];
 }
 
 export interface DayCamera {
@@ -2030,6 +2061,30 @@ export interface Day {
 	/** The first and the last day with photos. */
 	first: string | null;
 	last: string | null;
+	/** The tracks of the account over the day (D-329), laid on its time with this offset from
+	 * UTC (`track_offset_rough`: told only by the longitude). An older core: absent. */
+	tracks?: DayTrack[];
+	track_offset_s?: number | null;
+	track_offset_rough?: boolean;
+}
+
+/** The shift of the clock of a camera that lays its photos with a location of the day on a
+ * track (D-329): offered, nothing is set. */
+export interface TrackFit {
+	device_id: string;
+	device_name: string;
+	shift_s: number;
+	/** The photos with a location it laid on the track, their middle distance from it, and that
+	 * of the best shift an hour or more off (how clear this one is). */
+	anchors: number;
+	median_m: number;
+	next_m: number | null;
+	distances: Record<string, number>;
+}
+
+export function getTrackFit(day: string, ownerId: string, camera: string) {
+	const params = new URLSearchParams({ camera, owner_id: ownerId });
+	return request<{ fit: TrackFit | null }>('GET', `/api/day/${day}/fit?${params}`);
 }
 
 export const getLatestDay = () => request<{ day: string | null }>('GET', '/api/day');
@@ -2147,3 +2202,85 @@ export function resetClock(ownerId: string, camera: string) {
 	const params = new URLSearchParams({ camera, owner_id: ownerId });
 	return request<void>('DELETE', `/api/clocks?${params}`);
 }
+
+// --- GPS tracks (D-329) ---------------------------------------------------------------------------
+
+export interface TrackFile {
+	id: string;
+	name: string;
+	/** gpx | tcx | kml | geojson | google_timeline | google_records | google_semantic */
+	format: string;
+	points: number;
+	/** Of them, those it added (the rest its device had at the same second). */
+	added: number;
+	start_at: string | null;
+	end_at: string | null;
+	created_at: string;
+}
+
+export interface TrackDevice {
+	id: string;
+	name: string;
+	/** The account's own way (not a car, a child): offered for any of its photos. */
+	mine: boolean;
+	/** Named by the user; a device made for a file is not, until then. */
+	confirmed: boolean;
+	/** The cameras of the account that went with it. */
+	cameras: string[];
+	points: number;
+	start_at: string | null;
+	end_at: string | null;
+	files: TrackFile[];
+}
+
+export interface TrackCamera {
+	value: string;
+	make: string;
+	model: string;
+	count: number;
+}
+
+export interface TrackLoaded {
+	name: string;
+	format: string;
+	/** added | same_file (loaded before) | nothing_new (every point was there already) */
+	status: 'added' | 'same_file' | 'nothing_new';
+	points: number;
+	added: number;
+	start_at: string | null;
+	end_at: string | null;
+	file_id: string | null;
+	device_id: string | null;
+	device_name: string | null;
+	/** Made for this file: to name, or to join to another device. */
+	device_new: boolean;
+	same_as: string | null;
+}
+
+export const getTracks = () =>
+	request<{ devices: TrackDevice[]; cameras: TrackCamera[] }>('GET', '/api/tracks');
+
+/** A file of a track (or a ZIP): into the device given, a new one of the name given, or the
+ * one it is of by what it says. Read in the core: nothing leaves it. */
+export function loadTrack(file: File, into: { device_id?: string; device_name?: string } = {}) {
+	const params = new URLSearchParams({ name: file.name });
+	if (into.device_id) params.set('device_id', into.device_id);
+	if (into.device_name) params.set('device_name', into.device_name);
+	return request<{ files: TrackLoaded[] }>('POST', `/api/tracks/files?${params}`, file);
+}
+
+export const changeTrackDevice = (id: string, change: { name?: string; mine?: boolean }) =>
+	request<void>('PATCH', `/api/tracks/devices/${id}`, change);
+/** The device becomes one with another: its points, files and cameras go there. */
+export const joinTrackDevice = (id: string, intoId: string) =>
+	request<void>('POST', `/api/tracks/devices/${id}/join`, { into_id: intoId });
+export const deleteTrackDevice = (id: string) =>
+	request<void>('DELETE', `/api/tracks/devices/${id}`);
+export const linkTrackCamera = (id: string, camera: string) =>
+	request<void>('POST', `/api/tracks/devices/${id}/cameras`, { camera });
+export const unlinkTrackCamera = (id: string, camera: string) =>
+	request<void>('DELETE', `/api/tracks/devices/${id}/cameras?${new URLSearchParams({ camera })}`);
+/** A file goes to another device (or a new one of this name) with its points. */
+export const moveTrackFile = (id: string, to: { device_id?: string; name?: string }) =>
+	request<{ device_id: string }>('POST', `/api/tracks/files/${id}/move`, to);
+export const deleteTrackFile = (id: string) => request<void>('DELETE', `/api/tracks/files/${id}`);

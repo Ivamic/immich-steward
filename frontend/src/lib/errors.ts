@@ -15,6 +15,19 @@ export function errorMessage(error: unknown): string {
 			return m.error_too_many_photos({ max: String(p.max ?? '') });
 		case 'invalid_request':
 			return m.error_invalid_request();
+		case 'track_file_unknown':
+			return m.error_track_file_unknown();
+		case 'track_file_broken':
+			return m.error_track_file_broken();
+		case 'track_file_empty':
+			return m.error_track_file_empty();
+		case 'track_file_too_big':
+			return m.error_track_file_too_big({ most: String(p.most_mb ?? '') });
+		case 'track_device_not_found':
+		case 'track_file_not_found':
+			return m.error_track_gone();
+		case 'track_device_same':
+			return m.error_track_device_same();
 		case 'server_not_configured':
 			return m.error_server_not_configured();
 		case 'not_authenticated':

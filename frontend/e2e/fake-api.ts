@@ -222,7 +222,8 @@ export async function fakeCore(
 		mode = 'work',
 		street,
 		nearby,
-		days
+		days,
+		tracks
 	}: {
 		stacksReadable?: boolean;
 		health?: object;
@@ -248,6 +249,15 @@ export async function fakeCore(
 			suggestions?: Record<string, object[]>;
 			/** The locations written one photo at a time, as sent (with the photo's id). */
 			located?: object[];
+			/** The shift of a clock found by a track (D-329), for any camera. */
+			fit?: object | null;
+		};
+		/** The GPS tracks (D-329): as listed, what a file loaded gives, and the changes sent. */
+		tracks?: {
+			devices: object[];
+			cameras: object[];
+			loaded: object[];
+			calls: { method: string; path: string; body?: unknown; query?: string }[];
 		};
 	} = {}
 ) {
@@ -286,6 +296,28 @@ export async function fakeCore(
 			return json(route, nearbyCompared ? nearby.compared : nearby.found);
 		}
 		if (days && path === '/api/day') return json(route, { day: days.latest });
+		if (days && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/fit$/.test(path))
+			return json(route, { fit: days.fit ?? null });
+		if (tracks && path === '/api/tracks')
+			return json(route, { devices: tracks.devices, cameras: tracks.cameras });
+		if (tracks && path.startsWith('/api/tracks/')) {
+			const sent = route.request().postDataBuffer();
+			tracks.calls.push({
+				method,
+				path,
+				query: url.search,
+				body:
+					path === '/api/tracks/files'
+						? sent?.toString()
+						: sent
+							? JSON.parse(sent.toString())
+							: undefined
+			});
+			if (path === '/api/tracks/files') return json(route, { files: tracks.loaded });
+			if (method === 'DELETE') return route.fulfill({ status: 204 });
+			if (path.endsWith('/move')) return json(route, { device_id: 'd-new' });
+			return route.fulfill({ status: 204 });
+		}
 		// The calendar: the days known, each with its photos of the day itself.
 		const monthPath = path.match(/^\/api\/day\/month\/(\d{4}-\d{2})$/);
 		if (days && monthPath) {

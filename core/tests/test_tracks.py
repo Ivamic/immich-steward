@@ -427,8 +427,12 @@ def test_the_days_of_a_device_with_their_photos_and_cameras(
     later, first = response.json()["days"]
     assert (later["day"], later["points"], later["cameras"]) == ("2024-05-15", 30, [])
     assert (first["day"], first["points"], first["cameras"]) == ("2024-05-14", 241 + 30, [CANON_ID])
-    # The photos of the library lie on May 14.
+    # The photos of the library lie on May 14: of the Canon among others, the most first.
     assert first["photos"] > 0
+    shot = {c["camera"]: c["photos"] for c in first["shot"]}
+    assert shot[CANON_ID] > 0
+    assert sum(shot.values()) == first["photos"]
+    assert [c["photos"] for c in first["shot"]] == sorted(shot.values(), reverse=True)
     assert first["unlocated"] > 0
     assert signed_in.get(f"/api/tracks/devices/{uuid.uuid4()}/days").status_code == 404
     files = {f["name"]: f for f in devices(signed_in)[0]["files"]}

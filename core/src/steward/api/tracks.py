@@ -151,6 +151,11 @@ async def delete_device(device_id: UUID, account: CurrentAccount, db: DbDep) -> 
     return Response(status_code=204)
 
 
+class DayCameraOut(BaseModel):
+    camera: str
+    photos: int
+
+
 class TrackDayOut(BaseModel):
     day: date
     points: int
@@ -161,6 +166,8 @@ class TrackDayOut(BaseModel):
     unlocated: int
     # The cameras that went with the device that day.
     cameras: list[str]
+    # The account's cameras with photos laid on the day, and how many: the most first.
+    shot: list[DayCameraOut]
 
 
 class TrackDaysOut(BaseModel):
@@ -173,11 +180,13 @@ async def get_days(device_id: UUID, account: CurrentAccount, db: DbDep) -> Track
     found = await tracks.days(db, account.id, device_id)
     if not found:
         return TrackDaysOut(days=[])
+    by_camera: dict[date, dict[str, int]] = {}
     counted = await day_module.laid_days(
         db,
         account.id,
         datetime.combine(found[-1].day, time()),
         datetime.combine(found[0].day + timedelta(days=1), time()),
+        by_camera,
     )
     return TrackDaysOut(
         days=[
@@ -189,6 +198,12 @@ async def get_days(device_id: UUID, account: CurrentAccount, db: DbDep) -> Track
                 photos=counted[d.day][0] if d.day in counted else 0,
                 unlocated=counted[d.day][1] if d.day in counted else 0,
                 cameras=d.cameras,
+                shot=[
+                    DayCameraOut(camera=camera, photos=n)
+                    for camera, n in sorted(
+                        by_camera.get(d.day, {}).items(), key=lambda cn: (-cn[1], cn[0])
+                    )
+                ],
             )
             for d in found
         ]

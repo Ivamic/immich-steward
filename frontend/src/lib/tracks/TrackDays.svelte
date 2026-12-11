@@ -69,6 +69,15 @@
 		return monthName.format(new Date(y, mo - 1, 1));
 	}
 
+	/** The cameras with no photo that day, not joined: by name. */
+	function otherCameras(d: TrackDay): string[] {
+		const taken = new Set([...d.cameras, ...d.shot.map((c) => c.camera)]);
+		return cameras
+			.map((c) => c.value)
+			.filter((c) => !taken.has(c))
+			.sort((a, b) => cameraName(a).localeCompare(cameraName(b)));
+	}
+
 	function dayLabel(day: string): string {
 		const [y, mo, d] = day.split('-').map(Number);
 		return dayName.format(new Date(y, mo - 1, d));
@@ -119,7 +128,8 @@
 			</summary>
 			<ul>
 				{#each group.items as d (d.day)}
-					{@const free = cameras.filter((c) => !d.cameras.includes(c.value))}
+					{@const shot = d.shot.filter((c) => !d.cameras.includes(c.camera))}
+					{@const others = otherCameras(d)}
 					<li>
 						<a class="day" href={resolve('/day/[date]', { date: d.day })}>
 							<Icon name="calendar" size={14} />{dayLabel(d.day)}
@@ -152,7 +162,7 @@
 									</button>
 								</span>
 							{/each}
-							{#if free.length}
+							{#if shot.length || others.length}
 								<span class="st-input st-input--sm st-input--select">
 									<select
 										aria-label={m.tracks_camera_add()}
@@ -166,9 +176,26 @@
 										}}
 									>
 										<option value="" disabled>{m.tracks_camera_add()}</option>
-										{#each free as camera (camera.value)}
-											<option value={camera.value}>{cameraName(camera.value)}</option>
-										{/each}
+										<!-- Those with photos that day first (50 cameras are no list to pick from). -->
+										{#if shot.length}
+											<optgroup label={m.tracks_cameras_shot()}>
+												{#each shot as one (one.camera)}
+													<option value={one.camera}
+														>{m.tracks_camera_photos({
+															camera: cameraName(one.camera),
+															count: count.format(one.photos)
+														})}</option
+													>
+												{/each}
+											</optgroup>
+										{/if}
+										{#if others.length}
+											<optgroup label={m.tracks_cameras_other()}>
+												{#each others as camera (camera)}
+													<option value={camera}>{cameraName(camera)}</option>
+												{/each}
+											</optgroup>
+										{/if}
 									</select>
 									<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
 								</span>

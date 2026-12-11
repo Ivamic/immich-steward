@@ -1531,5 +1531,8 @@
 	"day_track_none_joined": "Aucun appareil joint : la trace ne donne encore aucun point.",
 	"module_note_track_not_joined": "Une trace existe à cette heure, mais cet appareil n’y est pas joint pour ce jour : joignez-le dans la Journée.",
 	"day_track_place": "Placer sur la carte ({count})",
-	"day_track_place_hint": "Les photos de cet appareil sans lieu vont là où était la trace à leur heure, en épingles non confirmées : vérifiez-les, puis Tout confirmer."
+	"day_track_place_hint": "Les photos de cet appareil sans lieu vont là où était la trace à leur heure, en épingles non confirmées : vérifiez-les, puis Tout confirmer.",
+	"tracks_cameras_shot": "Avec des photos ce jour-là",
+	"tracks_cameras_other": "Autres appareils",
+	"tracks_camera_photos": "{camera} ({count})"
 }

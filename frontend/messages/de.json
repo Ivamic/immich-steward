@@ -1531,5 +1531,8 @@
 	"day_track_none_joined": "Keine Kamera zugeordnet: der Track gibt noch keinen Punkt.",
 	"module_note_track_not_joined": "Zu dieser Zeit gibt es einen Track, aber diese Kamera ist ihm für diesen Tag nicht zugeordnet: auf dem Tag zuordnen.",
 	"day_track_place": "Auf der Karte setzen ({count})",
-	"day_track_place_hint": "Die Fotos dieser Kamera ohne Ort kommen dorthin, wo der Track zu ihrer Zeit war, als noch nicht bestätigte Pins: prüfen, dann Alle bestätigen."
+	"day_track_place_hint": "Die Fotos dieser Kamera ohne Ort kommen dorthin, wo der Track zu ihrer Zeit war, als noch nicht bestätigte Pins: prüfen, dann Alle bestätigen.",
+	"tracks_cameras_shot": "Mit Fotos an diesem Tag",
+	"tracks_cameras_other": "Andere Kameras",
+	"tracks_camera_photos": "{camera} ({count})"
 }

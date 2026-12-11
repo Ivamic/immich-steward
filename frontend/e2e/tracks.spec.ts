@@ -40,6 +40,7 @@ const trackDay = (day: string, more: object = {}) => ({
 	photos: 12,
 	unlocated: 5,
 	cameras: [],
+	shot: [],
 	...more
 });
 
@@ -53,7 +54,11 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 				device('d1', 'My phone', { cameras: [CANON] }),
 				device('d2', 'OsmAnd~', { confirmed: false })
 			],
-			cameras: [{ value: CANON, make: 'Canon', model: 'Canon EOS 600D', count: 40 }],
+			cameras: [
+				{ value: 'Sony\u001fILCE-7M3', make: 'Sony', model: 'ILCE-7M3', count: 90 },
+				{ value: CANON, make: 'Canon', model: 'Canon EOS 600D', count: 40 },
+				{ value: 'Apple\u001fiPhone 15', make: 'Apple', model: 'iPhone 15', count: 900 }
+			],
 			loaded: [
 				{
 					name: 'walk.gpx',
@@ -88,7 +93,11 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 			days: {
 				d1: [
 					trackDay('2024-05-14', { cameras: [CANON] }),
-					trackDay('2024-05-13', { photos: 0, unlocated: 0 }),
+					trackDay('2024-05-13', {
+						photos: 7,
+						unlocated: 0,
+						shot: [{ camera: CANON, photos: 7 }]
+					}),
 					trackDay('2024-04-30', { unlocated: 0 })
 				]
 			}
@@ -133,6 +142,7 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 	await expect(phone.getByText('to place: 5').first()).toBeVisible();
 	await phone.getByRole('checkbox', { name: 'Only days with photos to place' }).check();
 	await expect(phone.getByRole('link', { name: /13/ })).toHaveCount(0);
+	// (The 13th has photos, none to place: left out.)
 	await phone.getByRole('checkbox', { name: 'Only days with photos to place' }).uncheck();
 
 	// The Canon went with the phone on the 14th: taken off that day; joined on the 13th.
@@ -143,7 +153,19 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 			path: '/api/tracks/devices/d1/cameras',
 			query: `?camera=Canon%1FCanon+EOS+600D&day=2024-05-14`
 		});
-	await phone.getByRole('combobox', { name: 'Add a camera' }).first().selectOption(CANON);
+	// The cameras with photos that day first, with how many; the others by name.
+	const add = phone
+		.getByRole('listitem')
+		.filter({ hasText: 'May 13' })
+		.getByRole('combobox', { name: 'Add a camera' });
+	await expect(add.locator('optgroup[label="With photos that day"] option')).toHaveText([
+		'Canon EOS 600D (7)'
+	]);
+	await expect(add.locator('optgroup[label="Other cameras"] option')).toHaveText([
+		'Apple iPhone 15',
+		'Sony ILCE-7M3'
+	]);
+	await add.selectOption(CANON);
 	await expect
 		.poll(() => calls.find((c) => c.method === 'POST' && c.path.endsWith('/cameras')))
 		.toMatchObject({ body: { camera: CANON, day: '2024-05-13' } });

@@ -2246,6 +2246,8 @@ export interface TrackDay {
 	unlocated: number;
 	/** The cameras that went with the device that day. */
 	cameras: string[];
+	/** The account's cameras with photos laid on the day, and how many: the most first. */
+	shot: { camera: string; photos: number }[];
 }
 
 export interface TrackCamera {

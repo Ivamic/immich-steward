@@ -841,9 +841,15 @@ class _Layer:
             ),
         ]
 
-    async def days(self, start: datetime, end: datetime) -> dict[date, list[int]]:
+    async def days(
+        self,
+        start: datetime,
+        end: datetime,
+        by_camera: dict[date, dict[str, int]] | None = None,
+    ) -> dict[date, list[int]]:
         """The days between `start` and `end` with photos laid on them: [photos, of them
-        without a location and with a time of the day]."""
+        without a location and with a time of the day]; `by_camera` gets the photos of each
+        camera of each day."""
         rows = await self.db.execute(
             select(
                 Asset.account_id,
@@ -871,6 +877,9 @@ class _Layer:
                 continue
             found = counted[laid.date()]
             found[0] += 1
+            if by_camera is not None:
+                of = by_camera.setdefault(laid.date(), {})
+                of[camera] = of.get(camera, 0) + 1
             # Of them, those to place: with a time of the day and no location.
             if latitude is None and mark is None:
                 found[1] += 1
@@ -921,12 +930,17 @@ async def month(
 
 
 async def laid_days(
-    db: AsyncSession, account_id: uuid.UUID, start: datetime, end: datetime
+    db: AsyncSession,
+    account_id: uuid.UUID,
+    start: datetime,
+    end: datetime,
+    by_camera: dict[date, dict[str, int]] | None = None,
 ) -> dict[date, list[int]]:
     """The days between `start` and `end` (local times) with the account's own photos as the
-    Day lays them: [photos, of them to place]. The days of a GPS track (D-329)."""
+    Day lays them: [photos, of them to place], and in `by_camera` those of each camera. The days
+    of a GPS track (D-329)."""
     known = await clocks.load(db, account_id, False)
-    return await _Layer(db, account_id, False, known, None).days(start, end)
+    return await _Layer(db, account_id, False, known, None).days(start, end, by_camera)
 
 
 def _rough(*photos: DayPhoto) -> float:

@@ -63,7 +63,7 @@ between releases.
   the time follows the shift), or by dragging the lane of the camera along the time scale; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days
   between); where the clock seems set back within a day (the file numbers go on, the time goes
-  back), a new shift from that photo; **Clock from this photo** beside a chosen photo starts a
+  back), a new shift from that photo; **New shift from this photo** beside a chosen photo starts a
   shift there by hand (a camera set to another zone during a journey), tried on the photos from
   it on, those before keeping theirs. A partner's camera takes the shift its owner set unless
   you set your own. Nothing is written to Immich.

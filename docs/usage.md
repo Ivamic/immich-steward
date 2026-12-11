@@ -652,8 +652,9 @@ of a camera on the time scale, or **Clock** beside the time of the chosen photo,
 The shift is only tried at first: the photos of the
 camera move on the scale and on the map at once, and nothing is saved. **Take into account**
 keeps it for **this day**, **the journey** (the days in a row with photos of the camera), **from
-this day on** or **always**. **Clock from this photo** (beside the time of the chosen photo) starts a shift at a photo, as when a camera
-was set to another zone during a journey.
+this day on** or **always**. **New shift from this photo** (beside the time of the chosen photo)
+starts a shift at that photo, the photos before it keeping theirs, as when a camera was set to
+another zone during a journey.
 
 The time written to Immich (**Time in Immich**) is folded under the clock until opened.
 

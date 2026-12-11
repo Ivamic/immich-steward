@@ -1327,7 +1327,7 @@
 	"day_clock_timed": "Le sue foto conservano il fuso orario: si dispongono secondo il momento dello scatto, anche dove è cambiato durante il viaggio. Uno spostamento serve solo se il suo orologio era sbagliato.",
 	"day_clock_from": "Da {photo} in poi: le foto precedenti mantengono il loro spostamento.",
 	"day_clock_from_whole": "Intero",
-	"day_clock_from_here": "Orologio da questa foto",
+	"day_clock_from_here": "Nuovo spostamento da questa foto",
 	"day_clock_from_here_hint": "Imposta lo spostamento dell’orologio di questa fotocamera da questa foto in poi, ad esempio se la fotocamera è stata messa su un altro fuso durante il viaggio.",
 	"day_carry": "{camera}: a {days} giorni da qui il suo orologio è preso spostato di {shift}.",
 	"day_carry_idle": "Non ha scattato per {days} giorni: l'orologio potrebbe essersi azzerato.",

@@ -1327,7 +1327,7 @@
 	"day_clock_timed": "Ses photos gardent leur fuseau horaire : elles se placent au moment de la prise de vue, même là où il a changé en route. Un décalage n’est utile que si son horloge était fausse.",
 	"day_clock_from": "À partir de {photo} : les photos d’avant gardent leur décalage.",
 	"day_clock_from_whole": "En entier",
-	"day_clock_from_here": "Horloge à partir de cette photo",
+	"day_clock_from_here": "Nouveau décalage à partir de cette photo",
 	"day_clock_from_here_hint": "Régler le décalage de l’horloge de cet appareil à partir de cette photo, par exemple si l’appareil a été mis sur un autre fuseau pendant le voyage.",
 	"day_carry": "{camera} : à {days} jours d'ici, son horloge est prise décalée de {shift}.",
 	"day_carry_idle": "Il n'a pris aucune photo pendant {days} jours : son horloge a pu être réinitialisée.",

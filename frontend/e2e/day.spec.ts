@@ -100,7 +100,7 @@ test('a shift of a clock is set from a photo on', async ({ page }) => {
 		.first()
 		.click();
 	const chosen = page.getByRole('region', { name: 'IMG_0051.JPG' });
-	await chosen.getByRole('button', { name: 'Clock from this photo' }).click();
+	await chosen.getByRole('button', { name: 'New shift from this photo' }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	await expect(clock).toContainText('From IMG_0051.JPG, 11:30:00 on');
 	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');

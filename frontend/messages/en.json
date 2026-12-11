@@ -1327,7 +1327,7 @@
 	"day_clock_timed": "Its photos keep their time zone: they lie by the moment they were taken, also where it changed on the way. A shift is needed only if its clock was wrong.",
 	"day_clock_from": "From {photo} on: the photos before keep their shift.",
 	"day_clock_from_whole": "Whole",
-	"day_clock_from_here": "Clock from this photo",
+	"day_clock_from_here": "New shift from this photo",
 	"day_clock_from_here_hint": "Set the shift of this camera's clock from this photo on, as when the camera was set to another zone during the journey.",
 	"day_carry": "{camera}: {days} days away its clock is taken {shift} off.",
 	"day_carry_idle": "It took no photo for {days} days: its clock may have been reset.",

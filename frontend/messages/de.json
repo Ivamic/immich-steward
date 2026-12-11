@@ -1327,7 +1327,7 @@
 	"day_clock_timed": "Seine Fotos haben ihre Zeitzone: Sie liegen nach dem Moment der Aufnahme, auch wo sie sich unterwegs geändert hat. Eine Verschiebung braucht es nur, wenn die Uhr falsch ging.",
 	"day_clock_from": "Ab {photo}: Die Fotos davor behalten ihre Verschiebung.",
 	"day_clock_from_whole": "Ganz",
-	"day_clock_from_here": "Uhr ab diesem Foto",
+	"day_clock_from_here": "Neue Verschiebung ab diesem Foto",
 	"day_clock_from_here_hint": "Die Verschiebung der Uhr dieser Kamera ab diesem Foto einstellen, etwa wenn die Kamera unterwegs auf eine andere Zeitzone gestellt wurde.",
 	"day_carry": "{camera}: {days} Tage entfernt ist ihre Uhr um {shift} verschoben übernommen.",
 	"day_carry_idle": "Sie hat {days} Tage nicht fotografiert: Die Uhr könnte verstellt sein.",

@@ -1526,5 +1526,6 @@
 	"tracks_files_none": "Aucun fichier trouvé.",
 	"tracks_open_day": "Journée",
 	"day_track_with": "Avec la trace aujourd’hui :",
-	"day_track_with_hint": "Coché : les photos de cet appareil ce jour-là sont placées d’abord sur cette trace. Ce jour seulement."
+	"day_track_with_hint": "Coché : les photos de cet appareil ce jour-là sont placées d’abord sur cette trace. Ce jour seulement.",
+	"day_all_hidden": "Tous les appareils sont masqués : affichez-en un de nouveau sur l’échelle de temps."
 }

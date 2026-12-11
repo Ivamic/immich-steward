@@ -1526,5 +1526,6 @@
 	"tracks_files_none": "No file found.",
 	"tracks_open_day": "Day",
 	"day_track_with": "Went with the track today:",
-	"day_track_with_hint": "Checked: the photos of this camera of this day are set on that track first. Only this day."
+	"day_track_with_hint": "Checked: the photos of this camera of this day are set on that track first. Only this day.",
+	"day_all_hidden": "Every camera is hidden: show one again on the time scale."
 }

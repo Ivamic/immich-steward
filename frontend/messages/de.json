@@ -1526,5 +1526,6 @@
 	"tracks_files_none": "Keine Datei gefunden.",
 	"tracks_open_day": "Tag",
 	"day_track_with": "Heute mit dem Track unterwegs:",
-	"day_track_with_hint": "Angehakt: die Fotos dieser Kamera an diesem Tag werden zuerst nach diesem Track gesetzt. Nur an diesem Tag."
+	"day_track_with_hint": "Angehakt: die Fotos dieser Kamera an diesem Tag werden zuerst nach diesem Track gesetzt. Nur an diesem Tag.",
+	"day_all_hidden": "Alle Kameras sind ausgeblendet: zeige eine auf der Zeitleiste wieder an."
 }

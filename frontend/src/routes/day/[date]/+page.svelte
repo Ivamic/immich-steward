@@ -1262,7 +1262,9 @@
 								? m.day_to_place_none()
 								: listing === 'map'
 									? m.day_on_map_none()
-									: m.day_empty()}
+									: day.cameras.length && day.cameras.every((c) => c.hidden)
+										? m.day_all_hidden()
+										: m.day_empty()}
 						</p>
 					{/if}
 					{#if day.rough.length}
@@ -1535,7 +1537,8 @@
 					{m.day_track_offset_rough({ offset: utcText(day.track_offset_s ?? 0) })}
 				</p>
 			{/if}
-			{#if day.photos.length}
+			<!-- With every camera hidden the scale stays: their lanes bring them back (D-327). -->
+			{#if day.photos.length || day.cameras.length}
 				<DayTimeline
 					from={scale.from}
 					to={scale.to}

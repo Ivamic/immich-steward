@@ -1526,5 +1526,6 @@
 	"tracks_files_none": "Nessun file trovato.",
 	"tracks_open_day": "Giornata",
 	"day_track_with": "Con la traccia oggi:",
-	"day_track_with_hint": "Spuntato: le foto di questa fotocamera di questo giorno vanno prima su quella traccia. Solo questo giorno."
+	"day_track_with_hint": "Spuntato: le foto di questa fotocamera di questo giorno vanno prima su quella traccia. Solo questo giorno.",
+	"day_all_hidden": "Tutte le fotocamere sono nascoste: mostrane di nuovo una sulla scala del tempo."
 }

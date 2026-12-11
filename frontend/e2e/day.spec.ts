@@ -398,6 +398,15 @@ test('a camera is hidden on the day, and stays so on the next', async ({ page })
 	await page.getByRole('button', { name: 'The day before with photos (←)' }).click();
 	await expect(page).toHaveURL(/\/day\/2024-05-10\?hide=/);
 	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Canon\u001fCanon EOS 600D']);
+
+	// Every camera hidden: the scale stays, to show one again.
+	await page.getByRole('button', { name: 'Hide Apple iPhone 15 Pro' }).click();
+	await expect.poll(() => hidden.at(-1)).toHaveLength(2);
+	await expect(
+		page.getByText('Every camera is hidden: show one again on the time scale.')
+	).toBeVisible();
+	await page.getByRole('button', { name: 'Show Canon EOS 600D' }).click();
+	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Apple\u001fiPhone 15 Pro']);
 });
 
 test('only one camera is shown, then all again; the cameras in the order chosen', async ({

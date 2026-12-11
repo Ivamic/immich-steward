@@ -58,7 +58,9 @@ between releases.
   location on a track, and tries it when asked. The card suggests the point of a track as a
   module of its own (**GPS track**). The tracks go into the backups.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
-  into account for the day, the journey, from the day on or always; a clock that goes off day
+  into account for the day, the journey, from the day on or always; set by buttons (by the hour,
+  ten minutes or a minute), typed, by the real time of a photo typed in (the shift follows, and
+  the time follows the shift), or by dragging the lane of the camera along the time scale; a clock that goes off day
   by day; the shift of a day near offered (with a word when the camera took nothing for days
   between); where the clock seems set back within a day (the file numbers go on, the time goes
   back), a new shift from that photo; **Clock from this photo** beside a chosen photo starts a

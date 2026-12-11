@@ -639,12 +639,23 @@ camera's); a checked tile dragged onto the map takes all the checked photos ther
 ### The clock of a camera
 
 Many cameras keep the time of home on a journey, or run a few minutes fast. A click on the name
-of a camera on the time scale opens its clock: **−1 h**, **−1 min**, **+1 min**, **+1 h** or a shift
-typed in (**+1:07**, **-0:05:30**, **+2d 3:00**). The shift is only tried at first: the photos of the
+of a camera on the time scale, or **Clock** beside the time of the chosen photo, opens its clock:
+**−1 h**, **−10 min**, **−1 min**, **+1 min**, **+10 min**, **+1 h** or a shift typed in (**+1:07**,
+**-0:05:30**, **+2d 3:00**). Two other ways to it:
+
+- **the time the chosen photo was really taken** (*… taken at*): type it, and the shift follows; the
+  quickest way when a photo shows a clock (take one of your phone's clock with the camera);
+- **drag the lane** of the camera along the time scale while its clock is open, until its photos
+  lie where they belong (by the minute, by five seconds with Shift); the wheel zooms in for a
+  finer hand.
+
+The shift is only tried at first: the photos of the
 camera move on the scale and on the map at once, and nothing is saved. **Take into account**
 keeps it for **this day**, **the journey** (the days in a row with photos of the camera), **from
-this day on** or **always**. **Clock from this photo** starts a shift at a photo, as when a camera
+this day on** or **always**. **Clock from this photo** (beside the time of the chosen photo) starts a shift at a photo, as when a camera
 was set to another zone during a journey.
+
+The time written to Immich (**Time in Immich**) is folded under the clock until opened.
 
 The Day helps to find the shift:
 

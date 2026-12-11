@@ -83,7 +83,9 @@ between releases.
   suggestions under it (as the card has them, the weak left out), numbered as their markers on
   the map, each with how far it is from the ways of the cameras that day and the photo it rests
   on (a click shows it large); **Here**, a click on its marker or its number on the keyboard puts
-  the place there, to confirm as any other. A chosen photo clicked again lets go.
+  the place there, to confirm as any other. A chosen photo clicked again lets go. On a wide screen
+  the chosen photo has a column of its own beside the list (four tiles across), so its
+  suggestions and the list both keep their room.
 - **The time with the shift of the clock, written to Immich** (by a button, not by itself): under
   the clock of a camera on the Day, **Write the time to Immich…** shows first how many photos of
   the day (or of the whole shift) would change, by day, a few as they are and as they will be,

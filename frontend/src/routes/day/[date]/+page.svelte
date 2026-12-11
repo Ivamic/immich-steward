@@ -1158,8 +1158,9 @@
 							{/if}
 						</div>
 					</section>
-				{:else if places.length}
-					<p class="muted">{m.day_choose_hint()}</p>
+				{:else}
+					<!-- On a wide screen the column of the chosen photo stays: it says what to do. -->
+					<p class="muted choose-hint" class:spare={!places.length}>{m.day_choose_hint()}</p>
 				{/if}
 			{/if}
 		</aside>
@@ -1514,6 +1515,55 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
+	}
+	.spare {
+		display: none;
+	}
+	/* A wide screen: the map, the list (four tiles across, as its tabs), and the chosen photo in
+	   a column of its own, whole: its suggestions have room, the list keeps its rows. */
+	@media (min-width: 87.5rem) {
+		.main {
+			grid-template-columns: 1fr auto;
+		}
+		.side {
+			display: grid;
+			grid-template-columns: calc(4 * 72px + 3 * var(--space-1) + 14px) 22rem;
+			grid-template-rows: auto 1fr;
+			grid-template-areas:
+				'tabs drafts'
+				'list chosen';
+			column-gap: var(--space-3);
+			row-gap: var(--space-2);
+		}
+		.list-tabs {
+			grid-area: tabs;
+			margin-bottom: 0;
+		}
+		.drafts {
+			grid-area: drafts;
+		}
+		.list {
+			grid-area: list;
+		}
+		.chosen,
+		.choose-hint {
+			grid-area: chosen;
+			min-height: 0;
+			max-height: none;
+			padding: 0 0 0 var(--space-3);
+			border-top: none;
+			border-left: 1px solid var(--color-border);
+		}
+		.chosen {
+			overflow: auto;
+		}
+		.choose-hint {
+			margin: 0;
+			font-size: var(--text-sm);
+		}
+		.spare {
+			display: block;
+		}
 	}
 	/* A phone: the map, the scale under it, the photos to place below them. */
 	@media (max-width: 50rem) {

@@ -1429,8 +1429,6 @@
 	"day_partner_photo_hint": "{name}'s photo: shared with you to look at, its place cannot be set or moved here.",
 	"day_suggestions": "Suggestions",
 	"day_suggestions_loading": "Looking for suggestions…",
-	"day_suggestions_more": "{count} more",
-	"day_suggestions_fewer": "Fewer",
 	"day_suggestion_away": "{distance} from the way",
 	"day_suggestion_here": "Here",
 	"day_suggestion_here_hint": "Put the place of the photo here, to confirm (or press its number)",

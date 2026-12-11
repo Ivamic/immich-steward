@@ -39,9 +39,6 @@
 		onpeek: (photo: NeighborEvidence) => void;
 	} = $props();
 
-	const SHOWN = 4;
-	let all = $state(false);
-	const listed = $derived(all ? items : items.slice(0, SHOWN));
 	const lit = (item: Numbered) =>
 		highlight?.module === item.module.key && highlight.rank === item.candidate.rank;
 	const photoOf = (c: Candidate) => c.evidence.neighbors?.find((n) => !n.locked) ?? null;
@@ -53,7 +50,7 @@
 	<section class="suggestions" aria-label={m.day_suggestions()}>
 		<h3>{m.day_suggestions()}</h3>
 		<ol>
-			{#each listed as item (`${item.module.key}:${item.candidate.rank}`)}
+			{#each items as item (`${item.module.key}:${item.candidate.rank}`)}
 				{@const c = item.candidate}
 				{@const away = distance(c)}
 				{@const photo = photoOf(c)}
@@ -116,17 +113,6 @@
 				</li>
 			{/each}
 		</ol>
-		{#if items.length > SHOWN}
-			<button
-				type="button"
-				class="st-btn st-btn--sm st-btn--ghost more"
-				onclick={() => (all = !all)}
-			>
-				{all
-					? m.day_suggestions_fewer()
-					: m.day_suggestions_more({ count: String(items.length - SHOWN) })}
-			</button>
-		{/if}
 	</section>
 {/if}
 
@@ -228,9 +214,6 @@
 		align-items: end;
 		width: 1.5rem;
 		height: 1.4rem;
-	}
-	.more {
-		justify-self: start;
 	}
 	.muted {
 		margin: 0;

@@ -1429,8 +1429,6 @@
 	"day_partner_photo_hint": "Foto von {name}: zum Ansehen geteilt, sein Ort kann hier nicht gesetzt oder verschoben werden.",
 	"day_suggestions": "Vorschläge",
 	"day_suggestions_loading": "Vorschläge werden gesucht…",
-	"day_suggestions_more": "{count} weitere",
-	"day_suggestions_fewer": "Weniger",
 	"day_suggestion_away": "{distance} vom Weg",
 	"day_suggestion_here": "Hierhin",
 	"day_suggestion_here_hint": "Den Ort des Fotos hierhin setzen, zum Bestätigen (oder seine Nummer drücken)",

@@ -148,6 +148,21 @@ test('the clock of a photo opens by its time, and its real time typed gives the 
 	// The other way: the shift moved, the time follows.
 	await clock.getByRole('button', { name: '+10 min' }).click();
 	await expect(taken).toHaveValue('10:40:00');
+
+	// The lane of the Canon dragged to the right: later, by whole minutes.
+	const lane = page.locator('.timeline rect.grab');
+	const box = (await lane.boundingBox())!;
+	await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(box.x + box.width / 2 + 40, box.y + box.height / 2, { steps: 5 });
+	await expect(page.locator('.timeline .drag-text')).toHaveText(/^\+\d+:\d\d$/);
+	await page.mouse.up();
+	await expect
+		.poll(() => {
+			const shift = Number(tried.at(-1)?.[0].split('|')[1]);
+			return shift > -3000 && shift % 60 === 0;
+		})
+		.toBe(true);
 });
 
 test('the time of a camera is written to Immich after a preview, and undone', async ({ page }) => {

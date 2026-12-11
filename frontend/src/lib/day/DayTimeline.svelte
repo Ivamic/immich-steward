@@ -6,12 +6,14 @@
   dimmed, night and twilight behind them as the sun was where the photos were. The wheel zooms
   from the day to an hour around the pointer; dragging, Shift with the wheel or a sideways swipe
   moves along it; the pointer shows the time. The hours stay on top while many cameras scroll
-  under them; the cameras are in the order chosen (kept by the browser).
+  under them; the cameras are in the order chosen (kept by the browser). The lane of the camera
+  whose clock is being set is dragged along the scale to shift its clock (D-332): by the minute,
+  by five seconds with Shift, tried once let go.
 -->
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
-	import type { Lane } from './day.js';
+	import { shiftText, type Lane } from './day.js';
 	import type { LightSpan } from './sun.js';
 
 	let {
@@ -26,7 +28,8 @@
 		onshowall = null,
 		ontune = null,
 		tuning = null,
-		locked = null
+		locked = null,
+		ondrag = null
 	}: {
 		/** The whole scale, and the day itself in it (ms read as UTC). */
 		from: number;
@@ -47,6 +50,8 @@
 		tuning?: string | null;
 		/** A shift is tried on this camera: the others wait, and it stays shown. */
 		locked?: string | null;
+		/** The lane of the camera being set dragged: its clock moved by so many seconds. */
+		ondrag?: ((key: string, seconds: number) => void) | null;
 	} = $props();
 
 	const LANE = 26;
@@ -147,11 +152,31 @@
 	// Dragging along the scale moves it; a press without moving still chooses a photo.
 	let drag: { x: number; from: number; moved: boolean } | null = null;
 	let dragged = false;
+	// The lane of the camera being set, dragged: by how much (rounded), not tried until let go.
+	let laneDrag = $state<{ key: string; x: number; seconds: number; moved: boolean } | null>(null);
+	const draggable = $derived(ondrag !== null && tuning !== null);
+
 	function press(event: PointerEvent) {
-		if (!view || event.button !== 0) return;
+		if (event.button !== 0) return;
+		const svg = event.currentTarget as SVGElement;
+		const row = Math.floor((event.clientY - svg.getBoundingClientRect().top) / LANE);
+		const lane = listed[row];
+		if (draggable && lane && !lane.track && lane.key === tuning && svg.getAttribute('role')) {
+			svg.setPointerCapture?.(event.pointerId);
+			laneDrag = { key: lane.key, x: event.clientX, seconds: 0, moved: false };
+			return;
+		}
+		if (!view) return;
 		drag = { x: event.clientX, from: view.from, moved: false };
 	}
 	function release() {
+		if (laneDrag) {
+			const done = laneDrag;
+			laneDrag = null;
+			dragged = done.moved;
+			if (done.moved && done.seconds) ondrag?.(done.key, done.seconds);
+			return;
+		}
 		dragged = drag?.moved ?? false;
 		drag = null;
 	}
@@ -170,6 +195,14 @@
 	function move(event: PointerEvent) {
 		const rect = (event.currentTarget as SVGElement).getBoundingClientRect();
 		pointer = shown.from + ((event.clientX - rect.left) / rect.width) * (shown.to - shown.from);
+		if (laneDrag) {
+			const dx = event.clientX - laneDrag.x;
+			if (Math.abs(dx) > 3) laneDrag.moved = true;
+			const step = event.shiftKey ? 5 : 60;
+			const ms = (dx / Math.max(width, 1)) * (shown.to - shown.from);
+			laneDrag.seconds = Math.round(ms / 1000 / step) * step;
+			return;
+		}
 		if (drag && view) {
 			const dx = event.clientX - drag.x;
 			if (Math.abs(dx) > 3) drag.moved = true;
@@ -327,7 +360,8 @@
 					onpointerup={release}
 					onpointerleave={() => {
 						pointer = null;
-						release();
+						// A lane dragged keeps on outside the scale (the pointer is held).
+						if (!laneDrag) release();
 					}}
 				>
 					{#each light as span (span.from)}
@@ -346,7 +380,17 @@
 					{/each}
 					{#each listed as lane, i (lane.key)}
 						{@const y = i * LANE}
+						{@const dx =
+							laneDrag?.key === lane.key
+								? (laneDrag.seconds * 1000 * width) / (shown.to - shown.from)
+								: 0}
 						<line class="lane" x1="0" x2={width} y1={y + LANE} y2={y + LANE} />
+						{#if draggable && lane.key === tuning}
+							<!-- The lane of the clock being set: dragged along the scale. -->
+							<rect class="grab" class:grabbing={laneDrag !== null} x="0" {y} {width} height={LANE}>
+								<title>{m.day_lane_drag_hint()}</title>
+							</rect>
+						{/if}
 						{#each lane.runs ?? [] as run (run.from)}
 							{#if run.to >= shown.from && run.from <= shown.to}
 								<!-- Where the track covers the day. -->
@@ -366,33 +410,40 @@
 								</rect>
 							{/if}
 						{/each}
-						{#each lane.strokes as stroke (stroke.id)}
-							{#if stroke.t >= shown.from && stroke.t <= shown.to}
-								<!-- svelte-ignore a11y_click_events_have_key_events -->
-								<g
-									class="stroke"
-									class:stroke--chosen={stroke.chosen}
-									style:--_c={lane.color}
-									onclick={() => select(stroke.id)}
-								>
-									<title>{stroke.title}</title>
-									<rect class="hit" x={x(stroke.t) - 4} y={y + 2} width="8" height={LANE - 4} />
-									<rect
-										class="mark"
-										class:mark--hollow={!stroke.located}
-										class:mark--draft={stroke.draft}
-										x={x(stroke.t) - (stroke.chosen ? 2 : 1.5)}
-										y={y + (stroke.chosen ? 3 : 6)}
-										width={stroke.chosen ? 4 : 3}
-										height={LANE - (stroke.chosen ? 6 : 12)}
-									/>
-									{#if stroke.placed}
-										<!-- Set in Steward, not by the camera: a head over the stroke. -->
-										<circle class="placed" cx={x(stroke.t)} cy={y + 3} r="2.5" />
-									{/if}
-								</g>
-							{/if}
-						{/each}
+						<g transform="translate({dx} 0)">
+							{#each lane.strokes as stroke (stroke.id)}
+								{#if stroke.t >= shown.from && stroke.t <= shown.to}
+									<!-- svelte-ignore a11y_click_events_have_key_events -->
+									<g
+										class="stroke"
+										class:stroke--chosen={stroke.chosen}
+										style:--_c={lane.color}
+										onclick={() => select(stroke.id)}
+									>
+										<title>{stroke.title}</title>
+										<rect class="hit" x={x(stroke.t) - 4} y={y + 2} width="8" height={LANE - 4} />
+										<rect
+											class="mark"
+											class:mark--hollow={!stroke.located}
+											class:mark--draft={stroke.draft}
+											x={x(stroke.t) - (stroke.chosen ? 2 : 1.5)}
+											y={y + (stroke.chosen ? 3 : 6)}
+											width={stroke.chosen ? 4 : 3}
+											height={LANE - (stroke.chosen ? 6 : 12)}
+										/>
+										{#if stroke.placed}
+											<!-- Set in Steward, not by the camera: a head over the stroke. -->
+											<circle class="placed" cx={x(stroke.t)} cy={y + 3} r="2.5" />
+										{/if}
+									</g>
+								{/if}
+							{/each}
+						</g>
+						{#if laneDrag?.key === lane.key && laneDrag.moved && pointer !== null}
+							<text class="drag-text" x={x(pointer) + 6} y={y + LANE - 8}
+								>{shiftText(laneDrag.seconds)}</text
+							>
+						{/if}
 						{#each lane.cuts ?? [] as cut (cut.t)}
 							{#if cut.t >= shown.from && cut.t <= shown.to}
 								<path
@@ -660,6 +711,23 @@
 	}
 	.stroke {
 		cursor: pointer;
+	}
+	.grab {
+		fill: var(--color-accent);
+		opacity: 0.06;
+		cursor: ew-resize;
+	}
+	.grab.grabbing {
+		opacity: 0.12;
+	}
+	.drag-text {
+		font-size: var(--text-xs);
+		font-weight: 600;
+		fill: var(--color-text);
+		paint-order: stroke;
+		stroke: var(--color-surface);
+		stroke-width: 3px;
+		pointer-events: none;
 	}
 	.hit {
 		fill: transparent;

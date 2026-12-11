@@ -1540,5 +1540,6 @@
 	"day_clock_open": "Uhr",
 	"day_clock_open_hint": "Die Uhr dieser Kamera: ihre Verschiebung für den Tag, per Knöpfe, per Track oder per tatsächlicher Zeit eines Fotos.",
 	"day_photo_time": "{photo} aufgenommen um",
-	"day_photo_time_hint": "Die tatsächliche Aufnahmezeit: eintippen (etwa die Zeit auf einem Foto der Handyuhr), die Verschiebung folgt; wird die Verschiebung geändert, folgt die Zeit."
+	"day_photo_time_hint": "Die tatsächliche Aufnahmezeit: eintippen (etwa die Zeit auf einem Foto der Handyuhr), die Verschiebung folgt; wird die Verschiebung geändert, folgt die Zeit.",
+	"day_lane_drag_hint": "Die Spur entlang der Zeitleiste ziehen, um die Uhr zu verschieben (Umschalt: in 5-Sekunden-Schritten); beim Loslassen ausprobiert."
 }

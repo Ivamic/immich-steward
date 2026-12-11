@@ -1540,5 +1540,6 @@
 	"day_clock_open": "Orologio",
 	"day_clock_open_hint": "L’orologio di questa fotocamera: il suo spostamento per la giornata, con i pulsanti, con una traccia o con l’ora reale di una foto.",
 	"day_photo_time": "{photo} scattata alle",
-	"day_photo_time_hint": "L’ora reale dello scatto: scrivila (ad esempio quella di una foto dell’orologio del telefono) e lo spostamento segue; cambiato lo spostamento, segue lei."
+	"day_photo_time_hint": "L’ora reale dello scatto: scrivila (ad esempio quella di una foto dell’orologio del telefono) e lo spostamento segue; cambiato lo spostamento, segue lei.",
+	"day_lane_drag_hint": "Trascina la corsia lungo la scala per spostare l’orologio (Maiusc: di 5 secondi); provato al rilascio."
 }

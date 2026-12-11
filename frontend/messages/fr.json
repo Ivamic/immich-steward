@@ -1540,5 +1540,6 @@
 	"day_clock_open": "Horloge",
 	"day_clock_open_hint": "L’horloge de cet appareil : son décalage pour la journée, par boutons, par une trace ou par l’heure réelle d’une photo.",
 	"day_photo_time": "{photo} prise à",
-	"day_photo_time_hint": "L’heure réelle de la prise : tapez-la (celle d’une photo de l’horloge du téléphone, par exemple) et le décalage suit ; le décalage changé, elle suit."
+	"day_photo_time_hint": "L’heure réelle de la prise : tapez-la (celle d’une photo de l’horloge du téléphone, par exemple) et le décalage suit ; le décalage changé, elle suit.",
+	"day_lane_drag_hint": "Faites glisser la piste le long de l’échelle pour décaler l’horloge (Maj : par 5 secondes) ; essayé au relâchement."
 }

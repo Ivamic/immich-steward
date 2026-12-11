@@ -1641,6 +1641,9 @@
 					}}
 					{tuning}
 					locked={trial ? cameraKey(trial) : null}
+					ondrag={(key, seconds) => {
+						if (tuned && cameraKey(tuned) === key) tryShift(tunedShift + seconds);
+					}}
 				/>
 			{:else}
 				<p class="muted">{m.day_empty()}</p>

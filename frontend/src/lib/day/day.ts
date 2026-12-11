@@ -88,8 +88,10 @@ export function lanes(
 		partner: camera.partner ?? null,
 		color: colors.get(cameraKey(camera)) ?? cameraColor(0),
 		hidden: camera.hidden,
-		count: `${camera.located}/${camera.photos}`,
-		share: camera.photos ? camera.located / camera.photos : 0,
+		// A partner's photos are all located here (those without a location are left out):
+		// how many, no share to fill.
+		count: camera.partner ? `${camera.photos}` : `${camera.located}/${camera.photos}`,
+		share: camera.partner ? 0 : camera.photos ? camera.located / camera.photos : 0,
 		countTitle: count(camera),
 		differs: camera.differs,
 		badge: shiftBadge(day, camera),

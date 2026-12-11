@@ -208,6 +208,9 @@ def _has_day() -> ColumnElement[bool]:
 def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[bool]]:
     return [
         partners.readable(account_id, with_partners),
+        # A partner's photo without a location tells nothing here: it cannot be placed, and
+        # it is no reference for the others. Only noise on the Day, left out.
+        or_(Asset.account_id == account_id, Asset.latitude.is_not(None)),
         Asset.is_trashed.is_(False),
         Asset.visibility.in_(("timeline", "archive")),
         # Videos too: a clip is a moment of the day as a photo is.

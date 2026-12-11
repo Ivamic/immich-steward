@@ -93,7 +93,8 @@ between releases.
   again all of them; **Show all** brings back the hidden ones. A zoomed scale moves sideways by
   dragging, by Shift with the wheel or by the sideways wheel. The camera of a partner is marked
   with their name, and so is a partner's photo in the list of the day, which is only to look at
-  and cannot be dragged; the hidden cameras go below the others, and a camera hides or shows at once.
+  and cannot be dragged; a partner's photos without a location are left out of the Day and its
+  calendar, as they tell nothing there (a partner's camera shows how many photos it has); the hidden cameras go below the others, and a camera hides or shows at once.
 
 ## [0.18.0] - 2026-12-09
 

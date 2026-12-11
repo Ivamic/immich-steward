@@ -277,20 +277,19 @@ def test_the_way_back_of_a_drifting_shift() -> None:
     assert abs((period.clock_for(laid) - clock).total_seconds()) < 1
 
 
-def _partner_canon(client: TestClient, fake: FakeImmich, owner: UUID, name: str, taken: str) -> str:
-    """A photo of the Canon of a partner (the same model as the account's), without a location."""
+def _partner_canon(
+    client: TestClient, fake: FakeImmich, owner: UUID, name: str, taken: str, located: bool = True
+) -> str:
+    """A photo of the Canon of a partner (the same model as the account's), with a location or
+    without."""
     photo = add_photo(client, fake, owner, name, taken=taken)
 
     async def work(db: Any) -> None:
         await db.execute(
             update(Asset)
             .where(Asset.id == UUID(photo))
-            .values(
-                camera_make=CANON["make"],
-                camera_model=CANON["model"],
-                latitude=None,
-                longitude=None,
-            )
+            .values(camera_make=CANON["make"], camera_model=CANON["model"])
+            .values({} if located else {"latitude": None, "longitude": None})
         )
         await db.commit()
 
@@ -327,6 +326,13 @@ def test_a_partners_camera_is_their_own_clock(
 ) -> None:
     _partner_canon(signed_in, fake_immich, partner, "IMG_7000.JPG", "2024-05-14T12:00:00")
     partners_list(signed_in)
+    month = signed_in.get("/api/day/month/2024-05").json()
+    # A partner's photo without a location tells nothing on the Day, nor in its calendar.
+    _partner_canon(
+        signed_in, fake_immich, partner, "IMG_7001.JPG", "2024-05-14T12:30:00", located=False
+    )
+    assert "IMG_7001.JPG" not in photos(day(signed_in))
+    assert signed_in.get("/api/day/month/2024-05").json() == month
     # The account's Canon is fast; it says nothing of the partner's.
     shift(signed_in, None, None, -FAST_S)
     _owner_sets(signed_in, partner, 600)

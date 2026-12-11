@@ -1532,7 +1532,7 @@
 				>
 					{#snippet tools()}
 						{@const timedPhoto = photo && cameraKey(photo) === cameraKey(tuned) ? photo : tuneFrom}
-						{#if timedPhoto && !tuned.timed}
+						{#if timedPhoto}
 							<PhotoTime
 								name={timedPhoto.file_name}
 								clock={timedPhoto.clock}

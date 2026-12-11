@@ -153,6 +153,19 @@ couverture.
 La page **Carte** montre vos photos avec un lieu, comptées par endroit sur le serveur ; de près, les
 endroits montrent une photo, et les photos à l'écran sont listées à côté de la carte.
 
+**La journée sur la carte** *(bêta)* place les photos de tous les appareils d'une journée sur une
+même heure : le téléphone qui a enregistré où vous étiez trace le trajet, et les photos d'un
+appareil sans GPS y reçoivent un point selon leur heure, posé d'une touche ou en les glissant sur la
+carte. Un appareil dont l'horloge était fausse (restée à l'heure de chez soi, en avance de quelques
+minutes) est recalé par un décalage de son horloge, essayé aussitôt sur la carte et sur une échelle
+du temps ; l'heure avec le décalage peut être écrite dans Immich d'un bouton, avec un aperçu avant
+et une annulation après. Une date ou un lieu connus seulement à peu près peuvent être marqués comme
+tels, et n'induisent plus aucune autre photo en erreur.
+
+**Vos photos à proximité** *(bêta)* : vos propres photos avec un lieu près d'un point sont comparées
+à la photo détail par détail sur un worker, si bien qu'une prise du même endroit d'un autre côté ou
+en une autre saison est trouvée même là où les photos similaires la manquent.
+
 ### Travailler les photos
 
 Une photo peut être pivotée dans l'application pour mieux la voir ; les modules travaillent sur
@@ -224,7 +237,9 @@ peuvent être téléchargées à tout moment.
 
 - **Rien n'est écrit automatiquement dans Immich.** Les coordonnées ne sont envoyées qu'après
   que vous avez confirmé un lieu, et les albums ne changent que sur votre clic. Toute modification
-  peut être annulée.
+  peut être annulée. Une chose accompagne un lieu d'elle-même : pour une photo dont l'appareil n'a
+  enregistré aucun fuseau horaire, sa date avec le décalage du lieu, pour qu'Immich continue
+  d'afficher l'heure de l'appareil au lieu de la déplacer.
 - **Le local d'abord.** Les modules par défaut fonctionnent sur votre propre matériel. Les modules
   qui envoient des images à des services tiers ne sont jamais lancés automatiquement — seulement
   sur demande explicite, avec un avertissement clair sur ce qui est envoyé et où.

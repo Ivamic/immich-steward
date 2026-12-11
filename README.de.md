@@ -151,6 +151,20 @@ Titelbild.
 Die Seite **Karte** zeigt deine Fotos mit Standort, auf dem Server nach Orten gezählt; aus der Nähe
 zeigen die Orte ein Foto, und die Fotos im Ausschnitt stehen neben der Karte.
 
+**Der Tag auf der Karte** *(Beta)* legt die Fotos aller Kameras eines Tages auf eine gemeinsame
+Zeit: Das Telefon, das aufgezeichnet hat, wo du warst, zeichnet den Weg, und die Fotos einer Kamera
+ohne GPS bekommen darauf einen Punkt nach ihrer Zeit, gesetzt per Taste oder durch Ziehen auf die
+Karte. Eine Kamera mit falsch gehender Uhr (noch auf der Zeit von zu Hause, ein paar Minuten vor)
+wird mit einer Verschiebung ihrer Uhr ausgerichtet, sofort auf der Karte und auf einer Zeitleiste
+ausprobiert; die Zeit mit der Verschiebung lässt sich per Knopf in Immich schreiben, mit Vorschau
+vorher und Rückgängig danach. Ein nur ungefähr bekanntes Datum oder ein ungefährer Ort lässt sich
+so markieren und führt dann kein anderes Foto mehr in die Irre.
+
+**Deine Fotos in der Nähe** *(Beta)*: deine eigenen Fotos mit Standort nahe einem Punkt werden auf
+einem Worker Detail für Detail mit dem Foto verglichen, sodass eine Aufnahme derselben Stelle von
+einer anderen Seite oder in einer anderen Jahreszeit gefunden wird, auch wo ähnliche Fotos sie
+verfehlen.
+
 ### Fotos bearbeiten
 
 Ein Foto lässt sich in der App drehen, um es besser zu sehen; die Module arbeiten mit dem
@@ -222,7 +236,9 @@ und lassen sich jederzeit herunterladen.
 
 - **Nichts wird automatisch in Immich geschrieben.** Koordinaten werden erst gesendet, nachdem du
   einen Standort bestätigt hast, Alben ändern sich nur auf deinen Klick. Jede Änderung lässt sich
-  rückgängig machen.
+  rückgängig machen. Eines geht von selbst mit einem Standort mit: bei einem Foto, dessen Kamera
+  keine Zeitzone gespeichert hat, sein Datum mit dem Versatz des Ortes, damit Immich weiter die
+  Zeit der Kamera zeigt, statt sie zu verschieben.
 - **Lokal zuerst.** Die Standardmodule laufen auf deiner eigenen Hardware. Module, die Bilder an
   Dienste Dritter senden, laufen nie automatisch — nur auf ausdrücklichen Wunsch, mit einem
   klaren Hinweis, was wohin gesendet wird.

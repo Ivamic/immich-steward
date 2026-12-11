@@ -146,6 +146,19 @@ i video, dalla loro copertina.
 La pagina **Mappa** mostra le tue foto con posizione, contate per luogo sul server; da vicino i
 luoghi mostrano una foto, e le foto inquadrate sono elencate accanto alla mappa.
 
+**La giornata sulla mappa** *(beta)* mette le foto di tutte le fotocamere di un giorno su un'unica
+ora: il telefono che ha registrato dove eri traccia il percorso, e le foto di una fotocamera senza
+GPS vi ricevono un punto in base alla loro ora, messo con un tasto o trascinandole sulla mappa. Una
+fotocamera con l'orologio sbagliato (rimasto sull'ora di casa, avanti di qualche minuto) si allinea
+con uno spostamento del suo orologio, provato subito sulla mappa e su una scala del tempo; l'ora con
+lo spostamento si può scrivere in Immich con un pulsante, con un'anteprima prima e l'annullamento
+dopo. Una data o un luogo noti solo a grandi linee si possono segnare così, e allora non traggono
+più in inganno nessun'altra foto.
+
+**Le tue foto vicine** *(beta)*: le tue foto con una posizione vicino a un punto vengono confrontate
+con la foto dettaglio per dettaglio su un worker, così uno scatto dello stesso posto da un altro
+lato o in un'altra stagione viene trovato anche dove le foto simili lo mancano.
+
 ### Lavorare con le foto
 
 Una foto può essere ruotata nell'app per vederla meglio; i moduli lavorano sulla foto ruotata, e
@@ -216,7 +229,9 @@ in qualsiasi momento.
 
 - **Niente viene scritto in Immich automaticamente.** Le coordinate vengono inviate solo dopo che
   hai confermato una posizione, e gli album cambiano solo con un tuo clic. Ogni modifica si può
-  annullare.
+  annullare. Una cosa accompagna da sola una posizione: per una foto la cui fotocamera non ha
+  salvato un fuso orario, la sua data con lo scarto del luogo, perché Immich continui a mostrare
+  l'ora della fotocamera invece di spostarla.
 - **Prima il locale.** I moduli predefiniti girano sul tuo hardware. I moduli che inviano
   immagini a servizi di terze parti non vengono mai eseguiti automaticamente — solo su richiesta
   esplicita, con un avviso chiaro su che cosa viene inviato e dove.

@@ -139,6 +139,18 @@ with three states: *without*, *with* or *only*; sets of filters are kept under a
 The **Map** page shows your photos with a location, counted by place on the server; close up the
 places show a photo, and the photos in view are listed beside the map.
 
+**The Day on the map** *(beta)* lays the photos of every camera of one day on one time: the phone
+that recorded where you were draws the way, and the photos of a camera without GPS get a point on it
+by their time, set with a key or by dragging them onto the map. A camera whose clock was off (still
+on the time of home, a few minutes fast) is lined up by a shift of its clock, tried at once on the
+map and on a time scale; the time with the shift can be written to Immich by a button, with a look
+first and undo after. A date or a place known only roughly can be marked so, and then misleads no
+other photo.
+
+**Your photos nearby** *(beta)*: your own photos with a location near a point are compared with the
+photo detail by detail on a worker, so that a shot of the same spot from another side or in
+another season is found even where similar photos miss it.
+
 ### Working with photos
 
 A photo can be rotated in the app for a better look, the modules run on it rotated, and the
@@ -206,7 +218,9 @@ time.
 ## Principles
 
 - **Nothing is written to Immich automatically.** Coordinates are sent only after you
-  confirm a location, albums change only on your click. Every change can be undone.
+  confirm a location, albums change only on your click. Every change can be undone. One thing
+  goes with a location by itself: for a photo whose camera stored no time zone, its date with the
+  offset of the place, so that Immich keeps showing the time of the camera instead of moving it.
 - **Local first.** Default modules run on your own hardware. Modules that send images
   to third-party services are never run automatically — only on an explicit request,
   with a clear warning about what is sent and where.

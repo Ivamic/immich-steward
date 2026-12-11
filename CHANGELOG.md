@@ -44,8 +44,9 @@ between releases.
   you name it or join it to one you have; a file can be moved to another device or deleted with
   the points it added. The same file twice is refused, and a device keeps one point a second, so
   a newer export of the same history adds only what is new. The cameras that went with a device
-  on a day are joined to it for that day (any number, and taken off again), on the page or on the
-  Day; a device that is not your own way (a car, a child) is used only for them. The days of a
+  on a day are joined to it for that day (any number, and taken off again), on the page or in a
+  row over the time scale of the Day, which marks a camera whose photos already lie on the track;
+  a track gives a point only to the photos of the cameras joined to it that day. The days of a
   device are listed by month, each opening the Day and saying how many of its photos are still to
   place; the files are grouped by month, sorted and found by name, and files dropped anywhere on
   the page (or onto a device) are loaded. On the Day, a track has a lane over the cameras and a thin line

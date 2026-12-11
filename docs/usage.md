@@ -367,8 +367,9 @@ other photos and videos. GeoCLIP looks at photos only.
   moment ago counts at once, while its save can still be cancelled.
 - **GPS track** (pentagons), once you have loaded a track (see [GPS tracks](#gps-tracks)): where
   a track was at the time the photo was taken, after the shift of its camera's clock, and how
-  far in time that is from a point of the track. A track of a device the camera went with that day
-  comes first. The block is not shown while no track is loaded.
+  far in time that is from a point of the track: only a track the camera is joined to for that
+  day; otherwise it says that a track was there and the camera is not joined to it. The block is
+  not shown while no track is loaded.
 - **Similar photos** (purple diamonds): photos of your own library that look like this one and
   have a location: the same street, house or view. The thumbnails show which ones; hover a
   thumbnail to enlarge it. How sure a suggestion is depends on how alike the photos are and on
@@ -706,21 +707,24 @@ place** keeps those). **Files** lists its files by month (or by loading date, or
 search by name; a file of one day opens it, a file of many (a Google Timeline) shows its days. A
 device can be folded away.
 
-**Cameras that went with it, day by day.** On a day of the device, add the cameras you carried
-with it that day (a camera, a video camera, the phone itself), any number, and take them off again
-at any time; the same can be done on the Day, under the clock of a camera (**Went with the track
-today**). On that day their photos are set on this track first; on another day the camera may have
-gone with another device. **My own way** (on by default) offers the track for all your photos; turn it
-off for a track that is not yours (a car, a child, someone else's phone): it is then used only
-for the cameras joined to it on their days.
+**Cameras that went with it, day by day.** A track gives a point only to the photos of the
+cameras joined to it for that day: on a day of the device, add the cameras you carried with it
+that day (a camera, a video camera, the phone itself), any number, and take them off again at any
+time; the same can be done on the Day. On another day the camera may have gone with another
+device, or with none.
 
 A track belongs to your account (partners do not see it) and goes into the backups.
 
 ### Tracks on the Day
 
+Over the time scale, a row for each track of the day (**With the track …**) lists your cameras of
+the day to check those that went with it that day; until one is checked the track gives no point.
+A camera whose photos with a location already lie on the track at their times is marked **seems
+so**.
+
 A track of the day has a lane of its own on the time scale, filled where it has points, and a
 thin line on the map, broken where it has none for more than five minutes. A photo without a
-location is offered the point of the track at its time: the clock of its camera with its shift,
+location of a camera joined to it is offered the point of the track at its time: the clock of its camera with its shift,
 in the time zone of the day. The chosen photo then says "On the track …", and **Set here** saves
 that point; once the clock of the camera changes, the photo is offered to be set again, as one
 set on the way. A photo that is outside every track is offered a point on the way of the photos
@@ -729,7 +733,8 @@ from their longitude and says so: set the clock of a camera by the track, then t
 matters.
 
 **By the track.** In the clock panel of a camera, **By the track** looks for the shift at which the
-photos of that camera with a location lie nearest a track of the day (at least two of them),
+photos of that camera with a location lie nearest a track of the day (at least two of them; the
+tracks it is joined to first, else every track of the day),
 from −14 to +14 hours, and says how near they are on average; it says so when a shift an hour off
 fits almost as well. **Try** tries that shift like one typed in: nothing is saved until **Take
 into account**. This is the quickest way to set the clock of a camera without GPS: take a few

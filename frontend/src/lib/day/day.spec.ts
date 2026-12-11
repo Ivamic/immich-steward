@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 import { describe, expect, it } from 'vitest';
 import { day } from '../../../e2e/day-data.js';
-import type { Day } from '#lib/api.js';
+import type { Candidate, Day, ModuleSuggestions } from '#lib/api.js';
 import {
+	beyondOwnWay,
 	carried,
+	markRadiusM,
 	lanes,
 	parseShift,
 	scopeRange,
@@ -146,5 +148,43 @@ describe('how far a suggestion is from the ways of the day', () => {
 			-1
 		);
 		expect(wayDistanceM({ lat: 0, lon: 0 }, [])).toBeNull();
+	});
+});
+
+describe('the suggestions of a photo on the Day', () => {
+	const photos = (day as unknown as Day).photos;
+	const by = (...neighbors: [string, boolean][]) =>
+		({
+			rank: 1,
+			evidence: {
+				neighbors: neighbors.map(([asset_id, same_camera]) => ({ asset_id, same_camera }))
+			}
+		}) as unknown as Candidate;
+	const module = (name: string, ...candidates: Candidate[]) =>
+		({ module: name, candidates }) as unknown as ModuleSuggestions;
+	const kept = (modules: ModuleSuggestions[]) =>
+		beyondOwnWay(modules, photos).map((m) => m.candidates.length);
+
+	it('leave out "Nearby in time" by its own camera on its way: the way shows as much', () => {
+		expect(
+			kept([module('time_neighbors', by(['p1', true]), by(['p1', true], ['p2', true]))])
+		).toEqual([0]);
+	});
+	it('keep it by another camera, or by a photo not on the map that day', () => {
+		const other = by(['p1', false]);
+		const mixed = by(['p1', true], ['p2', false]);
+		const away = by(['x9', true]);
+		const notPlaced = by(['c2', true]);
+		expect(kept([module('time_neighbors', other, mixed, away, notPlaced)])).toEqual([4]);
+	});
+	it('keep the other modules as they are', () => {
+		expect(kept([module('similar', by(['p1', true]))])).toEqual([1]);
+	});
+});
+
+describe('the circle of a place right only to a level', () => {
+	it('is as wide as the level, none when exact', () => {
+		expect(markRadiusM('city')).toBe(10_000);
+		expect(markRadiusM(null)).toBe(0);
 	});
 });

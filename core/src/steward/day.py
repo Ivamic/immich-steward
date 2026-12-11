@@ -27,10 +27,10 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, Select, and_, func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, clocks, gallery, partners, place_marks
+from steward import camera_clock, clocks, partners, place_marks
 from steward.clocks import Clocks, Period
 from steward.dates import DAY_MARK
 from steward.models import Asset, LocationChange
@@ -316,7 +316,7 @@ async def load(
         rough=rough,
         undated=undated,
     )
-    await _neighbor_days(db, account_id, with_partners, result)
+    await _neighbor_days(db, account_id, with_partners, result, known, hidden)
     return result
 
 
@@ -358,13 +358,16 @@ async def trip(
 
 
 async def latest_unlocated(db: AsyncSession, account_id: uuid.UUID) -> date | None:
-    """The latest day with a photo of the account without a location (by its clock)."""
-    return await _day_of(
-        db,
-        select(func.max(Asset.local_taken_at)).where(
-            *_shown(account_id, False), Asset.latitude.is_(None), ~gallery.is_scan(), _has_day()
-        ),
+    """The latest day with a photo of the account without a location, as the Day lays it."""
+    highest = await db.scalar(
+        select(func.max(Asset.local_taken_at)).where(*_shown(account_id, False), _has_day())
     )
+    if highest is None:
+        return None
+    known = await clocks.load(db, account_id, False)
+    margin = _most_shift(known, highest) + camera_clock.ZONE_SLACK + timedelta(days=1)
+    lay = _Layer(db, account_id, False, known, None)
+    return await lay.nearest(highest + margin, forward=False, unlocated=True)
 
 
 async def _places(db: AsyncSession, located: list[uuid.UUID]) -> dict[uuid.UUID, str]:
@@ -575,47 +578,143 @@ def cuts(photos: list[DayPhoto]) -> list[Cut]:
     return found
 
 
-async def _neighbor_days(
-    db: AsyncSession, account_id: uuid.UUID, with_partners: bool, result: Day
-) -> None:
-    day_start = datetime.combine(result.day, time())
-    day_end = day_start + timedelta(days=1)
-    shown = _shown(account_id, with_partners)
-    # A photo with a wrong or rough date has no day to place it on; one right to the day has.
-    unlocated = and_(Asset.latitude.is_(None), _has_day())
-    result.previous = await _day_of(
-        db, select(func.max(Asset.local_taken_at)).where(*shown, Asset.local_taken_at < day_start)
-    )
-    result.next = await _day_of(
-        db, select(func.min(Asset.local_taken_at)).where(*shown, Asset.local_taken_at >= day_end)
-    )
-    result.first = await _day_of(db, select(func.min(Asset.local_taken_at)).where(*shown))
-    result.last = await _day_of(db, select(func.max(Asset.local_taken_at)).where(*shown))
-    result.previous_unlocated = await _day_of(
-        db,
-        select(func.max(Asset.local_taken_at)).where(
-            *shown, unlocated, Asset.local_taken_at < day_start
-        ),
-    )
-    result.next_unlocated = await _day_of(
-        db,
-        select(func.min(Asset.local_taken_at)).where(
-            *shown, unlocated, Asset.local_taken_at >= day_end
-        ),
-    )
-
-
-async def _day_of(db: AsyncSession, query: Select[datetime]) -> date | None:
-    found = await db.scalar(query)
-    return found.date() if found is not None else None
-
-
 @dataclass
 class CalendarDay:
     day: date
     photos: int
     # Without a location, with a day to place them on (`_has_day`).
     unlocated: int
+
+
+async def _neighbor_days(
+    db: AsyncSession,
+    account_id: uuid.UUID,
+    with_partners: bool,
+    result: Day,
+    known: Clocks,
+    hidden: set[clocks.Key] | None,
+) -> None:
+    """The days next to it, and the first and the last, as the Day and its calendar lay the
+    photos: by the shifts of the clocks and the moments, without scanners, the cameras left out
+    and the photos whose date is right to no day (D-327)."""
+    lay = _Layer(db, account_id, with_partners, known, hidden)
+    day_start = datetime.combine(result.day, time())
+    day_end = day_start + timedelta(days=1)
+    result.previous = await lay.nearest(day_start, forward=False, unlocated=False)
+    result.next = await lay.nearest(day_end, forward=True, unlocated=False)
+    result.previous_unlocated = await lay.nearest(day_start, forward=False, unlocated=True)
+    result.next_unlocated = await lay.nearest(day_end, forward=True, unlocated=True)
+    shown = _shown(account_id, with_partners)
+    lowest = await db.scalar(select(func.min(Asset.local_taken_at)).where(*shown, _has_day()))
+    highest = await db.scalar(select(func.max(Asset.local_taken_at)).where(*shown, _has_day()))
+    if lowest is not None and highest is not None:
+        margin = _most_shift(known, lowest, highest) + camera_clock.ZONE_SLACK + timedelta(days=1)
+        result.first = await lay.nearest(lowest - margin, forward=True, unlocated=False)
+        result.last = await lay.nearest(highest + margin, forward=False, unlocated=False)
+
+
+# Where a search for a day with photos ends; a reset clock is years off, not centuries.
+FAR_START = datetime(1800, 1, 1)
+FAR_END = datetime(2300, 1, 1)
+# The first span looked through for a day next to one, growing this many times each step.
+FIRST_SPAN = timedelta(days=8)
+SPAN_GROWTH = 4
+
+
+def _most_shift(known: Clocks, *clock: datetime) -> timedelta:
+    """The most any period moves a photo at these times of its clock (and at its ends)."""
+    most = 0
+    for period in known.all():
+        times = [*clock, *(t for t in (period.valid_from, period.valid_to) if t is not None)]
+        most = max(most, *(abs(period.shift_at(t)) for t in times))
+    return timedelta(seconds=most)
+
+
+class _Layer:
+    """The days with photos, laid as the Day lays them, over spans of time (`month`, and the
+    days next to one)."""
+
+    def __init__(
+        self,
+        db: AsyncSession,
+        account_id: uuid.UUID,
+        with_partners: bool,
+        known: Clocks,
+        hidden: set[clocks.Key] | None,
+    ) -> None:
+        self.db, self.account_id, self.with_partners = db, account_id, with_partners
+        self.known, self.hidden = known, hidden or set()
+
+    def _where(self, start: datetime, end: datetime) -> list[ColumnElement[bool]]:
+        return [
+            *_shown(self.account_id, self.with_partners),
+            _has_day(),
+            # A photo with its moment known lies by it: maybe hours from its clock.
+            clocks.reaching(
+                self.known, start - camera_clock.ZONE_SLACK, end + camera_clock.ZONE_SLACK
+            ),
+        ]
+
+    async def days(self, start: datetime, end: datetime) -> dict[date, list[int]]:
+        """The days between `start` and `end` with photos laid on them: [photos, of them
+        without a location and with a time of the day]."""
+        rows = await self.db.execute(
+            select(
+                Asset.account_id,
+                Asset.camera_make,
+                Asset.camera_model,
+                Asset.local_taken_at,
+                Asset.latitude,
+                Asset.date_mark,
+                Asset.clock_zone,
+                Asset.taken_at,
+            ).where(*self._where(start, end))
+        )
+        found_rows = [r for r in rows if not is_scanner(r.camera_make, r.camera_model)]
+        offsets = _offsets(found_rows)
+        counted: dict[date, list[int]] = defaultdict(lambda: [0, 0])
+        for owner, make, model, taken, latitude, mark, zone, moment_at in found_rows:
+            if taken is None:
+                continue
+            camera = camera_value(make, model)
+            if (owner, camera) in self.hidden:
+                continue
+            shift_s = self.known.shift(owner, camera, taken).shift_s
+            laid = camera_clock.lay(taken, camera_clock.moment(zone, moment_at), shift_s, offsets)
+            if not start <= laid < end:
+                continue
+            found = counted[laid.date()]
+            found[0] += 1
+            # Of them, those to place: with a time of the day and no location.
+            if latitude is None and mark is None:
+                found[1] += 1
+        return counted
+
+    async def nearest(self, bound: datetime, forward: bool, unlocated: bool) -> date | None:
+        """The nearest day after `bound` (`forward`) or before it with photos laid on it, or
+        with photos to place (`unlocated`): looked for over spans growing from the bound,
+        until no photo can lie further."""
+        span = FIRST_SPAN
+        cursor = bound
+        while FAR_START < cursor < FAR_END:
+            if forward:
+                low, high = cursor, min(cursor + span, FAR_END)
+            else:
+                low, high = max(cursor - span, FAR_START), cursor
+            counted = await self.days(low, high)
+            found = [
+                d
+                for d, (photos, to_place) in counted.items()
+                if to_place or (not unlocated and photos)
+            ]
+            if found:
+                return min(found) if forward else max(found)
+            further = (high, FAR_END) if forward else (FAR_START, low)
+            if not await self.db.scalar(select(Asset.id).where(*self._where(*further)).limit(1)):
+                return None
+            cursor = high if forward else low
+            span *= SPAN_GROWTH
+        return None
 
 
 async def month(
@@ -631,40 +730,7 @@ async def month(
     start = datetime.combine(first.replace(day=1), time())
     end = datetime(start.year + start.month // 12, start.month % 12 + 1, 1)
     known = await clocks.load(db, account_id, with_partners)
-    rows = await db.execute(
-        select(
-            Asset.account_id,
-            Asset.camera_make,
-            Asset.camera_model,
-            Asset.local_taken_at,
-            Asset.latitude,
-            Asset.date_mark,
-            Asset.clock_zone,
-            Asset.taken_at,
-        ).where(
-            *_shown(account_id, with_partners),
-            _has_day(),
-            clocks.reaching(known, start - camera_clock.ZONE_SLACK, end + camera_clock.ZONE_SLACK),
-        )
-    )
-    found_rows = [r for r in rows if not is_scanner(r.camera_make, r.camera_model)]
-    offsets = _offsets(found_rows)
-    counted: dict[date, list[int]] = defaultdict(lambda: [0, 0])
-    for owner, make, model, taken, latitude, mark, zone, moment_at in found_rows:
-        if taken is None:
-            continue
-        camera = camera_value(make, model)
-        if (owner, camera) in (hidden or set()):
-            continue
-        shift_s = known.shift(owner, camera, taken).shift_s
-        laid = camera_clock.lay(taken, camera_clock.moment(zone, moment_at), shift_s, offsets)
-        if not start <= laid < end:
-            continue
-        found = counted[laid.date()]
-        found[0] += 1
-        # Of them, those to place: with a time of the day and no location.
-        if latitude is None and mark is None:
-            found[1] += 1
+    counted = await _Layer(db, account_id, with_partners, known, hidden).days(start, end)
     return [CalendarDay(day, *counted[day]) for day in sorted(counted)]
 
 

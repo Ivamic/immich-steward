@@ -538,6 +538,22 @@ Press **?** in the card to see them all.
 The keys work with any keyboard layout. A typical round: look at the map, press the number of
 the right suggestion, then Enter; the next photo opens.
 
+### Keys on the Day
+
+| Key | Action |
+|---|---|
+| N / Shift + N | The next / previous photo to place |
+| 1 … 9 | Put the chosen photo on that suggestion (a draft) |
+| Enter | Confirm the place of the chosen photo, or set it on the way |
+| Ctrl + Enter | Confirm all the places not confirmed yet |
+| S | Same place: where the last photo went, with its precision |
+| Esc | Uncheck the checked photos, or let the chosen one go |
+| ← → | The day before / after with photos |
+| Shift + ← → | The day before / after with photos without a location |
+
+Ctrl + click or Shift + click on tiles checks them (photos of your own whose place is not the
+camera's); a checked tile dragged onto the map takes all the checked photos there, as drafts.
+
 ## The map
 
 The **Map** page shows your photos with a location. Far out, the photos of a place are a circle with

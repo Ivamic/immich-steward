@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from steward import locked, masks
+from steward.camera_clock import ZONE_SLACK, ZONED
 from steward.embeddings import located
 from steward.marks import is_marked
 from steward.models import (
@@ -487,14 +488,22 @@ def located_nearby(
     """The asset has no location, and another photo of the account taken at most this many
     minutes before or after has one; with `same_camera`, by the same camera. On the time of the
     day: the clocks plus the shifts the owners set for them (`periods`, from `own_periods`,
-    D-319). As for time neighbors: archived photos count, trashed ones and scans do not."""
+    D-319); two photos whose zones are in their files, by the moments they were taken, as time
+    neighbors compare them (D-322в: a phone that changed its zone on the way stays in order).
+    As for time neighbors: archived photos count, trashed ones and scans do not."""
     window = timedelta(minutes=minutes)
     shifting = [p for p in periods if p.shift_s or p.drift_s_per_day]
     taken = own_time(shifting, Asset)
     low, high = taken - window, taken + window
 
-    def near(neighbor: Any) -> list[ColumnElement[bool]]:
+    def timed(asset: Any) -> ColumnElement[bool]:
+        # NULL-safe: a photo with no zone known is not timed, and its pairs are by the clock.
+        return and_(func.coalesce(asset.clock_zone, "").in_(ZONED), asset.taken_at.is_not(None))
+
+    def near(neighbor: Any, by_moment: bool = False) -> list[ColumnElement[bool]]:
+        both = and_(timed(Asset), timed(neighbor))
         conditions = [
+            both if by_moment else ~both,
             neighbor.account_id == Asset.account_id,
             neighbor.is_trashed.is_(False),
             neighbor.latitude.is_not(None),
@@ -520,6 +529,20 @@ def located_nearby(
             own_time(shifting, plain).between(low, high),
         )
     ]
+    # Both with their moments known: by them, through the index of the moments
+    # (`ix_asset_account_taken_at`); the clocks, no further apart than the zones of the Earth
+    # (`ZONE_SLACK`, as the Day takes them), bound it too: measured faster with both (D-327).
+    by_moment = aliased(Asset)
+    found.append(
+        exists().where(
+            *near(by_moment, by_moment=True),
+            by_moment.local_taken_at.between(
+                Asset.local_taken_at - window - ZONE_SLACK,
+                Asset.local_taken_at + window + ZONE_SLACK,
+            ),
+            by_moment.taken_at.between(Asset.taken_at - window, Asset.taken_at + window),
+        )
+    )
     # The photo itself may be shifted by at most this much: what its own clock is compared by.
     most = timedelta(seconds=max((_most_shift(p) for p in shifting), default=0))
     for period in shifting:

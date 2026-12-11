@@ -38,6 +38,7 @@
 		href,
 		side = 160,
 		chosen = false,
+		checked,
 		choosing = false,
 		fit = 'cover',
 		turn = 0,
@@ -61,6 +62,9 @@
 		 * may leave it out: they are never small. */
 		side?: number;
 		chosen?: boolean;
+		/** The check is on, where the page has another word for `chosen` (the Day: the photo
+		 * looked at is chosen, the photos to move together are checked); not set: `chosen`. */
+		checked?: boolean;
 		/** Some photo is chosen: every check shows. */
 		choosing?: boolean;
 		/** The picture fills the tile, cropped, or fits in it whole. */
@@ -132,6 +136,7 @@
 <div
 	class="cell st-tile-cell {kind}"
 	class:chosen
+	class:checked
 	class:choosing
 	class:compact
 	class:contain={fit === 'contain'}
@@ -238,7 +243,7 @@
 		<button
 			type="button"
 			class="st-tile-check"
-			aria-pressed={chosen}
+			aria-pressed={checked ?? chosen}
 			aria-label={checkLabel}
 			title={checkTitle ?? checkLabel}
 			onclick={oncheck}

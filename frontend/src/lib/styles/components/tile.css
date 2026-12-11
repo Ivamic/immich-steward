@@ -46,18 +46,22 @@
 	background: oklch(0 0 0 / 0.5);
 	color: var(--gray-0);
 }
-.st-tile-cell.chosen .st-tile-check {
+/* On: as it says itself (a page may choose one photo and check others). */
+.st-tile-check[aria-pressed='true'] {
 	border-color: var(--color-accent);
 	background: var(--color-accent);
 	color: var(--color-on-accent);
 }
 
 /* A chosen photo shrinks into a frame of the accent color. */
-.st-tile-cell.chosen .st-tile {
+.st-tile-cell.chosen .st-tile,
+.st-tile-cell.checked .st-tile {
 	box-shadow: inset 0 0 0 3px var(--color-accent);
 }
 .st-tile-cell.chosen .st-tile img,
-.st-tile-cell.chosen .st-tile:hover img {
+.st-tile-cell.chosen .st-tile:hover img,
+.st-tile-cell.checked .st-tile img,
+.st-tile-cell.checked .st-tile:hover img {
 	transform: scale(0.88);
 	border-radius: 4px;
 }

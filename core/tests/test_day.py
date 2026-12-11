@@ -505,6 +505,29 @@ def test_the_gallery_mark_nearby_in_time_takes_the_shifts(
     assert "IMG_0010.JPG" in _nearby_marks(signed_in, nearby="true")
 
 
+def test_the_gallery_mark_takes_the_moments(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    def zoned(name: str, utc: str, local: str, zone: str, place: bool = False) -> None:
+        fake_immich.add_asset(
+            taken=f"2024-05-14T{utc}",
+            localDateTime=f"2024-05-14T{local}Z",
+            originalFileName=name,
+            exif=PHONE | {"timeZone": zone} | (A if place else {}),
+        )
+
+    zoned("PHONE_1.HEIC", "08:00:00", "09:00:00", "UTC+1", place=True)
+    # Flown east: ten minutes on, though its clock went on by two hours and ten.
+    zoned("PHONE_2.HEIC", "08:10:00", "11:10:00", "UTC+3")
+    # Flown west: five minutes on by the clock, three hours by the moment.
+    zoned("PHONE_3.HEIC", "11:05:00", "09:05:00", "UTC-2")
+    # No zone of its own: by the clock, five minutes on.
+    fake_immich.add_asset(taken="2024-05-14T09:05:00", originalFileName="IMG_0001.JPG", exif=CANON)
+    sync(signed_in)
+
+    marks = _nearby_marks(signed_in)
+    assert (marks["PHONE_2.HEIC"], marks["PHONE_3.HEIC"]) == ("same_camera", None)
+    assert marks["IMG_0001.JPG"] == "other_camera"
+
+
 def test_the_gallery_mark_takes_the_drift(signed_in: TestClient, library: Library) -> None:
     assert _nearby_marks(signed_in)["IMG_0201.JPG"] is None
 
@@ -699,3 +722,46 @@ def test_the_calendar_counts_as_the_day_lays_the_photos(
     assert "2024-05-13" not in hidden
     assert signed_in.get("/api/day/month/2024-13").status_code == 422
     assert signed_in.get("/api/day/month/may").status_code == 422
+
+
+def test_the_days_next_to_one_as_the_day_lays_the_photos(
+    signed_in: TestClient, fake_immich: FakeImmich, library: Library
+) -> None:
+    def near(**params: str) -> tuple[str | None, ...]:
+        found = signed_in.get("/api/day/2024-05-14", params=params).json()
+        keys = ("first", "previous_unlocated", "previous", "next", "next_unlocated", "last")
+        return tuple(found[key] for key in keys)
+
+    assert near() == (
+        "2024-05-10",
+        "2024-05-10",
+        "2024-05-13",
+        "2024-05-15",
+        "2024-05-15",
+        "2024-05-15",
+    )
+    # A clock reset to the year 2000, set right by a shift of years: on the 16th, not in 2000.
+    fake_immich.add_asset(taken="2000-01-01T12:00:00", originalFileName="IMG_0500.JPG", exif=CANON)
+    sync(signed_in, full=True)
+    assert near()[0] == "2000-01-01"
+    years = datetime(2024, 5, 16, 12) - datetime(2000, 1, 1, 12)
+    shift(signed_in, "2000-01-01T00:00:00", "2000-01-02T00:00:00", int(years.total_seconds()))
+    assert near() == (
+        "2024-05-10",
+        "2024-05-10",
+        "2024-05-13",
+        "2024-05-15",
+        "2024-05-15",
+        "2024-05-16",
+    )
+    # Two hours slow after midnight: the photo of 01:30 by its clock is of the 14th.
+    shift(signed_in, "2024-05-15T00:00:00", "2024-05-16T00:00:00", -7200)
+    assert near()[3:] == ("2024-05-16", "2024-05-16", "2024-05-16")
+    # A date right to no day: on none.
+    assert signed_in.put(
+        f"/api/assets/{library['IMG_0010.JPG']}/date-mark", json={"mark": "month"}
+    ).is_success
+    assert near()[:3] == ("2024-05-13", None, "2024-05-13")
+    # A camera left out: its days are no days next to one.
+    phone = next(c for c in day(signed_in)["cameras"] if c["camera"] != CANON_ID)
+    assert near(hide=f"{phone['owner_id']}|{phone['camera']}")[:3] == ("2024-05-14", None, None)

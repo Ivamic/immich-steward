@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the Day on the map (D-319) draws, made of the day the core sends: the lanes of the time
 // scale, the ways of the cameras on the map, the points offered, the place for the sun.
-import type { Day, DayCamera, DayPhoto, DaySuggestion } from '#lib/api.js';
+import type { Day, DayCamera, DayPhoto, DaySuggestion, ModuleSuggestions } from '#lib/api.js';
 import { formatDelta } from '#lib/suggestions/format.js';
 import { timeMs, type Fix } from './sun.js';
 
@@ -251,6 +251,34 @@ const ROUGH_M: Record<string, number> = {
 	district: 2_000
 };
 
+/** The circle of a place right only to the district, the city…; 0 when exact. */
+export const markRadiusM = (mark: string | null | undefined): number =>
+	mark ? (ROUGH_M[mark] ?? 0) : 0;
+
+/** The suggestions of a photo as the Day shows them: "Nearby in time" resting only on photos of
+ * the photo's own camera that lie on the map that day is left out, its way shows as much. Those
+ * of another camera stay: they are the hint (another device about the same time). */
+export function beyondOwnWay(
+	modules: ModuleSuggestions[],
+	photos: DayPhoto[]
+): ModuleSuggestions[] {
+	const onMap = new Set(photos.filter(located).map((p) => p.asset_id));
+	return modules.map((module) =>
+		module.module !== 'time_neighbors'
+			? module
+			: {
+					...module,
+					candidates: module.candidates.filter((c) => {
+						const neighbors = c.evidence.neighbors ?? [];
+						return !(
+							neighbors.length &&
+							neighbors.every((n) => n.same_camera === true && onMap.has(n.asset_id))
+						);
+					})
+				}
+	);
+}
+
 /** Great-circle distance (haversine), in meters. */
 export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon: number }) {
 	const rad = Math.PI / 180;
@@ -290,7 +318,7 @@ export function suggest(
 				]
 			: [];
 	});
-	const rough = (...of: Known[]) => Math.max(0, ...of.map((f) => (f.mark ? ROUGH_M[f.mark] : 0)));
+	const rough = (...of: Known[]) => Math.max(0, ...of.map((f) => markRadiusM(f.mark)));
 	const found: DaySuggestion[] = [];
 	for (const photo of photos) {
 		if (located(photo) || drafts.has(photo.asset_id)) continue;

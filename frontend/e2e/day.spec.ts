@@ -229,6 +229,63 @@ test('the suggestions of the chosen photo: on the map, and a key puts the place 
 	await expect(chosen).toHaveCount(0);
 });
 
+test('the photos to place one after another by keys, and checked to go together', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day } }
+	});
+	await page.goto('/day/2024-05-14');
+	const toPlace = page.getByRole('tab', { name: /To place/ });
+	await expect(toPlace).toHaveText('To place2');
+	await expect(page.getByText(/^Keys: N and Shift\+N/)).toBeVisible();
+
+	// Checked with Ctrl, a range with Shift: the photos of the account's own only, not those
+	// the camera placed (the phone's, in between). Esc lets them go.
+	const check = page.getByRole('button', { name: 'Check, to drag onto the map with the others' });
+	await page
+		.getByTitle(/^IMG_0050\.JPG/)
+		.first()
+		.click({ modifiers: ['ControlOrMeta'] });
+	await page
+		.getByTitle(/^IMG_0051\.JPG/)
+		.first()
+		.click({ modifiers: ['Shift'] });
+	await expect(page.locator('.st-tile-check[aria-pressed="true"]')).toHaveCount(2);
+	await expect(check).toHaveCount(2);
+	await expect(page.getByRole('region', { name: 'IMG_0050.JPG' })).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.st-tile-check[aria-pressed="true"]')).toHaveCount(0);
+
+	// N, N, Shift + N: the photos to place by time.
+	const first = page.getByRole('region', { name: 'IMG_0050.JPG' });
+	const second = page.getByRole('region', { name: 'IMG_0051.JPG' });
+	await page.keyboard.press('n');
+	await expect(first).toBeVisible();
+	await page.keyboard.press('n');
+	await expect(second).toBeVisible();
+	await page.keyboard.press('Shift+N');
+	await expect(first).toBeVisible();
+
+	// Enter: set on the way, the next chosen; S: the same place, not confirmed yet.
+	await page.keyboard.press('Enter');
+	await expect(toPlace).toHaveText('To place1');
+	await expect(second.getByRole('button', { name: 'Same place' })).toHaveAttribute(
+		'title',
+		/IMG_0050\.JPG/
+	);
+	await page.keyboard.press('s');
+	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
+	await expect(second).toContainText('Put on the map, not confirmed yet.');
+	// Ctrl + Enter: every place not confirmed yet.
+	await page.keyboard.press('ControlOrMeta+Enter');
+	await expect(page.getByText('Not confirmed: 1')).toHaveCount(0);
+	await expect(toPlace).toHaveText('To place0');
+	await page.keyboard.press('Escape');
+	await expect(second).toHaveCount(0);
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {

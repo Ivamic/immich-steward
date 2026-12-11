@@ -103,7 +103,8 @@
 		pickBesideDots = false,
 		ondragpin = null,
 		ondropasset = null,
-		pickedPicture = null
+		pickedPicture = null,
+		area = null
 	}: {
 		styleUrl: string;
 		/** The map style for the dark theme; null: `styleUrl`, dimmed. */
@@ -163,6 +164,9 @@
 		ondropasset?: ((id: string, point: LatLon) => void) | null;
 		/** The photo the picked pin is for, in its head (its thumbnail); null: the plain pin. */
 		pickedPicture?: string | null;
+		/** A circle around a point, in its color: how far the place may be off (the Day: the
+		 * chosen photo, its place right only to a level, or the point offered for it). */
+		area?: { lat: number; lon: number; radius_m: number; color: string } | null;
 	} = $props();
 
 	setWorkerUrl(workerUrl);
@@ -264,7 +268,9 @@
 	let popupPinned = false;
 
 	const route = $derived(suggestions.find((s) => s.track.length) ?? null);
-	const hasAreas = $derived(suggestions.some((s) => s.candidates.some((c) => c.radius_m)));
+	const hasAreas = $derived(
+		Boolean(area?.radius_m) || suggestions.some((s) => s.candidates.some((c) => c.radius_m))
+	);
 	const hasSources = $derived(sources.some((s) => s.enabled));
 	// Modules with suggestions on the map, in the order of the list.
 	const legend = $derived(
@@ -1113,6 +1119,7 @@
 		// Layer colors are computed from the theme: redraw when it changes.
 		void theme.resolved;
 		void drawn;
+		const circled = area;
 		const instance = map;
 		untrack(() => {
 			for (const marker of overlayMarkers) marker.remove();
@@ -1121,19 +1128,24 @@
 
 			source(instance, 'steward-radius').setData({
 				type: 'FeatureCollection',
-				features: suggestions.flatMap((module) =>
-					module.candidates
-						.filter((c) => c.radius_m)
-						.map((c) =>
-							circle(
-								c.latitude,
-								c.longitude,
-								c.radius_m ?? 0,
-								resolvedColor(moduleColor(module.module, module.color)),
-								`${module.key}:${c.rank}`
+				features: [
+					...suggestions.flatMap((module) =>
+						module.candidates
+							.filter((c) => c.radius_m)
+							.map((c) =>
+								circle(
+									c.latitude,
+									c.longitude,
+									c.radius_m ?? 0,
+									resolvedColor(moduleColor(module.module, module.color)),
+									`${module.key}:${c.rank}`
+								)
 							)
-						)
-				)
+					),
+					...(circled?.radius_m
+						? [circle(circled.lat, circled.lon, circled.radius_m, circled.color, 'area')]
+						: [])
+				]
 			});
 			const track = route?.track ?? [];
 			source(instance, 'steward-track').setData({

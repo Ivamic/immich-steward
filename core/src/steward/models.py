@@ -141,6 +141,8 @@ class Asset(Base):
     __table_args__ = (
         UniqueConstraint("account_id", "immich_id"),
         Index("ix_asset_account_local_taken_at", "account_id", "local_taken_at"),
+        # The moments, for "Nearby in time" of the gallery by them (D-327).
+        Index("ix_asset_account_taken_at", "account_id", "taken_at"),
         Index("ix_asset_turning_job", "turning_job_id"),
     )
 

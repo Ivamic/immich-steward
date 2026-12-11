@@ -45,7 +45,8 @@ between releases.
   it on, those before keeping theirs. A partner's camera takes the shift its owner set unless
   you set your own. Nothing is written to Immich.
 - **Photos with their time zone lie by the moment they were taken:** on the Day, in its
-  calendar and in Nearby in time, a photo whose zone is in its file (most phones) is laid by
+  calendar, in Nearby in time and in the mark and filter "nearby in time" of the gallery, a
+  photo whose zone is in its file (most phones) is laid by
   when it was taken, in the zone of the day, so a phone that changed its zone on the way (a
   flight) stays in order without a shift; its clock panel says so. Cameras without a zone go by
   their clock and its shift as before.
@@ -86,6 +87,17 @@ between releases.
   the place there, to confirm as any other. A chosen photo clicked again lets go. On a wide screen
   the chosen photo has a column of its own beside the list (four tiles across), so its
   suggestions and the list both keep their room.
+- **Placing photos on the Day by keys and together:** **N** and **Shift+N** choose the next and
+  the previous photo to place; **Enter** confirms the place of the chosen photo or sets it on the
+  way; **Ctrl+Enter** confirms all; **S** (**Same place**) puts the chosen photo where the last
+  one went, with its precision; **Esc** lets go. Ctrl+click or Shift+click checks photos in the
+  list, and a checked tile dragged onto the map takes them all there, to confirm as any draft.
+  The circle of how exact a place is shows around the chosen photo (a place right only to the
+  district, the city…, or the point offered on the way). A suggestion "nearby in time" that rests
+  only on photos of the same camera lying on its way that day is left out there: the way shows as
+  much; those of another camera stay. The arrows to the days next to one, the first and the last
+  day, and the day the page opens on lay the photos as the calendar does (the shifts of the
+  clocks, the cameras hidden, the dates marked rough), so they no longer lead to an empty day.
 - **The time with the shift of the clock, written to Immich** (by a button, not by itself): under
   the clock of a camera on the Day, **Write the time to Immich…** shows first how many photos of
   the day (or of the whole shift) would change, by day, a few as they are and as they will be,

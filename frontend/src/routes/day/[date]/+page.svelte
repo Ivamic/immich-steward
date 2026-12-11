@@ -36,6 +36,7 @@
 	} from '#lib/suggestions/format.js';
 	import type { Highlight } from '#lib/suggestions/highlight.js';
 	import {
+		beyondOwnWay,
 		cameraColors,
 		cameraKey,
 		cameraShift,
@@ -44,6 +45,7 @@
 		fixes,
 		lanes,
 		located,
+		markRadiusM,
 		placed,
 		scopeRange,
 		stashPhotos,
@@ -70,6 +72,7 @@
 	import { theme } from '#lib/theme.svelte.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import Kbd from '#lib/ui/Kbd.svelte';
 	import { beforeNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -115,6 +118,20 @@
 	// Placed on this page (on any day of it): marked so in the list.
 	const placedHere = new SvelteSet<string>();
 	let peek = $state<AssetItem | null>(null);
+	// Photos checked in the list (Ctrl / Shift + click), to drag onto the map together; the
+	// last checked, where a Shift + click range starts.
+	const checked = new SvelteSet<string>();
+	let checkFrom: string | null = null;
+	// The photos a tile dragged now carries: those checked, if it is one of them.
+	let dragging: string[] = [];
+	// The photo placed last (put on the map or written), and where: "Same place" puts the
+	// chosen one there too, on any day of the page.
+	let lastPlaced = $state<{
+		id: string;
+		name: string;
+		point: LatLon;
+		mark: PlaceMark | null;
+	} | null>(null);
 
 	$effect(() => {
 		getMapConfig()
@@ -146,6 +163,7 @@
 		stash.clear();
 		error = null;
 		chosen = null;
+		checked.clear();
 		restoreDrafts(date);
 		fitted = false;
 		tuning = null;
@@ -568,7 +586,12 @@
 			});
 	});
 	const strong = $derived(
-		suggested ? visibleSuggestions(displayedModules(suggested.modules, []), []) : []
+		suggested
+			? visibleSuggestions(
+					displayedModules(beyondOwnWay(suggested.modules, day?.photos ?? []), []),
+					[]
+				)
+			: []
 	);
 	const numberedSuggestions = $derived(numberCandidates(strong));
 	// On the map: the markers alone, the ways of the day stand for the neighbors in time.
@@ -607,13 +630,121 @@
 		} as unknown as AssetItem;
 	}
 
-	/** Puts the photo there on the map, not confirmed yet. */
-	function draft(id: string, point: LatLon) {
+	/** Puts the photo there on the map, not confirmed yet; its precision kept, or this one. */
+	function putDraft(id: string, point: LatLon, mark?: PlaceMark | null): boolean {
 		const of = byId.get(id);
-		if (!of || of.partner !== null) return;
-		drafts.set(id, { point, mark: drafts.get(id)?.mark ?? null });
-		chosen = id;
+		if (!of || of.partner !== null) return false;
+		const kept = mark === undefined ? (drafts.get(id)?.mark ?? null) : mark;
+		drafts.set(id, { point, mark: kept });
+		lastPlaced = { id, name: of.file_name, point, mark: kept };
+		return true;
 	}
+
+	function draft(id: string, point: LatLon, mark?: PlaceMark | null) {
+		if (putDraft(id, point, mark)) chosen = id;
+	}
+
+	/** A tile dropped on the map: its photo there, and the others checked with it. */
+	function dropAt(id: string, point: LatLon) {
+		const together = dragging.includes(id) ? dragging : [id];
+		for (const other of together) if (other !== id) putDraft(other, point);
+		draft(id, point);
+		if (together.length > 1) checked.clear();
+		dragging = [];
+	}
+
+	/** Where the photo placed last went, as it is now (its precision may have changed since). */
+	const sameAsLast = $derived.by<{ point: LatLon; mark: PlaceMark | null } | null>(() => {
+		if (!lastPlaced) return null;
+		const pending = drafts.get(lastPlaced.id);
+		if (pending) return pending;
+		const of = byId.get(lastPlaced.id);
+		if (of && located(of)) {
+			return { point: { lat: of.latitude!, lon: of.longitude! }, mark: of.place_mark ?? null };
+		}
+		return { point: lastPlaced.point, mark: lastPlaced.mark };
+	});
+
+	/** The chosen photo where the one placed last went ("Same place"): as a draft. */
+	function thereToo(): boolean {
+		const from = lastPlaced;
+		const to = sameAsLast;
+		if (!photo || photo.partner !== null || !from || !to || from.id === photo.asset_id)
+			return false;
+		draft(photo.asset_id, to.point, to.mark);
+		// Placed last stays the one it came from: the next photo goes there too.
+		lastPlaced = from;
+		return true;
+	}
+
+	/** May go with others onto the map: of the account's own, its place not the camera's. */
+	const movable = (p: DayPhoto) => p.partner === null && p.place !== 'camera';
+
+	/** Ctrl + click (or the check) on a tile: checked, or not; Shift + click: all the photos in
+	 * between too, as the list shows them. */
+	function check(p: DayPhoto, range: boolean) {
+		if (!movable(p)) return;
+		const from = range && checkFrom ? listed.findIndex((q) => q.asset_id === checkFrom) : -1;
+		const to = listed.findIndex((q) => q.asset_id === p.asset_id);
+		if (from >= 0 && to >= 0) {
+			const [a, b] = from < to ? [from, to] : [to, from];
+			for (const q of listed.slice(a, b + 1)) if (movable(q)) checked.add(q.asset_id);
+		} else if (checked.has(p.asset_id)) checked.delete(p.asset_id);
+		else checked.add(p.asset_id);
+		checkFrom = p.asset_id;
+	}
+
+	/** A click on a tile: with Ctrl or Shift, checked; else chosen, or let go when it is
+	 * already, and the checks go. */
+	function clickTile(p: DayPhoto, event: MouseEvent) {
+		event.preventDefault();
+		if (event.ctrlKey || event.metaKey || event.shiftKey) {
+			check(p, event.shiftKey);
+			return;
+		}
+		checked.clear();
+		if (chosen === p.asset_id) chosen = null;
+		else choose(p.asset_id);
+	}
+
+	/** N / Shift + N: the next (previous) photo to place, by time. */
+	function step(by: 1 | -1): boolean {
+		const at = photo ? timeMs(photo.time) : by > 0 ? -Infinity : Infinity;
+		const next =
+			by > 0
+				? places.find((p) => p.asset_id !== chosen && timeMs(p.time) >= at)
+				: places.findLast((p) => p.asset_id !== chosen && timeMs(p.time) <= at);
+		if (!next) return false;
+		choose(next.asset_id);
+		return true;
+	}
+
+	/** Enter: what the first button under the chosen photo does, confirm or set it here. */
+	function enter(): boolean {
+		if (!photo || photo.partner !== null) return false;
+		if (drafts.has(photo.asset_id)) confirmDrafts([photo.asset_id]);
+		else if (!located(photo) && suggestion) placeOffered();
+		else return false;
+		return true;
+	}
+
+	// The circle of the chosen photo on the map: how far its place may be off (D-321), or the
+	// point offered for it.
+	const area = $derived.by(() => {
+		if (!photo) return null;
+		const color = mapColors.get(cameraKey(photo)) ?? '#888888';
+		const pending = drafts.get(photo.asset_id);
+		const circle = (at: LatLon, radius_m: number) =>
+			radius_m ? { lat: at.lat, lon: at.lon, radius_m, color } : null;
+		if (pending) return circle(pending.point, markRadiusM(pending.mark));
+		if (located(photo))
+			return circle({ lat: photo.latitude!, lon: photo.longitude! }, markRadiusM(photo.place_mark));
+		if (suggestion && photo.partner === null) {
+			const at = { lat: suggestion.latitude, lon: suggestion.longitude };
+			return circle(at, Math.max(suggestion.radius_m, markRadiusM(offeredMark)));
+		}
+		return null;
+	});
 
 	// How exact the place offered for the chosen photo is (D-321): exact for each photo chosen.
 	let offeredMark = $state<PlaceMark | null>(null);
@@ -632,6 +763,7 @@
 			if (!of || of.partner !== null) continue;
 			saves.schedule(id, of.file_name, point, null, mark);
 			placedHere.add(id);
+			lastPlaced = { id, name: of.file_name, point, mark };
 		}
 		const set = (p: DayPhoto): DayPhoto => {
 			const at = by.get(p.asset_id);
@@ -691,9 +823,21 @@
 		if (!event.dataTransfer || !of) return;
 		event.dataTransfer.setData('text/x-steward-asset', of.asset_id);
 		event.dataTransfer.effectAllowed = 'move';
+		dragging = checked.has(of.asset_id)
+			? [...checked].filter((id) => {
+					const p = byId.get(id);
+					return p !== undefined && movable(p);
+				})
+			: [of.asset_id];
 		const picture = tile?.querySelector('img')?.currentSrc || pictureOf(of);
 		const ghost = pinElement('picked', of.file_name, picture);
 		ghost.className = 'drag-pin';
+		if (dragging.length > 1) {
+			const count = document.createElement('span');
+			count.className = 'drag-count';
+			count.textContent = String(dragging.length);
+			ghost.append(count);
+		}
 		document.body.append(ghost);
 		event.dataTransfer.setDragImage(ghost, ghost.offsetWidth / 2, ghost.offsetHeight);
 		setTimeout(() => ghost.remove());
@@ -752,15 +896,35 @@
 	}
 
 	function onkeydown(event: KeyboardEvent) {
-		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+		if (event.defaultPrevented || event.altKey) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest('input, textarea, select, .maplibregl-map')) return;
+		const ctrl = event.ctrlKey || event.metaKey;
+		// Ctrl + Enter: every place not confirmed yet.
+		if (ctrl && event.key === 'Enter' && drafts.size) {
+			confirmDrafts([...drafts.keys()]);
+			event.preventDefault();
+			return;
+		}
+		if (ctrl) return;
 		// 1–9: the suggestion of that number as the place of the chosen photo.
 		const numbered = /^[1-9]$/.test(event.key)
 			? numberedSuggestions.find((i) => i.key === Number(event.key))
 			: undefined;
+		// Letters by the key itself: the same on any keyboard layout.
 		if (numbered) placeSuggested(numbered.candidate);
-		else if (event.key === 'ArrowLeft')
+		else if (event.key === 'Enter') {
+			// A button or a link of the page does its own; a tile of the list is the photo.
+			if (target?.closest('button, a:not(.st-tile), [role="tab"]') || !enter()) return;
+		} else if (event.key === 'Escape') {
+			if (checked.size) checked.clear();
+			else if (chosen) chosen = null;
+			else return;
+		} else if (event.code === 'KeyN') {
+			if (!step(event.shiftKey ? -1 : 1)) return;
+		} else if (event.code === 'KeyS' && !event.shiftKey) {
+			if (!thereToo()) return;
+		} else if (event.key === 'ArrowLeft')
 			open(event.shiftKey ? (day?.previous_unlocated ?? null) : (day?.previous ?? null));
 		else if (event.key === 'ArrowRight')
 			open(event.shiftKey ? (day?.next_unlocated ?? null) : (day?.next ?? null));
@@ -861,7 +1025,8 @@
 					highlight={suggestionLit}
 					onhighlight={(h) => (suggestionLit = h)}
 					ondragpin={(point) => chosen && draft(chosen, point)}
-					ondropasset={draft}
+					ondropasset={dropAt}
+					{area}
 					pickedPicture={pinPhoto && photo ? pictureOf(photo) : null}
 					{dots}
 					ondots={(ids) => choose(ids[0])}
@@ -885,7 +1050,9 @@
 							class="st-btn st-btn--primary st-btn--sm"
 							onclick={() => confirmDrafts([...drafts.keys()])}
 						>
-							<Icon name="map-pin-check" size={14} />{m.day_drafts_confirm()}
+							<Icon name="map-pin-check" size={14} />{m.day_drafts_confirm()}<Kbd subtle
+								>Ctrl+Enter</Kbd
+							>
 						</button>
 						<button type="button" class="st-btn st-btn--sm" onclick={() => drafts.clear()}>
 							{m.day_drafts_discard()}
@@ -970,6 +1137,10 @@
 									side={72}
 									href={cardHref(p.asset_id)}
 									chosen={p.asset_id === chosen}
+									checked={checked.has(p.asset_id)}
+									choosing={checked.size > 0}
+									checkLabel={m.day_check()}
+									oncheck={movable(p) ? (event) => check(p, event.shiftKey) : undefined}
 									title={p.partner
 										? `${p.file_name} · ${time(p)} · ${m.day_partner_photo({ name: p.partner })}`
 										: `${p.file_name} · ${time(p)}`}
@@ -977,13 +1148,7 @@
 									state={where ? mark : undefined}
 									problem={p.partner ? partnerMark : undefined}
 									onpeek={() => (peek = p.item)}
-									onclick={(event) => {
-										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
-										event.preventDefault();
-										// The chosen photo again: let it go.
-										if (chosen === p.asset_id) chosen = null;
-										else choose(p.asset_id);
-									}}
+									onclick={(event) => clickTile(p, event)}
 								/>
 							{/each}
 						</div>
@@ -1011,8 +1176,8 @@
 									title={p.file_name}
 									onpeek={() => (peek = p.item)}
 									onclick={(event) => {
-										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 										event.preventDefault();
+										checked.clear();
 										// The chosen photo again: let it go.
 										if (chosen === p.asset_id) chosen = null;
 										else choose(p.asset_id);
@@ -1103,7 +1268,9 @@
 									class="st-btn st-btn--primary st-btn--sm"
 									onclick={() => confirmDrafts([photo.asset_id])}
 								>
-									<Icon name="map-pin-check" size={14} />{m.day_draft_confirm()}
+									<Icon name="map-pin-check" size={14} />{m.day_draft_confirm()}<Kbd subtle
+										>Enter</Kbd
+									>
 								</button>
 								<PlacePrecision
 									bind:mark={
@@ -1126,9 +1293,19 @@
 									class="st-btn st-btn--primary st-btn--sm"
 									onclick={placeOffered}
 								>
-									<Icon name="map-pin-check" size={14} />{m.day_place_here()}
+									<Icon name="map-pin-check" size={14} />{m.day_place_here()}<Kbd subtle>Enter</Kbd>
 								</button>
 								<PlacePrecision bind:mark={offeredMark} small inline />
+							{/if}
+							{#if photo.partner === null && lastPlaced && lastPlaced.id !== photo.asset_id}
+								<button
+									type="button"
+									class="st-btn st-btn--sm"
+									title={m.day_there_too_hint({ file: lastPlaced.name })}
+									onclick={thereToo}
+								>
+									<Icon name="map-pin" size={14} />{m.day_there_too()}<Kbd subtle>S</Kbd>
+								</button>
 							{/if}
 							{#if photo.partner === null}
 								<a class="st-btn st-btn--sm" href={cardHref(photo.asset_id)}>
@@ -1160,7 +1337,10 @@
 					</section>
 				{:else}
 					<!-- On a wide screen the column of the chosen photo stays: it says what to do. -->
-					<p class="muted choose-hint" class:spare={!places.length}>{m.day_choose_hint()}</p>
+					<p class="muted choose-hint" class:spare={!places.length}>
+						{m.day_choose_hint()}
+						<span class="keys">{m.day_keys_hint()}</span>
+					</p>
 				{/if}
 			{/if}
 		</aside>
@@ -1399,7 +1579,7 @@
 			inset 0 0 0 4px #bc4c00,
 			inset 0 0 0 6px #ffffff;
 	}
-	.list.has-chosen :global(.st-tile-cell:not(.chosen)) {
+	.list.has-chosen :global(.st-tile-cell:not(.chosen, .checked)) {
 		opacity: 0.55;
 	}
 	.chosen-head {
@@ -1425,6 +1605,26 @@
 		top: -200px;
 		left: -200px;
 		display: inline-block;
+	}
+	/* How many photos it carries: a badge as the counted markers have. */
+	:global(.drag-pin .drag-count) {
+		position: absolute;
+		top: -4px;
+		right: -10px;
+		min-width: 20px;
+		padding: 0 5px;
+		border-radius: 10px;
+		background: var(--color-accent);
+		color: var(--color-on-accent);
+		font-size: var(--text-xs);
+		font-weight: 600;
+		line-height: 20px;
+		text-align: center;
+	}
+	.keys {
+		display: block;
+		margin-top: var(--space-2);
+		font-size: var(--text-xs);
 	}
 	.carry {
 		display: flex;

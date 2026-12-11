@@ -367,8 +367,8 @@ other photos and videos. GeoCLIP looks at photos only.
   moment ago counts at once, while its save can still be cancelled.
 - **GPS track** (pentagons), once you have loaded a track (see [GPS tracks](#gps-tracks)): where
   a track was at the time the photo was taken, after the shift of its camera's clock, and how
-  far in time that is from a point of the track. A track of a device the camera went with comes
-  first. The block is not shown while no track is loaded.
+  far in time that is from a point of the track. A track of a device the camera went with that day
+  comes first. The block is not shown while no track is loaded.
 - **Similar photos** (purple diamonds): photos of your own library that look like this one and
   have a location: the same street, house or view. The thumbnails show which ones; hover a
   thumbnail to enlarge it. How sure a suggestion is depends on how alike the photos are and on
@@ -686,8 +686,8 @@ leave it. It reads:
   Google Takeout (`Records.json`, the monthly files of the Semantic Location History);
 - a **ZIP** of any of these (the other files in it are left out).
 
-**Add files** (or drop them on the page) loads them **into** the device the file names, a device
-you choose, or a new one you name. Each file says what it did: how many of its points are new,
+**Add files** (or drop them anywhere on the page) loads them **into** the device the file names, a
+device you choose, or a new one you name; files dropped onto a device go into that device. Each file says what it did: how many of its points are new,
 that it was loaded before, or that every point was there already.
 
 A file seldom says which device recorded it: often only the name of the app. Such a device is
@@ -700,11 +700,19 @@ second: a newer export of the same history (Google Timeline exports all of it ev
 only what is new. Very close points (under 5 m and a minute apart) are left out when a file is
 read.
 
-**Cameras that went with it.** Add the cameras you carried with the device (a camera, a video
-camera, the phone itself), any number, and take them off again at any time. Their photos are set
-on this track first. **My own way** (on by default) offers the track for all your photos; turn it
+**Days and files.** A device shows its **Days**, by month, the latest open: each opens the Day,
+with how many of its photos are there and how many are still to place (**Only days with photos to
+place** keeps those). **Files** lists its files by month (or by loading date, or by name), with a
+search by name; a file of one day opens it, a file of many (a Google Timeline) shows its days. A
+device can be folded away.
+
+**Cameras that went with it, day by day.** On a day of the device, add the cameras you carried
+with it that day (a camera, a video camera, the phone itself), any number, and take them off again
+at any time; the same can be done on the Day, under the clock of a camera (**Went with the track
+today**). On that day their photos are set on this track first; on another day the camera may have
+gone with another device. **My own way** (on by default) offers the track for all your photos; turn it
 off for a track that is not yours (a car, a child, someone else's phone): it is then used only
-for the cameras joined to it.
+for the cameras joined to it on their days.
 
 A track belongs to your account (partners do not see it) and goes into the backups.
 

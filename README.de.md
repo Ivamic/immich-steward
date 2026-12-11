@@ -164,8 +164,9 @@ so markieren und führt dann kein anderes Foto mehr in die Irre.
 (GPX, TCX, KML, GeoJSON, der Timeline-Export des Telefons und das ältere Takeout) werden auf deinem
 Server gelesen, nach dem Gerät, das sie aufgezeichnet hat, ohne einen Punkt doppelt. Auf dem Tag
 erscheint ein Track als Spur und Linie, und ein Foto ohne Ort bekommt den Punkt des Tracks zu seiner
-Zeit; die Verschiebung der Uhr einer Kamera wird aus dem Track selbst gefunden. Die mitgenommenen
-Kameras lassen sich einem Gerät zuordnen.
+Zeit; die Verschiebung der Uhr einer Kamera wird aus dem Track selbst gefunden. Die an einem Tag
+mitgenommenen Kameras lassen sich dem Gerät für diesen Tag zuordnen. Die Tage eines Tracks öffnen den
+Tag, mit den Fotos, die noch einen Ort brauchen.
 
 **Deine Fotos in der Nähe** *(Beta)*: deine eigenen Fotos mit Standort nahe einem Punkt werden auf
 einem Worker Detail für Detail mit dem Foto verglichen, sodass eine Aufnahme derselben Stelle von

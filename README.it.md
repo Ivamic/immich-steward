@@ -160,7 +160,8 @@ Timeline (GPX, TCX, KML, GeoJSON, l'esportazione Timeline del telefono e il vecc
 letti sul tuo server, per il dispositivo che li ha registrati, senza alcun punto doppio. Nella
 giornata una traccia appare come una corsia e una linea, e una foto senza posizione riceve il punto
 della traccia alla sua ora; lo spostamento dell'orologio di una fotocamera si ricava dalla traccia
-stessa. Le fotocamere portate con sé si possono collegare a un dispositivo.
+stessa. Le fotocamere portate con sé in un giorno si possono collegare al dispositivo per quel giorno. I
+giorni di una traccia aprono la giornata, con le foto ancora da collocare.
 
 **Le tue foto vicine** *(beta)*: le tue foto con una posizione vicino a un punto vengono confrontate
 con la foto dettaglio per dettaglio su un worker, così uno scatto dello stesso posto da un altro

@@ -167,7 +167,8 @@ Google Timeline (GPX, TCX, KML, GeoJSON, l'export Timeline du téléphone et l'a
 sur votre serveur, par l'appareil qui les a enregistrés, sans aucun point en double. Sur la journée,
 une trace apparaît comme une piste et une ligne, et une photo sans lieu reçoit le point de la trace à
 son heure ; le décalage de l'horloge d'un appareil photo se déduit de la trace elle-même. Les
-appareils photo emportés peuvent être joints à un appareil.
+appareils photo emportés un jour peuvent être joints à l'appareil pour ce jour-là. Les jours d'une
+trace ouvrent la journée, avec les photos encore à placer.
 
 **Vos photos à proximité** *(bêta)* : vos propres photos avec un lieu près d'un point sont comparées
 à la photo détail par détail sur un worker, si bien qu'une prise du même endroit d'un autre côté ou

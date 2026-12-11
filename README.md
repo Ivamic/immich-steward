@@ -151,7 +151,8 @@ other photo.
 GeoJSON, the Timeline export of the phone and the older Takeout) are read on your server, by the
 device that recorded them, with no point loaded twice. On the Day a track shows as a lane and a line,
 and a photo without a location gets the point of the track at its time; the shift of a camera's
-clock is found from the track itself. The cameras you carried can be joined to a device.
+clock is found from the track itself. The cameras you carried that day can be joined to a device
+for the day. The days of a track open the Day, with the photos still to place.
 
 **Your photos nearby** *(beta)*: your own photos with a location near a point are compared with the
 photo detail by detail on a worker, so that a shot of the same spot from another side or in

@@ -89,6 +89,8 @@ export function moduleName(id: string): string {
 	switch (id) {
 		case 'time_neighbors':
 			return m.module_time_neighbors();
+		case 'track':
+			return m.module_track();
 		case 'geoclip':
 			return m.module_geoclip();
 		case 'similar':
@@ -147,6 +149,8 @@ export function moduleNote(note: string): string {
 			return m.module_note_no_sign_of_place();
 		case 'date_marked':
 			return m.module_note_date_marked();
+		case 'no_track_then':
+			return m.module_note_no_track_then();
 		default:
 			return note;
 	}
@@ -187,6 +191,14 @@ function singleLabel(candidate: Candidate): string {
 		return m.candidate_same_place({ photo: neighborRef(neighbors[0]) });
 	}
 	if (candidate.kind === 'area') return m.candidate_area();
+	// A point of a GPS track at the time of the photo (D-329).
+	if (candidate.kind === 'track') {
+		const gap = typeof candidate.evidence.gap_s === 'number' ? candidate.evidence.gap_s : 0;
+		return m.candidate_track({
+			device: String(candidate.evidence.device ?? ''),
+			gap: formatDuration(gap)
+		});
+	}
 	if (candidate.kind === 'similar' && neighbors.length) {
 		const file = neighbors[0].file_name;
 		return neighbors.length > 1

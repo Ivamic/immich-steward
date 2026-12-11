@@ -13,9 +13,10 @@ from steward.modules.base import (
     TrackPoint,
 )
 from steward.modules.time_neighbors import TimeNeighbors
+from steward.modules.track import TrackModule
 
 # In display order. Third-party modules will be added through entry points (stage 6).
-MODULES: list[LocationModule] = [TimeNeighbors()]
+MODULES: list[LocationModule] = [TimeNeighbors(), TrackModule()]
 
 
 @dataclass(frozen=True)

@@ -1500,5 +1500,8 @@
 	"day_fit_found": "{shift} by {device}: {anchors} photos, on average {median} from the track",
 	"day_fit_unclear": "not sure: an hour off they lie only {next} away",
 	"day_fit_none": "No track of the day has two photos of this camera with a location on it",
-	"day_fit_try": "Try"
+	"day_fit_try": "Try",
+	"module_track": "GPS track",
+	"module_note_no_track_then": "No GPS track covers the time of this photo.",
+	"candidate_track": "On the track {device}, {gap} from its point"
 }

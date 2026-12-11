@@ -1500,5 +1500,8 @@
 	"day_fit_found": "{shift} nach {device}: {anchors} Fotos, im Mittel {median} vom Track",
 	"day_fit_unclear": "unsicher: eine Stunde daneben liegen sie nur {next} entfernt",
 	"day_fit_none": "Kein Track des Tages hat zwei Fotos dieser Kamera mit Ort",
-	"day_fit_try": "Ausprobieren"
+	"day_fit_try": "Ausprobieren",
+	"module_track": "GPS-Track",
+	"module_note_no_track_then": "Kein GPS-Track deckt die Zeit dieses Fotos ab.",
+	"candidate_track": "Auf dem Track {device}, {gap} von seinem Punkt"
 }

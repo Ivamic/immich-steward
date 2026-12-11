@@ -249,6 +249,14 @@ async def _insert(
 # --- Devices -------------------------------------------------------------------------------------
 
 
+async def any_device(db: AsyncSession, account_id: uuid.UUID) -> bool:
+    """Whether the account has loaded a track at all."""
+    found = await db.scalar(
+        select(TrackDevice.id).where(TrackDevice.account_id == account_id).limit(1)
+    )
+    return found is not None
+
+
 @dataclass
 class FileInfo:
     id: uuid.UUID

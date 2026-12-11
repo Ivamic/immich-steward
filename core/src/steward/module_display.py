@@ -15,8 +15,9 @@ from steward.errors import ApiError
 from steward.models import ModuleDisplay
 from steward.modules import MODULES, SUGGESTING_MODULES
 
-# Neighbors in time first: they are the most precise when there are any.
-DEFAULT_ORDER = ("time_neighbors", "similar", "geoclip")
+# Neighbors in time first: they are the most precise when there are any; then a GPS track of the
+# account at that time (D-329).
+DEFAULT_ORDER = ("time_neighbors", "track", "similar", "geoclip")
 
 
 @dataclass(frozen=True)

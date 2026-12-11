@@ -276,18 +276,21 @@ export function beyondOwnWay(
 ): ModuleSuggestions[] {
 	const onMap = new Set(photos.filter(located).map((p) => p.asset_id));
 	return modules.map((module) =>
-		module.module !== 'time_neighbors'
-			? module
-			: {
-					...module,
-					candidates: module.candidates.filter((c) => {
-						const neighbors = c.evidence.neighbors ?? [];
-						return !(
-							neighbors.length &&
-							neighbors.every((n) => n.same_camera === true && onMap.has(n.asset_id))
-						);
-					})
-				}
+		// The tracks of the day are on its map, and their point is the one offered (D-329).
+		module.module === 'track'
+			? { ...module, candidates: [] }
+			: module.module !== 'time_neighbors'
+				? module
+				: {
+						...module,
+						candidates: module.candidates.filter((c) => {
+							const neighbors = c.evidence.neighbors ?? [];
+							return !(
+								neighbors.length &&
+								neighbors.every((n) => n.same_camera === true && onMap.has(n.asset_id))
+							);
+						})
+					}
 	);
 }
 

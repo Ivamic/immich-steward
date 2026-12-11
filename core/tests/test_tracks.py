@@ -576,3 +576,37 @@ def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
     assert counted == {"added": 1, "present": 1}
     [back] = devices(signed_in)
     assert (back["points"], back["cameras"]) == (10, [CANON_ID])
+
+
+def test_the_card_suggests_the_point_of_a_track_at_the_time_of_the_photo(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    photo = library["IMG_0050.JPG"]
+
+    def track_block() -> dict[str, Any] | None:
+        response = signed_in.get(f"/api/assets/{photo}/suggestions")
+        assert response.status_code == 200, response.text
+        return next((b for b in response.json() if b["module"] == "track"), None)
+
+    # No track loaded: no block.
+    assert track_block() is None
+    [loaded] = load(signed_in, gpx())
+    block = track_block()
+    assert block is not None
+    [candidate] = block["candidates"]
+    # At 11:07 by its clock: 02:07 UTC by the zone the longitude tells.
+    assert candidate["kind"] == "track"
+    assert candidate["latitude"] == pytest.approx(35.0 + 0.02 * 127 / 240, abs=1e-6)
+    assert candidate["evidence"]["device"] == loaded["device_name"]
+    # With the clock of the Canon set: where the track was at 10:00.
+    shift(signed_in, "2024-05-14T00:00:00", "2024-05-15T00:00:00", -FAST_S)
+    block = track_block()
+    assert block is not None
+    assert block["shift_s"] == -FAST_S
+    assert block["candidates"][0]["latitude"] == pytest.approx(35.005, abs=1e-6)
+
+    # A photo after the track: said so.
+    late = signed_in.get(f"/api/assets/{library['IMG_0201.JPG']}/suggestions").json()
+    late_block = next(b for b in late if b["module"] == "track")
+    assert (late_block["candidates"], late_block["note"]) == ([], "no_track_then")

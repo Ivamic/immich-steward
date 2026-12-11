@@ -81,6 +81,9 @@ class ModuleResult:
     note: str | None = None
     # How far off the clock of the photo's own camera is, as the account set it (D-319).
     shift_s: int = 0
+    # False: the module has nothing to do with this photo at all (no GPS track loaded, D-329):
+    # no block of it in the card.
+    shown: bool = True
 
 
 @dataclass(frozen=True)

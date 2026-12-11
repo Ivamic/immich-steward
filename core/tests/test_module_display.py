@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 DEFAULT = [
     {"module": "time_neighbors", "hidden": False},
+    {"module": "track", "hidden": False},
     {"module": "similar", "hidden": False},
     {"module": "geoclip", "hidden": False},
 ]
@@ -23,6 +24,7 @@ def suggestion_blocks(client: TestClient, fake: FakeImmich) -> list[dict[str, An
 def test_default_order(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     assert signed_in.get("/api/library/module-display").json() == DEFAULT
     blocks = suggestion_blocks(signed_in, fake_immich)
+    # No GPS track loaded: no block of the module of tracks.
     assert [b["module"] for b in blocks] == ["time_neighbors", "similar", "geoclip"]
     assert not any(b["hidden"] for b in blocks)
 
@@ -32,6 +34,7 @@ def test_order_and_hidden_modules_are_kept(signed_in: TestClient, fake_immich: F
         {"module": "geoclip", "hidden": False},
         {"module": "time_neighbors", "hidden": False},
         {"module": "similar", "hidden": True},
+        {"module": "track", "hidden": False},
     ]
     response = signed_in.put("/api/library/module-display", json=wanted)
     assert response.status_code == 200

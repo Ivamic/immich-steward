@@ -1500,5 +1500,8 @@
 	"day_fit_found": "{shift} по «{device}»: фото — {anchors}, в среднем {median} от трека",
 	"day_fit_unclear": "неуверенно: при сдвиге на час они всего в {next}",
 	"day_fit_none": "Ни на одном треке дня нет двух фото этой камеры с местом",
-	"day_fit_try": "Попробовать"
+	"day_fit_try": "Попробовать",
+	"module_track": "GPS-трек",
+	"module_note_no_track_then": "Ни один GPS-трек не покрывает время этого фото.",
+	"candidate_track": "На треке «{device}», {gap} от его точки"
 }

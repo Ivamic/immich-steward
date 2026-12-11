@@ -1500,5 +1500,8 @@
 	"day_fit_found": "{shift} par {device} : {anchors} photos, en moyenne à {median} de la trace",
 	"day_fit_unclear": "incertain : une heure plus loin, elles ne sont qu’à {next}",
 	"day_fit_none": "Aucune trace du jour n’a deux photos localisées de cet appareil",
-	"day_fit_try": "Essayer"
+	"day_fit_try": "Essayer",
+	"module_track": "Trace GPS",
+	"module_note_no_track_then": "Aucune trace GPS ne couvre l’heure de cette photo.",
+	"candidate_track": "Sur la trace {device}, à {gap} de son point"
 }

@@ -1500,5 +1500,8 @@
 	"day_fit_found": "{shift} da {device}: {anchors} foto, in media a {median} dalla traccia",
 	"day_fit_unclear": "incerto: con un’ora di differenza sono a soli {next}",
 	"day_fit_none": "Nessuna traccia del giorno ha due foto con luogo di questa fotocamera",
-	"day_fit_try": "Prova"
+	"day_fit_try": "Prova",
+	"module_track": "Traccia GPS",
+	"module_note_no_track_then": "Nessuna traccia GPS copre l’orario di questa foto.",
+	"candidate_track": "Sulla traccia {device}, a {gap} dal suo punto"
 }

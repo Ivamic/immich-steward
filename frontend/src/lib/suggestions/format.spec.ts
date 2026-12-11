@@ -98,6 +98,15 @@ describe('suggestion formatting', () => {
 		expect(visibleSuggestions([geoclip], ['geoclip'])[0].candidates).toHaveLength(3);
 	});
 
+	it('labels the point of a GPS track by its device and how near in time (D-329)', () => {
+		const onTrack: Candidate = {
+			...candidate(1),
+			kind: 'track',
+			evidence: { device: 'Logger', gap_s: 20 }
+		};
+		expect(candidateLabel(onTrack)).toMatch(/^On the track Logger, .+ from its point$/);
+	});
+
 	it('labels similar photos by the most similar one', () => {
 		const photo = (file_name: string, estimated = false): NeighborEvidence => ({
 			asset_id: file_name,

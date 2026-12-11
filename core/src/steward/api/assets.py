@@ -1264,6 +1264,8 @@ async def _suggestions(
     result = []
     for module in MODULES:
         found = await module.run(ctx)
+        if not found.shown:
+            continue
         result.append(
             ModuleSuggestions(
                 module=module.id,

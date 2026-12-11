@@ -1322,7 +1322,7 @@
 	"day_clock_scope_onward": "da questo giorno in poi",
 	"day_clock_scope_always": "sempre",
 	"day_clock_apply": "Applica",
-	"day_clock_discard": "Scarta",
+	"day_clock_discard": "Ripristina",
 	"day_clock_reset": "Torna a quello del proprietario",
 	"day_clock_timed": "Le sue foto conservano il fuso orario: si dispongono secondo il momento dello scatto, anche dove è cambiato durante il viaggio. Uno spostamento serve solo se il suo orologio era sbagliato.",
 	"day_clock_from": "Da {photo} in poi: le foto precedenti mantengono il loro spostamento.",

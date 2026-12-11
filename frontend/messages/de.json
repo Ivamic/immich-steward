@@ -1322,7 +1322,7 @@
 	"day_clock_scope_onward": "ab diesem Tag",
 	"day_clock_scope_always": "immer",
 	"day_clock_apply": "Übernehmen",
-	"day_clock_discard": "Verwerfen",
+	"day_clock_discard": "Zurücksetzen",
 	"day_clock_reset": "Zurück zu der des Besitzers",
 	"day_clock_timed": "Seine Fotos haben ihre Zeitzone: Sie liegen nach dem Moment der Aufnahme, auch wo sie sich unterwegs geändert hat. Eine Verschiebung braucht es nur, wenn die Uhr falsch ging.",
 	"day_clock_from": "Ab {photo}: Die Fotos davor behalten ihre Verschiebung.",

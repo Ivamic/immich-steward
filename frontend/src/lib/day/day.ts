@@ -339,3 +339,41 @@ export function suggest(
 	}
 	return found;
 }
+
+/** The photos of the shown cameras of a day, by camera: kept from the days loaded, to show a
+ * camera again at once (the server leaves out the photos of a hidden one). */
+export function stashPhotos(stash: Map<string, DayPhoto[]>, day: Day) {
+	for (const camera of day.cameras) {
+		if (camera.hidden) continue;
+		const key = cameraKey(camera);
+		stash.set(
+			key,
+			day.photos.filter((p) => cameraKey(p) === key)
+		);
+	}
+}
+
+/** The day as it is with these cameras hidden, at once, before the server answers: the cameras
+ * hidden since the day was loaded lose their photos and points offered, those shown again get
+ * the photos they had (the points offered for them come with the day again). */
+export function withHidden(day: Day, hidden: Set<string>, stash: Map<string, DayPhoto[]>): Day {
+	const changed = day.cameras.filter((c) => c.hidden !== hidden.has(cameraKey(c)));
+	if (!changed.length) return day;
+	const kept = day.photos.filter((p) => !hidden.has(cameraKey(p)));
+	const there = new Set(kept.map((p) => p.asset_id));
+	const back = changed
+		.filter((c) => !hidden.has(cameraKey(c)))
+		.flatMap((c) => stash.get(cameraKey(c)) ?? [])
+		.filter((p) => !there.has(p.asset_id));
+	const photos = [...kept, ...back].sort(
+		(a, b) => timeMs(a.time) - timeMs(b.time) || a.asset_id.localeCompare(b.asset_id)
+	);
+	const shown = new Set(photos.map((p) => p.asset_id));
+	return {
+		...day,
+		cameras: day.cameras.map((c) => ({ ...c, hidden: hidden.has(cameraKey(c)) })),
+		photos,
+		suggestions: day.suggestions.filter((s) => shown.has(s.asset_id)),
+		cuts: day.cuts.filter((c) => !hidden.has(cameraKey(c)))
+	};
+}

@@ -122,6 +122,33 @@ test('a shift of a clock is set from a photo on', async ({ page }) => {
 		]);
 });
 
+test('the time of a camera is written to Immich after a preview, and undone', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const timeWrites = { writes: [] as object[], undos: [] as object[] };
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, timeWrites }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.locator('.timeline .name--button', { hasText: 'Canon EOS 600D' }).click();
+	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
+	const write = clock.getByRole('region', { name: 'Time in Immich' });
+	await write.getByRole('button', { name: 'Write the time to Immich…' }).click();
+	await expect(write).toContainText('2 photos will show the time with the shift in Immich');
+	await expect(write).toContainText('IMG_0051.JPG');
+	await expect(write).toContainText('videos: 1');
+	expect(timeWrites.writes).toEqual([]);
+
+	await write.getByRole('button', { name: 'Write 2' }).click();
+	await expect.poll(() => timeWrites.writes.length).toBe(1);
+	expect(timeWrites.writes[0]).toMatchObject({ camera: 'Canon\u001fCanon EOS 600D' });
+	await expect(write).toContainText('Written: 2');
+
+	await write.getByRole('button', { name: 'Undo the write (2)' }).click();
+	await expect.poll(() => timeWrites.undos).toEqual([{ batch_id: 'b1' }]);
+	await expect(write).toContainText('Undone: 2');
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {
@@ -204,6 +231,11 @@ test('only one camera is shown, then all again; the cameras in the order chosen'
 
 	await page.getByRole('button', { name: 'Only Canon EOS 600D' }).click();
 	await expect.poll(() => hidden.at(-1)).toEqual(['u-account|Apple\u001fiPhone 15 Pro']);
+	// A camera left out goes below those shown.
+	await expect(page.locator('.timeline .labels .name')).toHaveText([
+		'Canon EOS 600D',
+		'Apple iPhone 15 Pro'
+	]);
 	await page.getByRole('button', { name: 'Show all' }).click();
 	await expect.poll(() => hidden.at(-1)).toEqual([]);
 

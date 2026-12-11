@@ -28,6 +28,7 @@ from steward import (
     rotation,
     similar_hints,
     time_fix,
+    time_write,
     updates,
     view_groups,
     worker_queue,
@@ -390,6 +391,50 @@ async def run_fix_times(ctx: JobContext) -> dict[str, Any]:
         raise JobError("immich_unreachable") from exc
 
 
+async def run_time_writes(ctx: JobContext) -> dict[str, Any]:
+    """The dates of the photos of a camera written in Immich with the shift of its clock, or put
+    back (`time_write`, D-322 3b): by a button of the Day, after a preview."""
+    settings = ctx.settings
+    if settings.immich_url is None or settings.secret_key is None:
+        raise JobError("server_not_configured")
+    account = await ctx.db.get(Account, ctx.job.account_id)
+    if account is None:
+        raise JobError("account_not_found")
+    payload = ctx.job.payload
+    box = SecretBox(settings.secret_key.get_secret_value())
+    api_key = box.decrypt(account.api_key_encrypted)
+
+    def clock(value: str | None) -> datetime | None:
+        return datetime.fromisoformat(value) if value else None
+
+    try:
+        async with ctx.immich_factory(settings.immich_url, api_key) as client:
+            if payload.get("action") == "undo":
+                return await time_write.undo(
+                    ctx.db,
+                    client,
+                    account.id,
+                    [UUID(i) for i in payload.get("write_ids") or []],
+                    on_progress=ctx.report,
+                )
+            return await time_write.write(
+                ctx.db,
+                client,
+                account.id,
+                UUID(payload["batch_id"]),
+                payload["camera"],
+                clock(payload.get("valid_from")),
+                clock(payload.get("valid_to")),
+                on_progress=ctx.report,
+            )
+    except ImmichAuthError as exc:
+        raise JobError("immich_invalid_api_key") from exc
+    except ImmichPermissionError as exc:
+        raise JobError("immich_missing_permissions") from exc
+    except ImmichUnreachableError as exc:
+        raise JobError("immich_unreachable") from exc
+
+
 HANDLERS: dict[str, JobHandler] = {
     SYNC: run_sync,
     ROTATE: run_rotate,
@@ -397,6 +442,7 @@ HANDLERS: dict[str, JobHandler] = {
     view_groups.JOB_KIND: run_view_groups,
     details.AFTER_LOCATION: run_after_location,
     time_fix.JOB_KIND: run_fix_times,
+    time_write.JOB_KIND: run_time_writes,
 }
 
 

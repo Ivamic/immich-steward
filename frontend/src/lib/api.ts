@@ -417,6 +417,9 @@ export interface AssetDetail {
 	time_zone: string | null;
 	/** The time Immich shows when it moved the camera clock to the zone of the location. */
 	immich_local_at?: string | null;
+	/** The shift of the camera clock Steward wrote in Immich (D-322, 3b), and the write. */
+	written_shift_s?: number | null;
+	time_write_id?: string | null;
 	camera_make: string | null;
 	camera_model: string | null;
 	lens_model: string | null;
@@ -2073,6 +2076,51 @@ export interface ClockPeriodIn {
 	drift_s_per_day?: number;
 	source?: 'manual' | 'carried' | 'pairs' | 'clock_photo';
 }
+
+/** The account's own camera over a range of its clock (D-322, 3b): its photos to write. */
+export interface TimeWriteRange {
+	camera: string;
+	valid_from: string | null;
+	valid_to: string | null;
+}
+
+export interface TimeWritePreview {
+	count: number;
+	days: { day: string; count: number }[];
+	/** A few photos: the time Immich shows now, and once written. */
+	samples: { asset_id: string; file_name: string; now: string; then: string }[];
+	/** Left out, by why: videos, rough, changed, written, no_shift. */
+	skipped: Record<string, number>;
+}
+
+export interface TimeWriteLatest {
+	batch_id: string;
+	written: number;
+	undone: number;
+	/** write | undo, while a job works on it. */
+	working: string | null;
+	progress: Record<string, number> | null;
+	/** The last done to it (write | undo), and what it did. */
+	action: string | null;
+	result: Record<string, number> | null;
+	error: string | null;
+	at: string | null;
+}
+
+/** What writing the time of the photos with the shift of their clock would do. */
+export const previewTimeWrite = (range: TimeWriteRange) =>
+	request<TimeWritePreview>('POST', '/api/time-writes/preview', range);
+/** Writes it in Immich (a job); the photos are taken as they are then. */
+export const writeTimes = (range: TimeWriteRange) =>
+	request<{ batch_id: string | null; queued: number }>('POST', '/api/time-writes', range);
+export const getLatestTimeWrite = (camera: string) =>
+	request<TimeWriteLatest | null>(
+		'GET',
+		`/api/time-writes/latest?${new URLSearchParams({ camera })}`
+	);
+/** Puts back the dates of a write (a batch), or of one photo of it. */
+export const undoTimeWrite = (target: { batch_id?: string; write_id?: string }) =>
+	request<{ batch_id: string | null; queued: number }>('POST', '/api/time-writes/undo', target);
 
 /** Sets the shift of a camera over a period; the periods of the account it overlaps are cut. */
 export const setClockPeriod = (period: ClockPeriodIn) =>

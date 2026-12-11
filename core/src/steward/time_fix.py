@@ -182,8 +182,14 @@ async def fix(
     return result
 
 
+def _clock(asset: Asset) -> datetime:
+    """The time Immich is to show: the camera clock, plus the shift of the clock Steward wrote
+    (D-322, 3b)."""
+    return asset.local_taken_at + timedelta(seconds=asset.written_shift_s or 0)
+
+
 async def _fix_one(client: ImmichClient, asset: Asset, *, wait: bool) -> str:
-    clock = asset.local_taken_at
+    clock = _clock(asset)
     item = await client.asset(asset.immich_id)
     for _ in range(ATTEMPTS if wait else 0):
         if _moved_from(item, asset) is not None or _settled(item, asset):
@@ -203,7 +209,6 @@ async def _fix_one(client: ImmichClient, asset: Asset, *, wait: bool) -> str:
         return "failed"
     exif = item.exif_info
     asset.immich_local_at = clock
-    asset.local_taken_at = clock
     asset.taken_at = exif.date_time_original if exif else asset.taken_at
     asset.time_zone = exif.time_zone if exif else asset.time_zone
     asset.clock_zone = camera_clock.WRITTEN
@@ -219,7 +224,7 @@ def _moved_from(item: ImmichAsset, asset: Asset) -> timedelta | None:
     shows the clock, or its date is not one Steward knows (changed in Immich: never written
     over)."""
     exif = item.exif_info
-    clock = asset.local_taken_at
+    clock = _clock(asset)
     if exif is None or exif.date_time_original is None or exif.time_zone is None:
         return None
     if _shown(item) == clock or camera_clock.kind(

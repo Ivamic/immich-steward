@@ -17,7 +17,7 @@ from uuid import UUID
 
 import pytest
 
-from steward import camera_clock, time_fix
+from steward import camera_clock, time_fix, time_write
 from steward.immich import ImmichClient
 from steward.immich.models import ImmichAsset
 from steward.locations import CLEAR_ATTEMPTS, CLEAR_POLL_S
@@ -157,6 +157,65 @@ def test_a_date_with_the_offset_puts_the_clock_back() -> None:
                 await client.set_location(asset_id, 45.4642, 9.19)  # Milan: the same zone
                 await asyncio.sleep(3)
                 assert shown(await client.asset(asset_id)) == clock
+            finally:
+                await client.set_location(asset_id, 0.0, 0.0)
+                await shown_after(
+                    lambda i: i.exif_info is not None and i.exif_info.latitude is None
+                )
+                await client.set_date(asset_id, clock.isoformat(timespec="milliseconds"))
+                await shown_after(_zoneless)
+
+    asyncio.run(run())
+
+
+def test_a_shift_of_the_clock_is_written_and_put_back() -> None:
+    """3b of D-322 (`steward.time_write`): the date written as the clock plus a shift, without an
+    offset for a photo without a zone and with the offset of its zone once located; then put
+    back as it was. Ends as it began: no location, the date without an offset."""
+
+    async def run() -> None:
+        assert URL and API_KEY and ASSET_ID
+        asset_id = UUID(ASSET_ID)
+        async with ImmichClient(URL, API_KEY) as client:
+            before = await client.asset(asset_id)
+            if not _zoneless(before):
+                pytest.skip("the test photo has a zone or a location: needs one with neither")
+            clock = before.local_date_time.replace(tzinfo=None)
+            later = clock + timedelta(hours=1)
+
+            async def shown_after(check: Callable[[ImmichAsset], bool]) -> ImmichAsset:
+                item = await client.asset(asset_id)
+                for _ in range(CLEAR_ATTEMPTS):
+                    if check(item):
+                        break
+                    await asyncio.sleep(CLEAR_POLL_S)
+                    item = await client.asset(asset_id)
+                return item
+
+            def shown(item: ImmichAsset) -> datetime:
+                return item.local_date_time.replace(tzinfo=None)
+
+            try:
+                # No zone: written as it reads, shown so.
+                offset = time_write._offset(before)
+                await client.set_date(asset_id, time_write._text(later, offset))
+                assert shown(await shown_after(lambda i: shown(i) == later)) == later
+                undo = time_write._text(clock, offset)
+                await client.set_date(asset_id, undo)
+                assert shown(await shown_after(lambda i: shown(i) == clock)) == clock
+
+                # Located (Rome, the clock fixed by 3a), then the shift with its offset.
+                await client.set_location(asset_id, 41.9028, 12.4964)
+                moved = await shown_after(lambda i: shown(i) != clock)
+                zone = shown(moved) - clock
+                await client.set_date(asset_id, time_fix.date_text(clock, zone))
+                fixed = await shown_after(lambda i: shown(i) == clock)
+                offset = time_write._offset(fixed)
+                assert offset == zone
+                await client.set_date(asset_id, time_write._text(later, offset))
+                assert shown(await shown_after(lambda i: shown(i) == later)) == later
+                await client.set_date(asset_id, time_write._text(clock, offset))
+                assert shown(await shown_after(lambda i: shown(i) == clock)) == clock
             finally:
                 await client.set_location(asset_id, 0.0, 0.0)
                 await shown_after(

@@ -501,6 +501,16 @@ moment. A photo with a zone of its own, or one whose date was changed in Immich,
 Photos Immich moved earlier are listed under **Status → Times moved by Immich**; **Fix in Immich**
 writes their dates the same way. Undoing a location keeps the date written.
 
+A camera whose clock was off (set to the zone at home on a journey, a few minutes fast) is lined
+up on the Day by a shift of its clock; that shift stays in Steward until you write it. Under the
+clock of the camera, **Write the time to Immich…** shows first what would change: how many photos
+of the day (or of all the photos of the shift), a few as Immich shows them now and as it will,
+and those left out (videos, dates marked rough, dates changed in Immich, already written). Only
+**Write** changes the dates in Immich: the clock plus its shift, with the offset of the zone
+Immich has for the photo. **Undo the write** puts back what was there, except for photos whose
+date was changed since; the card of a written photo says the shift and can undo it alone. Only
+your own photos are written, never a partner's.
+
 The albums are shown as labels: a click on one shows that album in the gallery, the cross takes
 the photo out of it (after asking; only in albums you may change). **Add to album** (or **A**)
 puts the photo into another one.

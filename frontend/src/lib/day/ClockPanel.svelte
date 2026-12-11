@@ -9,6 +9,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import type { Snippet } from 'svelte';
 	import { parseShift, shiftText, type Scope } from './day.js';
 
 	let {
@@ -26,7 +27,8 @@
 		from = null,
 		onwhole = null,
 		timed = false,
-		onclose
+		onclose,
+		children
 	}: {
 		label: string;
 		color: string;
@@ -50,6 +52,8 @@
 		/** Its photos are laid by the moment they were taken: no shift is needed. */
 		timed?: boolean;
 		onclose: () => void;
+		/** More below it: the time written in Immich. */
+		children?: Snippet;
 	} = $props();
 
 	let scope = $state<Scope>('day');
@@ -172,6 +176,7 @@
 		{/if}
 	</div>
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
+	{@render children?.()}
 </section>
 
 <style>

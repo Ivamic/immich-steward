@@ -95,6 +95,7 @@ from steward.models import (
     Job,
     LocationChange,
     ModuleRun,
+    TimeWrite,
 )
 from steward.modules import (
     MODULES,
@@ -412,6 +413,10 @@ class AssetDetail(BaseModel):
     # The time Immich shows when it is not the camera clock: moved to the zone of the location
     # (D-322).
     immich_local_at: datetime | None = None
+    # The shift of the camera clock Steward wrote in Immich (D-322, 3b), and the write, to undo
+    # it from the card.
+    written_shift_s: int | None = None
+    time_write_id: UUID | None = None
     camera_make: str | None
     camera_model: str | None
     lens_model: str | None
@@ -934,6 +939,16 @@ async def _detail(
     found = await db.get(AssetObjects, asset.id)
     chosen = masks.shown_groups(await account_settings.get_all(db, account.id))
     stack = await _stack_frames(db, account, asset)
+    time_written = (
+        await db.scalar(
+            select(TimeWrite.id)
+            .where(TimeWrite.asset_id == asset.id, TimeWrite.undone_at.is_(None))
+            .order_by(TimeWrite.created_at.desc())
+            .limit(1)
+        )
+        if asset.written_shift_s is not None
+        else None
+    )
     return AssetDetail(
         id=asset.id,
         type=asset.type,
@@ -942,6 +957,8 @@ async def _detail(
         taken_at=asset.taken_at,
         time_zone=asset.time_zone,
         immich_local_at=_moved(asset),
+        written_shift_s=asset.written_shift_s,
+        time_write_id=time_written,
         camera_make=asset.camera_make,
         camera_model=asset.camera_model,
         lens_model=asset.lens_model,

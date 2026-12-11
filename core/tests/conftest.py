@@ -271,13 +271,17 @@ class FakeImmich:
         asset["localDateTime"] = shown.isoformat(timespec="milliseconds") + "Z"
 
     def _write_date(self, asset_id: str, value: str) -> None:
-        """A date with an offset: the moment it says, shown in the zone of the place."""
+        """A date with an offset: the moment it says, shown in the zone of the place; without
+        one, shown as it reads."""
         self.date_writes.append((asset_id, value))
         asset = self.assets[asset_id]
         given = datetime.fromisoformat(value)
         exif = asset["exifInfo"]
+        # Without an offset: taken for UTC, as a camera without a zone.
+        exif["zoneWritten"] = given.tzinfo is not None
+        if given.tzinfo is None:
+            given = given.replace(tzinfo=UTC)
         exif["dateTimeOriginal"] = given.astimezone(UTC).isoformat()
-        exif["zoneWritten"] = True
         asset["localDateTime"] = given.replace(tzinfo=None).isoformat(timespec="milliseconds") + "Z"
         self._take_zone(asset)
 

@@ -163,6 +163,9 @@ class Asset(Base):
     # How the camera clock was told from it: see `steward.camera_clock`; None until the sync
     # has looked at the photo.
     clock_zone: Mapped[str | None] = mapped_column(String(16))
+    # The shift of the camera clock Steward wrote into the date in Immich (D-322, 3b): Immich
+    # shows the clock plus this; the clock above stays the camera's. None: not written.
+    written_shift_s: Mapped[int | None] = mapped_column(Integer)
     # Absolute capture time, when EXIF has it.
     taken_at: Mapped[datetime | None]
     time_zone: Mapped[str | None] = mapped_column(String(64))
@@ -802,3 +805,35 @@ class ViewGroupMember(Base):
     )
     role: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
+class TimeWrite(Base):
+    """A date of a photo Steward wrote in Immich with the shift of its camera clock (D-322, 3b),
+    and what was there before, to undo it. The photos written by one click share `batch_id`."""
+
+    __tablename__ = "time_write"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("asset.id", ondelete="CASCADE"), index=True
+    )
+    camera: Mapped[str] = mapped_column(String(512))
+    shift_s: Mapped[int] = mapped_column(Integer)
+    # The dates sent to Immich: the one written and the one to put back ("2023-04-22T19:34:43.500
+    # +02:00"; without an offset for a photo with no zone).
+    written: Mapped[str] = mapped_column(String(40))
+    before: Mapped[str] = mapped_column(String(40))
+    # `dateTimeOriginal` (UTC) Immich had after the write: an undo leaves a date changed since.
+    written_taken_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # The photo as Steward knew it before, put back by an undo.
+    before_shown: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    before_taken_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    before_time_zone: Mapped[str | None] = mapped_column(String(64))
+    before_clock_zone: Mapped[str | None] = mapped_column(String(16))
+    before_shift_s: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    undone_at: Mapped[datetime | None]

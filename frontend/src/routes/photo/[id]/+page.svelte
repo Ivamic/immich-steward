@@ -41,8 +41,10 @@
 		type PlaceMark,
 		type ReviewStatus,
 		type Turn,
-		compareDetailsAgain
+		compareDetailsAgain,
+		undoTimeWrite
 	} from '#lib/api.js';
+	import { formatDelta } from '#lib/suggestions/format.js';
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
 	import { albumGalleryQuery, takeOutOfAlbum } from '#lib/albums/albums.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -255,6 +257,29 @@
 				})
 			: null
 	);
+	// The time Steward wrote with the shift of the clock (D-322, 3b), being put back.
+	let timeUndoing = $state(false);
+	async function undoTimeWritten() {
+		const of = asset;
+		if (!of?.time_write_id) return;
+		timeUndoing = true;
+		try {
+			await undoTimeWrite({ write_id: of.time_write_id });
+			// The core puts it back in a moment: the card once it has.
+			for (let i = 0; i < 30; i++) {
+				await new Promise((done) => setTimeout(done, 1000));
+				const found = await getAsset(of.id, filter);
+				if (found.written_shift_s !== of.written_shift_s || i === 29) {
+					if (asset?.id === of.id) asset = found;
+					break;
+				}
+			}
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			timeUndoing = false;
+		}
+	}
 	const camera = $derived(
 		cameraName(asset?.camera_make ?? null, asset?.camera_model ?? null) || m.photo_no_camera()
 	);
@@ -888,6 +913,21 @@
 							class="date-mark">&nbsp;· {dateMarkText(asset.date_mark)}</em
 						>{/if}</span
 				>
+				{#if asset.written_shift_s != null && !asset.partner}
+					<span class="written">
+						{m.photo_time_written({ shift: formatDelta(asset.written_shift_s) })}
+						{#if asset.time_write_id && !mode.viewing}
+							<button
+								type="button"
+								class="st-btn st-btn--sm"
+								disabled={timeUndoing}
+								onclick={undoTimeWritten}
+							>
+								<Icon name="rotate-ccw" size={14} />{m.photo_time_written_undo()}
+							</button>
+						{/if}
+					</span>
+				{/if}
 			</div>
 			{#if !mode.viewing && !asset.partner}
 				<Tooltip text={m.date_mark_open()} below>
@@ -1802,6 +1842,14 @@
 	}
 	.title span {
 		font-size: var(--text-xs);
+		color: var(--color-text-muted);
+	}
+	.written {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-1) var(--space-2);
+		font-size: var(--text-sm);
 		color: var(--color-text-muted);
 	}
 	.date-mark {

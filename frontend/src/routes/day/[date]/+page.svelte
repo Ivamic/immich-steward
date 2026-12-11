@@ -23,18 +23,22 @@
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
+	import TimeWrite from '#lib/day/TimeWrite.svelte';
 	import {
 		cameraColors,
 		cameraKey,
 		cameraShift,
 		carried,
+		clockText,
 		fixes,
 		lanes,
 		located,
 		placed,
 		scopeRange,
+		stashPhotos,
 		suggest as suggestOn,
 		toPlace,
+		withHidden,
 		ways as waysOf,
 		type Scope
 	} from '#lib/day/day.js';
@@ -65,7 +69,13 @@
 	const hidden = $derived(page.url.searchParams.getAll('hide'));
 	const hiddenKey = $derived(hidden.join('\n'));
 
-	let day = $state<Day | null>(null);
+	// The day as the server gave it; shown with the cameras hidden or shown since at once.
+	let loaded = $state<Day | null>(null);
+	// The photos of each camera when it was last shown, this day: to show it again at once.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- kept aside, not shown
+	const stash = new Map<string, DayPhoto[]>();
+	const hiddenSet = $derived(new Set(hidden));
+	const day = $derived(loaded ? withHidden(loaded, hiddenSet, stash) : null);
 	let error = $state<string | null>(null);
 	let mapConfig = $state<MapConfig | null>(null);
 	let mapView = $state<MapView>();
@@ -110,7 +120,8 @@
 		getDay(which, false, trial ? [trial] : [], hidden)
 			.then((found) => {
 				if (token !== asked) return;
-				day = found;
+				stashPhotos(stash, found);
+				loaded = found;
 			})
 			.catch((e) => {
 				if (token === asked) error = errorMessage(e);
@@ -119,7 +130,8 @@
 
 	$effect(() => {
 		void date;
-		day = null;
+		loaded = null;
+		stash.clear();
 		error = null;
 		chosen = null;
 		restoreDrafts(date);
@@ -144,6 +156,32 @@
 	});
 
 	const tuned = $derived(tuning ? (camerasByKey.get(tuning) ?? null) : null);
+	// The photos of the camera tuned on the day itself, by its clock: to write their time.
+	const tunedDay = $derived.by(() => {
+		if (!day || !tuned) return null;
+		const clocks = day.photos
+			.filter((p) => cameraKey(p) === cameraKey(tuned) && !p.overlap)
+			.map((p) => p.clock)
+			.sort();
+		if (!clocks.length) return null;
+		return {
+			camera: tuned.camera,
+			valid_from: clocks[0].slice(0, 19),
+			valid_to: clockText(timeMs(clocks.at(-1)!) + 1000)
+		};
+	});
+	// And the periods of its shift those photos fall in, as one range.
+	const tunedPeriods = $derived.by(() => {
+		const mine = tuned?.periods.filter((p) => p.mine) ?? [];
+		if (!tuned || !mine.length) return null;
+		const froms = mine.map((p) => p.valid_from);
+		const tos = mine.map((p) => p.valid_to);
+		return {
+			camera: tuned.camera,
+			valid_from: froms.includes(null) ? null : [...(froms as string[])].sort()[0],
+			valid_to: tos.includes(null) ? null : [...(tos as string[])].sort().at(-1)!
+		};
+	});
 	const tunedShift = $derived(
 		trial && tuned && cameraKey(trial) === cameraKey(tuned)
 			? trial.shift_s
@@ -508,7 +546,7 @@
 	/** Saves the places (a few seconds to cancel, then undone in the history) and shows them at
 	 * once as they will be once sent. */
 	function write(places: { id: string; point: LatLon; mark: PlaceMark | null }[]) {
-		if (!day || !places.length) return;
+		if (!loaded || !places.length) return;
 		const by = new Map(places.map((p) => [p.id, p]));
 		for (const { id, point, mark } of places) {
 			const of = byId.get(id);
@@ -529,9 +567,10 @@
 					}
 				: p;
 		};
-		day.photos = day.photos.map(set);
-		day.rough = day.rough.map(set);
-		day.suggestions = day.suggestions.filter((s) => !by.has(s.asset_id));
+		loaded.photos = loaded.photos.map(set);
+		loaded.rough = loaded.rough.map(set);
+		loaded.suggestions = loaded.suggestions.filter((s) => !by.has(s.asset_id));
+		stashPhotos(stash, loaded);
 	}
 
 	function confirmDrafts(ids: string[]) {
@@ -1027,7 +1066,17 @@
 						trial = null;
 						tuning = null;
 					}}
-				/>
+				>
+					{#if !partnerOf(tuned) && tunedDay}
+						<TimeWrite
+							camera={tuned.camera}
+							day={tunedDay}
+							periods={tunedPeriods}
+							disabled={trial !== null}
+							ondone={load}
+						/>
+					{/if}
+				</ClockPanel>
 			{/if}
 			{#each day.cameras.filter((c) => c.carry && trial === null) as camera (cameraKey(camera))}
 				{@const carry = camera.carry!}

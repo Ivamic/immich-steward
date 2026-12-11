@@ -242,6 +242,8 @@ export async function fakeCore(
 			triedFrom?: string[];
 			/** The cameras hidden of each day asked for. */
 			hidden?: string[][];
+			/** The time written in Immich with the shift (D-322, 3b): the writes and undos sent. */
+			timeWrites?: { writes: object[]; undos: object[] };
 		};
 	} = {}
 ) {
@@ -305,15 +307,60 @@ export async function fakeCore(
 			if (params.get('trying_from')) days.triedFrom?.push(params.get('trying_from')!);
 			days.hidden?.push(params.getAll('hide'));
 			if (!found) return json(route, { code: 'not_found' }, 404);
-			// The cameras left out are listed so, as the core does.
+			// The cameras left out are listed so, without their photos, as the core does.
 			const hide = params.getAll('hide');
+			const out = (p: { owner_id: string; camera: string }) =>
+				hide.includes(`${p.owner_id}|${p.camera}`);
 			return json(route, {
 				...found,
+				photos: found.photos.filter((p: { owner_id: string; camera: string }) => !out(p)),
 				cameras: found.cameras.map((c: { owner_id: string; camera: string }) => ({
 					...c,
 					hidden: hide.includes(`${c.owner_id}|${c.camera}`)
 				}))
 			});
+		}
+		const timeWrites = days?.timeWrites;
+		if (timeWrites && path.startsWith('/api/time-writes')) {
+			const latest = () => {
+				const writes = timeWrites.writes.length;
+				const undone = timeWrites.undos.length ? 2 : 0;
+				if (!writes) return null;
+				return {
+					batch_id: 'b1',
+					written: 2,
+					undone,
+					working: null,
+					progress: null,
+					action: undone ? 'undo' : 'write',
+					result: undone
+						? { total: 2, undone: 2, changed: 0, failed: 0 }
+						: { total: 2, written: 2, changed: 0, failed: 0 },
+					error: null,
+					at: '2026-12-11T10:00:00Z'
+				};
+			};
+			if (path === '/api/time-writes/preview')
+				return json(route, {
+					count: 2,
+					days: [{ day: '2024-05-14', count: 2 }],
+					samples: [
+						{
+							asset_id: 'a1',
+							file_name: 'IMG_0051.JPG',
+							now: '2024-05-14T11:30:00',
+							then: '2024-05-14T10:23:00'
+						}
+					],
+					skipped: { videos: 1 }
+				});
+			if (path === '/api/time-writes/latest') return json(route, latest());
+			if (path === '/api/time-writes/undo') {
+				timeWrites.undos.push(route.request().postDataJSON());
+				return json(route, { batch_id: 'b1', queued: 2 });
+			}
+			timeWrites.writes.push(route.request().postDataJSON());
+			return json(route, { batch_id: 'b1', queued: 2 });
 		}
 		if (days && path === '/api/clocks' && method === 'POST') {
 			days.set?.push(route.request().postDataJSON());

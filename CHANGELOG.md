@@ -79,12 +79,20 @@ between releases.
   own, or whose date was changed in Immich, are left as they are. Photos Immich moved before are
   listed under **Status → Times moved by Immich**, with **Fix in Immich** to put their clocks back
   the same way.
+- **The time with the shift of the clock, written to Immich** (by a button, not by itself): under
+  the clock of a camera on the Day, **Write the time to Immich…** shows first how many photos of
+  the day (or of the whole shift) would change, by day, a few as they are and as they will be,
+  and those left out (videos, rough dates, dates changed in Immich, written already); **Write**
+  then sets their dates in Immich to the clock plus its shift, with the offset of the zone Immich
+  has for each. **Undo the write** puts back what Immich showed, unless a date was changed since;
+  the card of such a photo says the shift written and can undo it alone. Steward keeps the clock
+  of the camera, so the Day lays the photos as before. Your own cameras only.
 - **The time scale of the Day** keeps its hours in place while the cameras below scroll, so many
   cameras no longer squeeze the map; the cameras can be ordered (by photos, by name, by the first
   photo). The crosshair beside a camera (or Alt with a click on its circle) shows only that camera,
   again all of them; **Show all** brings back the hidden ones. A zoomed scale moves sideways by
   dragging, by Shift with the wheel or by the sideways wheel. The camera of a partner is marked
-  with their name.
+  with their name; the hidden cameras go below the others, and a camera hides or shows at once.
 
 ## [0.18.0] - 2026-12-09
 

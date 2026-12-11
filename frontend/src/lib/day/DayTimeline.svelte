@@ -83,6 +83,8 @@
 					order === 'name' ? a.label.localeCompare(b.label) : first(a) - first(b)
 				)
 	);
+	// The hidden cameras below the shown ones, in the same order.
+	const listed = $derived([...sorted.filter((l) => !l.hidden), ...sorted.filter((l) => l.hidden)]);
 	const anyHidden = $derived(lanes.some((l) => l.hidden));
 	let view = $state<{ from: number; to: number } | null>(null);
 	const shown = $derived(view ?? { from, to });
@@ -227,7 +229,7 @@
 	{/if}
 	<div class="body">
 		<ul class="labels">
-			{#each sorted as lane (lane.key)}
+			{#each listed as lane (lane.key)}
 				<li style:height="{LANE}px" style:--_c={lane.color} class:hidden={lane.hidden}>
 					{#if ontoggle}
 						<button
@@ -254,7 +256,8 @@
 							aria-pressed={tuning === lane.key}
 							title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
 							disabled={lane.hidden || (locked !== null && locked !== lane.key)}
-							onclick={() => ontune(lane.key)}>{lane.label}<Icon name="clock" size={11} /></button
+							onclick={() => ontune(lane.key)}
+							><span class="name-text">{lane.label}</span><Icon name="clock" size={11} /></button
 						>
 					{:else}
 						<span class="name" title={lane.label}>{lane.label}</span>
@@ -326,7 +329,7 @@
 					{#each hours as t (t)}
 						<line class="hour" x1={x(t)} x2={x(t)} y1="0" y2={height} />
 					{/each}
-					{#each sorted as lane, i (lane.key)}
+					{#each listed as lane, i (lane.key)}
 						{@const y = i * LANE}
 						<line class="lane" x1="0" x2={width} y1={y + LANE} y2={y + LANE} />
 						{#each lane.strokes as stroke (stroke.id)}
@@ -399,7 +402,9 @@
 	}
 	.tools {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
+		align-self: end;
 		gap: var(--space-1);
 		min-width: 0;
 	}
@@ -488,6 +493,8 @@
 	.name--button {
 		display: inline-flex;
 		align-items: center;
+		justify-content: flex-start;
+		overflow: hidden;
 		gap: 0.2rem;
 		min-width: 0;
 		padding: 0.05rem 0.3rem;
@@ -503,6 +510,20 @@
 	}
 	.name--button[aria-pressed='true'] {
 		border-color: var(--_c);
+	}
+	.name-text {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.order {
+		min-width: 0;
+		max-width: 100%;
+	}
+	.order select {
+		max-width: 100%;
+		text-overflow: ellipsis;
 	}
 	.name--button :global(svg) {
 		flex: none;

@@ -13,6 +13,7 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import { untrack } from 'svelte';
 	import { shiftText, type Lane } from './day.js';
 	import type { LightSpan } from './sun.js';
 
@@ -102,11 +103,20 @@
 	const shown = $derived(view ?? { from, to });
 	let pointer = $state<number | null>(null);
 
-	// A new day: the whole of it again.
+	// A new day: the whole of it again. The same day answered again (a shift tried) keeps the
+	// view, within the scale.
 	$effect(() => {
-		void from;
-		void to;
+		void dayFrom;
 		view = null;
+	});
+	$effect(() => {
+		const span = to - from;
+		const kept = untrack(() => view);
+		if (!kept) return;
+		const width = Math.min(kept.to - kept.from, span);
+		const start = Math.max(from, Math.min(kept.from, to - width));
+		if (start !== kept.from || width !== kept.to - kept.from)
+			view = width >= span ? null : { from: start, to: start + width };
 	});
 
 	const x = (t: number) => ((t - shown.from) / (shown.to - shown.from)) * width;

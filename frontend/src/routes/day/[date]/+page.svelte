@@ -63,6 +63,7 @@
 		trackWays,
 		wayDistanceM,
 		withHidden,
+		withTrial,
 		ways as waysOf,
 		type Scope
 	} from '#lib/day/day.js';
@@ -96,11 +97,14 @@
 
 	// The day as the server gave it; shown with the cameras hidden or shown since at once.
 	let loaded = $state<Day | null>(null);
+	// The shift tried on the camera whose clock is being set (not set until applied).
+	let trial = $state<TriedShift | null>(null);
 	// The photos of each camera when it was last shown, this day: to show it again at once.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity -- kept aside, not shown
 	const stash = new Map<string, DayPhoto[]>();
 	const hiddenSet = $derived(new Set(hidden));
-	const day = $derived(loaded ? withHidden(loaded, hiddenSet, stash) : null);
+	// The shift tried shows at once on the photos; the points offered come with the day again.
+	const day = $derived(loaded ? withTrial(withHidden(loaded, hiddenSet, stash), trial) : null);
 	let error = $state<string | null>(null);
 	let mapConfig = $state<MapConfig | null>(null);
 	let mapView = $state<MapView>();
@@ -113,9 +117,8 @@
 	>();
 	const draftPoints = $derived(new Map([...drafts].map(([id, d]) => [id, d.point])));
 	let fitted = $state(false);
-	// The camera whose clock is being set, and the shift tried on it (not set until applied).
+	// The camera whose clock is being set (the shift tried on it: `trial`, above the day).
 	let tuning = $state<string | null>(null);
-	let trial = $state<TriedShift | null>(null);
 	// The shift starts at this photo of the camera (D-322): those before keep theirs.
 	let tuneFrom = $state<DayPhoto | null>(null);
 	$effect(() => {

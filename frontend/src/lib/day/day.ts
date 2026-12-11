@@ -7,7 +7,8 @@ import type {
 	DayPhoto,
 	DaySuggestion,
 	DayTrack,
-	ModuleSuggestions
+	ModuleSuggestions,
+	TriedShift
 } from '#lib/api.js';
 import { formatDelta } from '#lib/suggestions/format.js';
 import type { WayPoint } from '#lib/map/markers.js';
@@ -530,4 +531,26 @@ export function shiftByTime(clock: string, shift: number, time: string): number 
 	if (delta > 43_200) delta -= 86_400;
 	if (delta < -43_200) delta += 86_400;
 	return shift + delta;
+}
+
+/** The day with a shift tried on a camera, at once, before the server answers (D-332): its
+ * photos (from the clock time `from` on, when the shift starts at a photo) move by the change of
+ * their shift; the points offered come with the day again. A day that has it already stays. */
+export function withTrial(day: Day, trial: TriedShift | null): Day {
+	if (!trial) return day;
+	const key = cameraKey(trial);
+	const moves = (p: DayPhoto) =>
+		cameraKey(p) === key && p.shift_s !== trial.shift_s && (!trial.from || p.clock >= trial.from);
+	if (!day.photos.some(moves)) return day;
+	const shifted = (p: DayPhoto): DayPhoto => {
+		if (!moves(p)) return p;
+		const at = timeMs(p.time) + (trial.shift_s - p.shift_s) * 1000;
+		return { ...p, time: new Date(at).toISOString().slice(0, 19), shift_s: trial.shift_s };
+	};
+	return {
+		...day,
+		photos: day.photos
+			.map(shifted)
+			.sort((a, b) => timeMs(a.time) - timeMs(b.time) || a.asset_id.localeCompare(b.asset_id))
+	};
 }

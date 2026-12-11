@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { day } from '../../../e2e/day-data.js';
 import type { Candidate, Day, ModuleSuggestions } from '#lib/api.js';
 import {
+	withTrial,
 	shiftByTime,
 	timeWithShift,
 	beyondOwnWay,
@@ -259,5 +260,42 @@ describe('the time of a photo and the shift of its clock', () => {
 		expect(shiftByTime('2024-05-14T23:50:00', 0, '00:10')).toBe(20 * 60);
 		expect(shiftByTime('2024-05-14T00:10:00', 0, '23:50')).toBe(-20 * 60);
 		expect(shiftByTime('2024-05-14T00:10:00', 0, 'noon')).toBeNull();
+	});
+});
+
+describe('a shift tried, at once', () => {
+	it('moves the photos of the camera by the change of their shift, from a photo on if asked', () => {
+		const tried = withTrial(day as unknown as Day, {
+			owner_id: 'u-account',
+			camera: 'Canon\u001fCanon EOS 600D',
+			shift_s: -3600
+		});
+		const before = new Map((day as unknown as Day).photos.map((p) => [p.asset_id, p]));
+		const canon = tried.photos.filter((p) => p.camera === 'Canon\u001fCanon EOS 600D');
+		expect(canon.length).toBeGreaterThan(0);
+		for (const p of canon) {
+			const was = before.get(p.asset_id)!;
+			expect(p.shift_s).toBe(-3600);
+			// Moved by the change of its shift.
+			expect(Date.parse(`${p.time}Z`) - Date.parse(`${was.time.slice(0, 19)}Z`)).toBe(
+				(-3600 - was.shift_s) * 1000
+			);
+		}
+		// The same shift: the day as it is.
+		expect(
+			withTrial(tried, {
+				owner_id: 'u-account',
+				camera: 'Canon\u001fCanon EOS 600D',
+				shift_s: -3600
+			})
+		).toBe(tried);
+		const from = withTrial(day as unknown as Day, {
+			owner_id: 'u-account',
+			camera: 'Canon\u001fCanon EOS 600D',
+			shift_s: 0,
+			from: '2024-05-14T11:00:00'
+		});
+		const moved = from.photos.filter((p) => p.shift_s === 0 && p.camera.startsWith('Canon'));
+		expect(moved.every((p) => p.clock >= '2024-05-14T11:00:00')).toBe(true);
 	});
 });

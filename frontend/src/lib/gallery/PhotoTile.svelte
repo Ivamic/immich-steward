@@ -364,6 +364,19 @@
 	.compact .corner {
 		gap: 2px;
 	}
+	/* A small tile keeps its markers small too: 10 px icons in 16 px circles (3 px on each
+	   side, whole pixels), not a third of the photo. */
+	.compact .corner :global(.st-tile-marker) {
+		height: 16px;
+	}
+	/* A marker with a number (a stack) keeps its width. */
+	.compact .corner :global(.st-tile-marker:not(.counted)) {
+		width: 16px;
+	}
+	.compact .corner :global(.st-tile-marker svg) {
+		width: 10px;
+		height: 10px;
+	}
 	.compact .top-end {
 		top: 3px;
 		right: 3px;

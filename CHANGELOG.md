@@ -46,7 +46,9 @@ between releases.
   a newer export of the same history adds only what is new. The cameras that went with a device
   on a day are joined to it for that day (any number, and taken off again), on the page or in a
   row over the time scale of the Day, which marks a camera whose photos already lie on the track;
-  a track gives a point only to the photos of the cameras joined to it that day. The days of a
+  a track gives a point only to the photos of the cameras joined to it that day, and **Place on the
+  map** beside such a camera puts all its photos without a location on the track as pins to
+  confirm. The days of a
   device are listed by month, each opening the Day and saying how many of its photos are still to
   place; the files are grouped by month, sorted and found by name, and files dropped anywhere on
   the page (or onto a device) are loaded. On the Day, a track has a lane over the cameras and a thin line

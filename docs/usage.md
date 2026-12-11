@@ -720,7 +720,9 @@ A track belongs to your account (partners do not see it) and goes into the backu
 Over the time scale, a row for each track of the day (**With the track …**) lists your cameras of
 the day to check those that went with it that day; until one is checked the track gives no point.
 A camera whose photos with a location already lie on the track at their times is marked **seems
-so**.
+so**. Beside a camera joined to it, **Place on the map** puts each of its photos without a location
+where the track was at its time, as pins not confirmed yet: look them over, move one if need be,
+then **Confirm all**.
 
 A track of the day has a lane of its own on the time scale, filled where it has points, and a
 thin line on the map, broken where it has none for more than five minutes. A photo without a

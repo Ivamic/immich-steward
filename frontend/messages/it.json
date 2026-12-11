@@ -1426,5 +1426,13 @@
 	"photo_time_written": "Steward l’ha scritta in Immich con lo scostamento dell’orologio {shift}",
 	"photo_time_written_undo": "Annulla",
 	"day_partner_photo": "Foto di {name}: solo da guardare",
-	"day_partner_photo_hint": "Foto di {name}: condivisa da guardare, il suo luogo qui non si può impostare né spostare."
+	"day_partner_photo_hint": "Foto di {name}: condivisa da guardare, il suo luogo qui non si può impostare né spostare.",
+	"day_suggestions": "Suggerimenti",
+	"day_suggestions_loading": "Ricerca dei suggerimenti…",
+	"day_suggestions_more": "altri {count}",
+	"day_suggestions_fewer": "Meno",
+	"day_suggestion_away": "a {distance} dal percorso",
+	"day_suggestion_here": "Qui",
+	"day_suggestion_here_hint": "Metti qui il luogo della foto, da confermare (o premi il suo numero)",
+	"day_suggestion_locate": "Mostra sulla mappa"
 }

@@ -379,3 +379,36 @@ export function withHidden(day: Day, hidden: Set<string>, stash: Map<string, Day
 		cuts: day.cuts.filter((c) => !hidden.has(cameraKey(c)))
 	};
 }
+
+/** How far a point is from the ways of the cameras of the day (their lines, or a lone point),
+ * in meters; null without any. A suggestion far from them is less likely for a photo of it. */
+export function wayDistanceM(
+	point: { lat: number; lon: number },
+	ways: { points: { lat: number; lon: number }[] }[]
+): number | null {
+	let best: number | null = null;
+	const keep = (meters: number) => (best = best === null ? meters : Math.min(best, meters));
+	for (const way of ways) {
+		const points = way.points;
+		if (points.length === 1) keep(distanceM(point, points[0]));
+		for (let i = 1; i < points.length; i++) {
+			const a = points[i - 1];
+			const b = points[i];
+			// Planar near the segment: fine at the scale of a day's way.
+			const k = Math.cos((a.lat * Math.PI) / 180);
+			const dx = (b.lon - a.lon) * k;
+			const dy = b.lat - a.lat;
+			const length = dx * dx + dy * dy;
+			const t = length
+				? Math.max(
+						0,
+						Math.min(1, ((point.lon - a.lon) * k * dx + (point.lat - a.lat) * dy) / length)
+					)
+				: 0;
+			keep(
+				distanceM(point, { lat: a.lat + t * (b.lat - a.lat), lon: a.lon + t * (b.lon - a.lon) })
+			);
+		}
+	}
+	return best;
+}

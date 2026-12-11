@@ -1426,5 +1426,13 @@
 	"photo_time_written": "Steward l’a écrite dans Immich avec le décalage d’horloge {shift}",
 	"photo_time_written_undo": "Annuler",
 	"day_partner_photo": "Photo de {name} : seulement à regarder",
-	"day_partner_photo_hint": "Photo de {name} : partagée pour être regardée, son lieu ne peut pas être fixé ni déplacé ici."
+	"day_partner_photo_hint": "Photo de {name} : partagée pour être regardée, son lieu ne peut pas être fixé ni déplacé ici.",
+	"day_suggestions": "Suggestions",
+	"day_suggestions_loading": "Recherche de suggestions…",
+	"day_suggestions_more": "{count} de plus",
+	"day_suggestions_fewer": "Moins",
+	"day_suggestion_away": "à {distance} du trajet",
+	"day_suggestion_here": "Ici",
+	"day_suggestion_here_hint": "Placer la photo ici, à confirmer (ou appuyez sur son numéro)",
+	"day_suggestion_locate": "Montrer sur la carte"
 }

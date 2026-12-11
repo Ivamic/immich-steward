@@ -244,6 +244,8 @@ export async function fakeCore(
 			hidden?: string[][];
 			/** The time written in Immich with the shift (D-322, 3b): the writes and undos sent. */
 			timeWrites?: { writes: object[]; undos: object[] };
+			/** The suggestions of a photo, as the card asks for them. */
+			suggestions?: Record<string, object[]>;
 		};
 	} = {}
 ) {
@@ -431,6 +433,8 @@ export async function fakeCore(
 			if (params.get('order') === 'oldest') items.reverse();
 			return json(route, items);
 		}
+		const suggested = path.match(/^\/api\/assets\/([^/]+)\/suggestions$/);
+		if (days?.suggestions && suggested) return json(route, days.suggestions[suggested[1]] ?? []);
 		const thumbnail = path.match(/^\/api\/assets\/([^/]+)\/thumbnail$/);
 		if (thumbnail) return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		if (/^\/api\/assets\/[^/]+\/mask\.png$/.test(path))

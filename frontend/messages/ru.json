@@ -1426,5 +1426,13 @@
 	"photo_time_written": "Steward записал его в Immich со сдвигом часов {shift}",
 	"photo_time_written_undo": "Отменить",
 	"day_partner_photo": "Фото партнёра {name}: только для просмотра",
-	"day_partner_photo_hint": "Фото партнёра {name}: оно только для просмотра, место ему здесь не поставить и не передвинуть."
+	"day_partner_photo_hint": "Фото партнёра {name}: оно только для просмотра, место ему здесь не поставить и не передвинуть.",
+	"day_suggestions": "Подсказки",
+	"day_suggestions_loading": "Ищу подсказки…",
+	"day_suggestions_more": "ещё {count}",
+	"day_suggestions_fewer": "Свернуть",
+	"day_suggestion_away": "в {distance} от пути",
+	"day_suggestion_here": "Сюда",
+	"day_suggestion_here_hint": "Поставить место фото сюда, с подтверждением (или нажмите его номер)",
+	"day_suggestion_locate": "Показать на карте"
 }

@@ -2,7 +2,16 @@
 import { describe, expect, it } from 'vitest';
 import { day } from '../../../e2e/day-data.js';
 import type { Day } from '#lib/api.js';
-import { carried, lanes, parseShift, scopeRange, shiftText, suggest, ways } from './day.js';
+import {
+	carried,
+	lanes,
+	parseShift,
+	scopeRange,
+	shiftText,
+	suggest,
+	wayDistanceM,
+	ways
+} from './day.js';
 
 describe('the shift of a clock', () => {
 	it('is typed as hours and minutes, with days and seconds if need be', () => {
@@ -116,5 +125,26 @@ describe('the points offered, found again with the drafts', () => {
 		const found = suggest(photos, put);
 		expect(at(found, 'c1')).toBeUndefined();
 		expect(at(found, 'c2')!.before).toBe('p2');
+	});
+});
+
+describe('how far a suggestion is from the ways of the day', () => {
+	const way = {
+		points: [
+			{ lat: 0, lon: 0 },
+			{ lat: 0, lon: 1 }
+		]
+	};
+	it('is measured to the line, not only to its points', () => {
+		// 0.01° north of the middle of the line: about 1.1 km.
+		expect(wayDistanceM({ lat: 0.01, lon: 0.5 }, [way])).toBeCloseTo(1112, -1);
+	});
+	it('past the end, to the end; a lone point counts too; none without ways', () => {
+		expect(wayDistanceM({ lat: 0, lon: 1.01 }, [way])).toBeCloseTo(1112, -1);
+		expect(wayDistanceM({ lat: 0.01, lon: 5 }, [{ points: [{ lat: 0, lon: 5 }] }])).toBeCloseTo(
+			1112,
+			-1
+		);
+		expect(wayDistanceM({ lat: 0, lon: 0 }, [])).toBeNull();
 	});
 });

@@ -170,6 +170,65 @@ test("a partner's photo is marked in the list and says it is only to look at", a
 	);
 });
 
+test('the suggestions of the chosen photo: on the map, and a key puts the place there', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const candidate = (rank: number, lat: number, tier: string) => ({
+		rank,
+		latitude: lat,
+		longitude: -9.14,
+		score: 0.8,
+		radius_m: null,
+		kind: 'similar',
+		tier,
+		evidence: {
+			neighbors: [{ asset_id: 'n1', file_name: 'IMG_9000.JPG', delta_s: 0, estimated: false }]
+		}
+	});
+	const similar = {
+		module: 'similar',
+		key: 'similar',
+		version: '1',
+		color: '#1a7f37',
+		shape: 'diamond',
+		candidates: [candidate(1, 38.716, 'normal'), candidate(2, 38.9, 'weak')],
+		track: [],
+		cameras: [],
+		note: null,
+		status: 'ready',
+		runnable: false,
+		worker_available: false,
+		error: null,
+		error_code: null,
+		finished_at: null,
+		queue_position: null,
+		paused: false,
+		worker_loading: false,
+		hidden: false
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, suggestions: { c1: [similar] } }
+	});
+	await page.goto('/day/2024-05-14');
+
+	const tile = page.getByTitle(/^IMG_0050\.JPG/).first();
+	await tile.click();
+	const chosen = page.getByRole('region', { name: 'IMG_0050.JPG' });
+	const list = chosen.getByRole('region', { name: 'Suggestions' });
+	// The strong one only: the weak is left out.
+	await expect(list.getByRole('listitem')).toHaveCount(1);
+	await expect(list).toContainText('IMG_9000.JPG');
+	await expect(list).toContainText('from the way');
+
+	await page.keyboard.press('1');
+	await expect(chosen.getByRole('button', { name: 'Confirm' })).toBeVisible();
+
+	// The chosen photo clicked again: let go.
+	await tile.click();
+	await expect(chosen).toHaveCount(0);
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {

@@ -7,16 +7,20 @@
 	import {
 		getDay,
 		getMapConfig,
+		getSuggestions,
 		getTrip,
 		resetClock,
 		setClockPeriod,
 		thumbnailUrl,
 		type AssetItem,
+		type Candidate,
 		type Day,
 		type DayCamera,
 		type DayPhoto,
 		type PlaceMark,
 		type MapConfig,
+		type ModuleSuggestions,
+		type NeighborEvidence,
 		type TriedShift
 	} from '#lib/api.js';
 	import type { LatLon } from '#lib/coords.js';
@@ -24,6 +28,13 @@
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
+	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
+	import {
+		displayedModules,
+		numberCandidates,
+		visibleSuggestions
+	} from '#lib/suggestions/format.js';
+	import type { Highlight } from '#lib/suggestions/highlight.js';
 	import {
 		cameraColors,
 		cameraKey,
@@ -38,6 +49,7 @@
 		stashPhotos,
 		suggest as suggestOn,
 		toPlace,
+		wayDistanceM,
 		withHidden,
 		ways as waysOf,
 		type Scope
@@ -528,6 +540,73 @@
 		if (at) mapView?.reveal(at);
 	}
 
+	// The suggestions of the chosen photo (its own, without a location), as the card has them:
+	// the strong ones, numbered as on the map; a key puts the place there (D-325).
+	let suggested = $state<{ id: string; modules: ModuleSuggestions[] } | null>(null);
+	let suggesting = $state(false);
+	let suggestionLit = $state<Highlight | null>(null);
+	$effect(() => {
+		const id = chosen;
+		const of = id ? byId.get(id) : undefined;
+		suggestionLit = null;
+		if (!id || !of || of.partner !== null || located(of)) {
+			suggested = null;
+			return;
+		}
+		if (untrack(() => suggested?.id) === id) return;
+		suggested = null;
+		suggesting = true;
+		getSuggestions(id)
+			.then((modules) => {
+				if (chosen === id) suggested = { id, modules };
+			})
+			.catch(() => {
+				// The card says why; here the photo is placed without them.
+			})
+			.finally(() => {
+				if (chosen === id) suggesting = false;
+			});
+	});
+	const strong = $derived(
+		suggested ? visibleSuggestions(displayedModules(suggested.modules, []), []) : []
+	);
+	const numberedSuggestions = $derived(numberCandidates(strong));
+	// On the map: the markers alone, the ways of the day stand for the neighbors in time.
+	const mapSuggestions = $derived(strong.map((module) => ({ ...module, track: [] })));
+
+	/** A suggestion as the place of the chosen photo: a draft, confirmed as any other. */
+	function placeSuggested(candidate: Candidate) {
+		if (chosen) draft(chosen, { lat: candidate.latitude, lon: candidate.longitude });
+	}
+
+	function locateSuggested(candidate: Candidate) {
+		mapView?.fitTo([
+			{ lat: candidate.latitude, lon: candidate.longitude, radius_m: candidate.radius_m }
+		]);
+	}
+
+	/** A click on the map: on a suggestion of the chosen photo, its place there; else lets go. */
+	function mapClick(point: LatLon) {
+		const hit = numberedSuggestions.find(
+			(i) => i.candidate.latitude === point.lat && i.candidate.longitude === point.lon
+		);
+		if (hit) placeSuggested(hit.candidate);
+		else chosen = null;
+	}
+
+	/** The photo a suggestion rests on, large (as a tile of the list). */
+	function peekNeighbor(photo: NeighborEvidence) {
+		peek = {
+			id: photo.asset_id,
+			file_name: photo.file_name,
+			type: 'IMAGE',
+			version: photo.version ?? null,
+			width: null,
+			height: null,
+			local_taken_at: photo.local_taken_at ?? ''
+		} as unknown as AssetItem;
+	}
+
 	/** Puts the photo there on the map, not confirmed yet. */
 	function draft(id: string, point: LatLon) {
 		const of = byId.get(id);
@@ -676,7 +755,12 @@
 		if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
 		const target = event.target as HTMLElement | null;
 		if (target?.closest('input, textarea, select, .maplibregl-map')) return;
-		if (event.key === 'ArrowLeft')
+		// 1–9: the suggestion of that number as the place of the chosen photo.
+		const numbered = /^[1-9]$/.test(event.key)
+			? numberedSuggestions.find((i) => i.key === Number(event.key))
+			: undefined;
+		if (numbered) placeSuggested(numbered.candidate);
+		else if (event.key === 'ArrowLeft')
 			open(event.shiftKey ? (day?.previous_unlocated ?? null) : (day?.previous ?? null));
 		else if (event.key === 'ArrowRight')
 			open(event.shiftKey ? (day?.next_unlocated ?? null) : (day?.next ?? null));
@@ -772,7 +856,10 @@
 						? { lat: photo.latitude!, lon: photo.longitude! }
 						: null}
 					picked={pin}
-					onpick={() => (chosen = null)}
+					onpick={mapClick}
+					suggestions={mapSuggestions}
+					highlight={suggestionLit}
+					onhighlight={(h) => (suggestionLit = h)}
 					ondragpin={(point) => chosen && draft(chosen, point)}
 					ondropasset={draft}
 					pickedPicture={pinPhoto && photo ? pictureOf(photo) : null}
@@ -893,7 +980,9 @@
 									onclick={(event) => {
 										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 										event.preventDefault();
-										choose(p.asset_id);
+										// The chosen photo again: let it go.
+										if (chosen === p.asset_id) chosen = null;
+										else choose(p.asset_id);
 									}}
 								/>
 							{/each}
@@ -924,7 +1013,9 @@
 									onclick={(event) => {
 										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
 										event.preventDefault();
-										choose(p.asset_id);
+										// The chosen photo again: let it go.
+										if (chosen === p.asset_id) chosen = null;
+										else choose(p.asset_id);
 									}}
 								/>
 							{/each}
@@ -992,6 +1083,18 @@
 							<p class="partner-note">
 								<Icon name="users" size={14} />{m.day_partner_photo_hint({ name: photo.partner })}
 							</p>
+						{/if}
+						{#if photo.partner === null && !located(photo)}
+							<DaySuggestions
+								items={numberedSuggestions}
+								loading={suggesting}
+								highlight={suggestionLit}
+								onhighlight={(h) => (suggestionLit = h)}
+								distance={(c) => wayDistanceM({ lat: c.latitude, lon: c.longitude }, ways)}
+								onplace={placeSuggested}
+								onlocate={locateSuggested}
+								onpeek={peekNeighbor}
+							/>
 						{/if}
 						<div class="actions">
 							{#if pending}

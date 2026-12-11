@@ -1424,5 +1424,7 @@
 	"time_write_undo": "Undo the write ({count})",
 	"time_write_undo_hint": "Puts back the time Immich showed before; photos whose date was changed since are left.",
 	"photo_time_written": "Steward wrote it to Immich with the clock shift {shift}",
-	"photo_time_written_undo": "Undo"
+	"photo_time_written_undo": "Undo",
+	"day_partner_photo": "{name}'s photo: only to look at",
+	"day_partner_photo_hint": "{name}'s photo: shared with you to look at, its place cannot be set or moved here."
 }

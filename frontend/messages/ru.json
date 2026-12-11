@@ -1424,5 +1424,7 @@
 	"time_write_undo": "Отменить запись ({count})",
 	"time_write_undo_hint": "Вернёт время, которое Immich показывал раньше; фото, дату которых с тех пор меняли, не трогаются.",
 	"photo_time_written": "Steward записал его в Immich со сдвигом часов {shift}",
-	"photo_time_written_undo": "Отменить"
+	"photo_time_written_undo": "Отменить",
+	"day_partner_photo": "Фото партнёра {name}: только для просмотра",
+	"day_partner_photo_hint": "Фото партнёра {name}: оно только для просмотра, место ему здесь не поставить и не передвинуть."
 }

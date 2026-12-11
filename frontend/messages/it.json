@@ -1424,5 +1424,7 @@
 	"time_write_undo": "Annulla la scrittura ({count})",
 	"time_write_undo_hint": "Ripristina l’ora mostrata prima in Immich; le foto la cui data è cambiata nel frattempo restano.",
 	"photo_time_written": "Steward l’ha scritta in Immich con lo scostamento dell’orologio {shift}",
-	"photo_time_written_undo": "Annulla"
+	"photo_time_written_undo": "Annulla",
+	"day_partner_photo": "Foto di {name}: solo da guardare",
+	"day_partner_photo_hint": "Foto di {name}: condivisa da guardare, il suo luogo qui non si può impostare né spostare."
 }

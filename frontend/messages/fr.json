@@ -1424,5 +1424,7 @@
 	"time_write_undo": "Annuler l’écriture ({count})",
 	"time_write_undo_hint": "Remet l’heure qu’Immich affichait ; les photos dont la date a changé depuis restent.",
 	"photo_time_written": "Steward l’a écrite dans Immich avec le décalage d’horloge {shift}",
-	"photo_time_written_undo": "Annuler"
+	"photo_time_written_undo": "Annuler",
+	"day_partner_photo": "Photo de {name} : seulement à regarder",
+	"day_partner_photo_hint": "Photo de {name} : partagée pour être regardée, son lieu ne peut pas être fixé ni déplacé ici."
 }

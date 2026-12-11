@@ -92,7 +92,8 @@ between releases.
   photo). The crosshair beside a camera (or Alt with a click on its circle) shows only that camera,
   again all of them; **Show all** brings back the hidden ones. A zoomed scale moves sideways by
   dragging, by Shift with the wheel or by the sideways wheel. The camera of a partner is marked
-  with their name; the hidden cameras go below the others, and a camera hides or shows at once.
+  with their name, and so is a partner's photo in the list of the day, which is only to look at
+  and cannot be dragged; the hidden cameras go below the others, and a camera hides or shows at once.
 
 ## [0.18.0] - 2026-12-09
 

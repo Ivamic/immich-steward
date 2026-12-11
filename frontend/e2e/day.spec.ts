@@ -149,6 +149,27 @@ test('the time of a camera is written to Immich after a preview, and undone', as
 	await expect(write).toContainText('Undone: 2');
 });
 
+test("a partner's photo is marked in the list and says it is only to look at", async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const shared = {
+		...day,
+		photos: day.photos.map((p) => (p.file_name === 'IMG_0051.JPG' ? { ...p, partner: 'Anna' } : p))
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': shared } }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await expect(page.getByRole('img', { name: "Anna's photo: only to look at" })).toHaveCount(1);
+	await page
+		.getByTitle(/^IMG_0051\.JPG/)
+		.first()
+		.click();
+	await expect(page.getByRole('region', { name: 'IMG_0051.JPG' })).toContainText(
+		"Anna's photo: shared with you to look at"
+	);
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {

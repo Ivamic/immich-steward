@@ -1424,5 +1424,7 @@
 	"time_write_undo": "Schreiben rückgängig machen ({count})",
 	"time_write_undo_hint": "Stellt die frühere Zeit in Immich wieder her; seitdem geänderte Fotos bleiben.",
 	"photo_time_written": "Steward hat sie mit der Uhrverschiebung {shift} in Immich geschrieben",
-	"photo_time_written_undo": "Rückgängig"
+	"photo_time_written_undo": "Rückgängig",
+	"day_partner_photo": "Foto von {name}: nur zum Ansehen",
+	"day_partner_photo_hint": "Foto von {name}: zum Ansehen geteilt, sein Ort kann hier nicht gesetzt oder verschoben werden."
 }

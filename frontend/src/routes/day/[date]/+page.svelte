@@ -604,7 +604,12 @@
 	function dragTile(event: DragEvent) {
 		const tile = (event.target as HTMLElement | null)?.closest<HTMLElement>('[data-asset]');
 		const of = tile?.dataset.asset ? byId.get(tile.dataset.asset) : undefined;
-		if (!event.dataTransfer || !of || of.partner !== null) return;
+		// A partner's photo is only looked at: it is not dragged at all.
+		if (of?.partner != null) {
+			event.preventDefault();
+			return;
+		}
+		if (!event.dataTransfer || !of) return;
 		event.dataTransfer.setData('text/x-steward-asset', of.asset_id);
 		event.dataTransfer.effectAllowed = 'move';
 		const picture = tile?.querySelector('img')?.currentSrc || pictureOf(of);
@@ -863,14 +868,27 @@
 										/>
 									</span>
 								{/snippet}
+								{#snippet partnerMark()}
+									<span
+										class="st-tile-marker partner"
+										role="img"
+										aria-label={m.day_partner_photo({ name: p.partner ?? '' })}
+										title={m.day_partner_photo({ name: p.partner ?? '' })}
+									>
+										<Icon name="users" size={14} strokeWidth={2.25} />
+									</span>
+								{/snippet}
 								<PhotoTile
 									item={p.item}
 									side={72}
 									href={cardHref(p.asset_id)}
 									chosen={p.asset_id === chosen}
-									title={`${p.file_name} · ${time(p)}`}
+									title={p.partner
+										? `${p.file_name} · ${time(p)} · ${m.day_partner_photo({ name: p.partner })}`
+										: `${p.file_name} · ${time(p)}`}
 									hints={located(p) ? [] : hintsOf(p.item, 15)}
 									state={where ? mark : undefined}
+									problem={p.partner ? partnerMark : undefined}
 									onpeek={() => (peek = p.item)}
 									onclick={(event) => {
 										if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -970,6 +988,10 @@
 						{/if}
 						{#if photo.partner === null && !pending}
 							<p class="muted">{m.day_move_hint()}</p>
+						{:else if photo.partner !== null}
+							<p class="partner-note">
+								<Icon name="users" size={14} />{m.day_partner_photo_hint({ name: photo.partner })}
+							</p>
 						{/if}
 						<div class="actions">
 							{#if pending}
@@ -1236,6 +1258,9 @@
 	.where {
 		color: var(--color-text-muted);
 	}
+	.st-tile-marker.partner {
+		color: var(--color-text-muted);
+	}
 	.where--set {
 		color: var(--color-success-text);
 	}
@@ -1371,6 +1396,15 @@
 	.chosen p {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-sm);
+	}
+	.partner-note {
+		display: flex;
+		align-items: center;
+		gap: var(--space-1);
+		color: var(--color-text-muted);
+	}
+	.partner-note :global(svg) {
+		flex: none;
 	}
 	.actions {
 		display: flex;

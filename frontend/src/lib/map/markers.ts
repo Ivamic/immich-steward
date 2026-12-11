@@ -15,6 +15,8 @@ export interface MapDot {
 	placed?: boolean;
 	/** Set on the map and not confirmed yet (the Day): hollow, in its color. */
 	draft?: boolean;
+	/** Of another day (the Day: the evening before, the morning after): small and pale. */
+	faded?: boolean;
 }
 
 /** The way of a camera through a day (the Day, D-319): a line through its located photos. */
@@ -22,8 +24,33 @@ export interface MapWay {
 	id: string;
 	/** As `rgb()`: map layers take no CSS variables. */
 	color: string;
-	/** `draft`: set on the map and not confirmed yet; the line to and from it is dashed. */
-	points: { lat: number; lon: number; draft?: boolean }[];
+	/** `draft`: set on the map and not confirmed yet; the line to and from it is dashed.
+	 * `overlap`: of another day; the line to and from it is pale. */
+	points: WayPoint[];
+}
+
+export interface WayPoint {
+	lat: number;
+	lon: number;
+	draft?: boolean;
+	overlap?: boolean;
+}
+
+/** A way cut into runs drawn alike: dashed where a point at either end is a draft, pale where
+ * one is of another day. */
+export function wayRuns(
+	points: WayPoint[]
+): { draft: boolean; overlap: boolean; points: WayPoint[] }[] {
+	const runs: { draft: boolean; overlap: boolean; points: WayPoint[] }[] = [];
+	for (let i = 1; i < points.length; i++) {
+		const [a, b] = [points[i - 1], points[i]];
+		const draft = Boolean(a.draft || b.draft);
+		const overlap = Boolean(a.overlap || b.overlap);
+		const last = runs.at(-1);
+		if (last && last.draft === draft && last.overlap === overlap) last.points.push(b);
+		else runs.push({ draft, overlap, points: [a, b] });
+	}
+	return runs;
 }
 
 /** A point offered for a photo without a location (the Day): a ring in the color of its camera. */

@@ -491,7 +491,8 @@
 					chosen: p.asset_id === chosen,
 					color: mapColors.get(cameraKey(p)),
 					placed: placed(p),
-					draft: drafts.has(p.asset_id)
+					draft: drafts.has(p.asset_id),
+					faded: p.overlap
 				}
 			];
 		})

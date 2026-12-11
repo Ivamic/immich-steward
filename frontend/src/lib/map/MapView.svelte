@@ -55,7 +55,7 @@
 		trackGradient
 	} from './trackColors.js';
 	import { moduleColor, moduleOnColor, resolvedColor } from './modulePalette.js';
-	import { markerElement, pinElement, shapeSvg } from './markers.js';
+	import { markerElement, pinElement, shapeSvg, wayRuns } from './markers.js';
 	import MapSourceSwitcher from './MapSourceSwitcher.svelte';
 	import {
 		FINE_FROM_ZOOM,
@@ -637,7 +637,12 @@
 			source: WAYS,
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			filter: ['!=', ['get', 'draft'], true],
-			paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8 }
+			paint: {
+				'line-color': ['get', 'color'],
+				'line-width': 3,
+				// To and from a photo of another day: pale, where the day starts and ends shows.
+				'line-opacity': ['case', ['get', 'overlap'], 0.3, 0.8]
+			}
 		});
 		// The parts through places not confirmed yet: dashed.
 		instance.addLayer({
@@ -649,7 +654,7 @@
 			paint: {
 				'line-color': ['get', 'color'],
 				'line-width': 3,
-				'line-opacity': 0.9,
+				'line-opacity': ['case', ['get', 'overlap'], 0.35, 0.9],
 				'line-dasharray': [1.5, 1.5]
 			}
 		});
@@ -672,25 +677,16 @@
 	}
 
 	$effect(() => {
-		// Cut into runs: solid, and dashed where a point at either end is not confirmed yet.
-		const features: Feature[] = ways.flatMap((way) => {
-			const runs: { draft: boolean; points: typeof way.points }[] = [];
-			for (let i = 1; i < way.points.length; i++) {
-				const [a, b] = [way.points[i - 1], way.points[i]];
-				const draft = Boolean(a.draft || b.draft);
-				const last = runs.at(-1);
-				if (last && last.draft === draft) last.points.push(b);
-				else runs.push({ draft, points: [a, b] });
-			}
-			return runs.map((run): Feature => ({
+		const features: Feature[] = ways.flatMap((way) =>
+			wayRuns(way.points).map((run): Feature => ({
 				type: 'Feature',
 				geometry: {
 					type: 'LineString',
 					coordinates: run.points.map((point) => [point.lon, point.lat])
 				},
-				properties: { id: way.id, color: way.color, draft: run.draft }
-			}));
-		});
+				properties: { id: way.id, color: way.color, draft: run.draft, overlap: run.overlap }
+			}))
+		);
 		if (!map || !ready) return;
 		(map.getSource(WAYS) as GeoJSONSource | undefined)?.setData({
 			type: 'FeatureCollection',
@@ -876,10 +872,21 @@
 			cluster: true,
 			clusterRadius: 32,
 			clusterMaxZoom: 17,
-			clusterProperties: { chosen: ['+', ['get', 'chosen']], apart: ['+', ['get', 'apart']] }
+			clusterProperties: {
+				chosen: ['+', ['get', 'chosen']],
+				apart: ['+', ['get', 'apart']],
+				// How many of the day itself: a circle of photos of other days only is pale.
+				inday: ['+', ['-', 1, ['get', 'faded']]]
+			}
 		});
 		const chosen: ExpressionSpecification = ['>', ['get', 'chosen'], 0];
 		const apart: ExpressionSpecification = ['>', ['get', 'apart'], 0];
+		// Of another day (the Day): small and pale, unless chosen.
+		const faded: ExpressionSpecification = [
+			'all',
+			['!', chosen],
+			['case', ['has', 'point_count'], ['==', ['get', 'inday'], 0], ['==', ['get', 'faded'], 1]]
+		];
 		instance.addLayer({
 			id: DOT_CIRCLES,
 			type: 'circle',
@@ -896,7 +903,14 @@
 					'#ffffff',
 					['coalesce', ['get', 'color'], DOT_COLOR]
 				],
-				'circle-radius': ['step', ['coalesce', ['get', 'point_count'], 1], 6, 2, 13, 50, 17],
+				'circle-radius': [
+					'case',
+					['all', faded, ['!', ['has', 'point_count']]],
+					4,
+					['step', ['coalesce', ['get', 'point_count'], 1], 6, 2, 13, 50, 17]
+				],
+				'circle-opacity': ['case', faded, 0.45, 1],
+				'circle-stroke-opacity': ['case', faded, 0.45, 1],
 				'circle-stroke-color': [
 					'case',
 					['==', ['get', 'draft'], 1],
@@ -909,6 +923,8 @@
 					'case',
 					['==', ['get', 'draft'], 1],
 					3.5,
+					faded,
+					1.5,
 					['==', ['get', 'placed'], 1],
 					3,
 					2
@@ -975,7 +991,8 @@
 				apart: dot.apart ? 1 : 0,
 				color: dot.color ?? null,
 				placed: dot.placed ? 1 : 0,
-				draft: dot.draft ? 1 : 0
+				draft: dot.draft ? 1 : 0,
+				faded: dot.faded ? 1 : 0
 			}
 		}));
 		if (!map || !ready) return;

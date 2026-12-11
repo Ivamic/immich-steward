@@ -98,6 +98,8 @@ between releases.
   much; those of another camera stay. The arrows to the days next to one, the first and the last
   day, and the day the page opens on lay the photos as the calendar does (the shifts of the
   clocks, the cameras hidden, the dates marked rough), so they no longer lead to an empty day.
+  The photos of the evening before and the morning after are small and pale on the map, and so
+  are the ways to them, so that where the day starts and ends shows.
 - **The time with the shift of the clock, written to Immich** (by a button, not by itself): under
   the clock of a camera on the Day, **Write the time to Immich…** shows first how many photos of
   the day (or of the whole shift) would change, by day, a few as they are and as they will be,

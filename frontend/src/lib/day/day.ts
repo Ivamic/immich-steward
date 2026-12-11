@@ -3,6 +3,7 @@
 // scale, the ways of the cameras on the map, the points offered, the place for the sun.
 import type { Day, DayCamera, DayPhoto, DaySuggestion, ModuleSuggestions } from '#lib/api.js';
 import { formatDelta } from '#lib/suggestions/format.js';
+import type { WayPoint } from '#lib/map/markers.js';
 import { timeMs, type Fix } from './sun.js';
 
 export interface Stroke {
@@ -117,15 +118,16 @@ export function lanes(
 export function ways(
 	day: Day,
 	drafts: ReadonlyMap<string, { lat: number; lon: number }> = new Map()
-): { key: string; points: { lat: number; lon: number; draft?: boolean }[] }[] {
+): { key: string; points: WayPoint[] }[] {
 	return day.cameras.map((camera) => ({
 		key: cameraKey(camera),
 		points: day.photos
 			.filter((p) => cameraKey(p) === cameraKey(camera))
 			.flatMap((p) => {
 				const draft = drafts.get(p.asset_id);
-				if (draft) return [{ lat: draft.lat, lon: draft.lon, draft: true }];
-				return located(p) ? [{ lat: p.latitude!, lon: p.longitude! }] : [];
+				const overlap = p.overlap || undefined;
+				if (draft) return [{ lat: draft.lat, lon: draft.lon, draft: true, overlap }];
+				return located(p) ? [{ lat: p.latitude!, lon: p.longitude!, overlap }] : [];
 			})
 	}));
 }

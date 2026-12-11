@@ -11,6 +11,10 @@ import {
 	scopeRange,
 	shiftText,
 	suggest,
+	trackColors,
+	trackLanes,
+	trackOf,
+	trackWays,
 	wayDistanceM,
 	ways
 } from './day.js';
@@ -186,5 +190,59 @@ describe('the circle of a place right only to a level', () => {
 	it('is as wide as the level, none when exact', () => {
 		expect(markRadiusM('city')).toBe(10_000);
 		expect(markRadiusM(null)).toBe(0);
+	});
+});
+
+describe('the GPS tracks of a day (D-329)', () => {
+	const point = (time: string, latitude: number) => ({
+		time,
+		latitude,
+		longitude: -9.14,
+		accuracy: null
+	});
+	const tracked: Day = {
+		...(day as unknown as Day),
+		tracks: [
+			{
+				device_id: 'd1',
+				name: 'Logger',
+				mine: true,
+				cameras: [],
+				points: [
+					point('2024-05-13T23:58:00', 38.7),
+					point('2024-05-14T00:01:00', 38.701),
+					point('2024-05-14T00:03:00', 38.702),
+					// Twenty minutes without a point: the track breaks off.
+					point('2024-05-14T00:23:00', 38.71)
+				],
+				runs: [
+					['2024-05-13T23:58:00', '2024-05-14T00:03:00'],
+					['2024-05-14T00:23:00', '2024-05-14T00:23:00']
+				]
+			}
+		]
+	};
+
+	it('have their colors after the cameras, and a lane with the spans they cover', () => {
+		const colors = trackColors(tracked);
+		expect(colors.get('track|d1')).toBe('var(--module-3)');
+		const [lane] = trackLanes(tracked, colors);
+		expect(lane).toMatchObject({ key: 'track|d1', label: 'Logger', track: true, strokes: [] });
+		expect(lane.runs).toEqual([
+			{ from: Date.parse('2024-05-13T23:58:00Z'), to: Date.parse('2024-05-14T00:03:00Z') },
+			{ from: Date.parse('2024-05-14T00:23:00Z'), to: Date.parse('2024-05-14T00:23:00Z') }
+		]);
+	});
+
+	it('are lines broken where they break off, pale before the day', () => {
+		const lines = trackWays(tracked);
+		expect(lines.map((l) => l.key)).toEqual(['track|d1|0', 'track|d1|1']);
+		expect(lines[0].points.map((p) => p.overlap)).toEqual([true, undefined, undefined]);
+		expect(lines[1].points).toHaveLength(1);
+	});
+
+	it('are found from a point offered on them', () => {
+		expect(trackOf(tracked, { track_id: 'd1' })?.name).toBe('Logger');
+		expect(trackOf(tracked, { track_id: null })).toBeNull();
 	});
 });

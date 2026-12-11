@@ -27,6 +27,8 @@ export interface MapWay {
 	/** `draft`: set on the map and not confirmed yet; the line to and from it is dashed.
 	 * `overlap`: of another day; the line to and from it is pale. */
 	points: WayPoint[];
+	/** A GPS track (D-329): a thinner line, under the ways of the photos. */
+	track?: boolean;
 }
 
 export interface WayPoint {

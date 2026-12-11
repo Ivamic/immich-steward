@@ -30,6 +30,7 @@
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
+	import TrackFit from '#lib/day/TrackFit.svelte';
 	import {
 		displayedModules,
 		numberCandidates,
@@ -52,6 +53,10 @@
 		stashPhotos,
 		suggest as suggestOn,
 		toPlace,
+		trackColors,
+		trackLanes,
+		trackOf,
+		trackWays,
 		wayDistanceM,
 		withHidden,
 		ways as waysOf,
@@ -425,7 +430,9 @@
 		if (to) goto(to);
 	}
 
-	const colors = $derived(day ? cameraColors(day) : new Map<string, string>());
+	const colors = $derived(
+		day ? new Map([...cameraColors(day), ...trackColors(day)]) : new Map<string, string>()
+	);
 	// The map takes no CSS variables: the colors as the theme shows them now.
 	const mapColors = $derived.by(() => {
 		void theme.resolved;
@@ -437,9 +444,16 @@
 	const photo = $derived(chosen ? (byId.get(chosen) ?? null) : null);
 	// The points offered for the photos without a location: the core's, or found here again
 	// (the same way) once places are put on the map on this page, confirmed or not.
-	const offered = $derived(
-		!day ? [] : drafts.size || placedHere.size ? suggestOn(day.photos, drafts) : day.suggestions
-	);
+	// A point on a track (D-329) stays as the core found it: it does not hang on other places.
+	const offered = $derived.by(() => {
+		if (!day) return [];
+		if (!drafts.size && !placedHere.size) return day.suggestions;
+		const onTrack = day.suggestions.filter(
+			(s) => s.track_id && !drafts.has(s.asset_id) && !placedHere.has(s.asset_id)
+		);
+		const tracked = new Set(onTrack.map((s) => s.asset_id));
+		return [...suggestOn(day.photos, drafts).filter((s) => !tracked.has(s.asset_id)), ...onTrack];
+	});
 	const suggestion = $derived(chosen ? (offered.find((s) => s.asset_id === chosen) ?? null) : null);
 	const places = $derived(day ? toPlace(day) : []);
 	const everyPhoto = $derived((day?.photos ?? []).filter((p) => !p.overlap));
@@ -500,11 +514,20 @@
 	);
 	const ways = $derived<MapWay[]>(
 		day
-			? waysOf(day, draftPoints).map((way) => ({
-					id: way.key,
-					color: mapColors.get(way.key) ?? '#888888',
-					points: way.points
-				}))
+			? [
+					// The tracks first: under the ways of the photos (D-329).
+					...trackWays(day).map((way) => ({
+						id: way.key,
+						color: mapColors.get(way.key.split('|').slice(0, 2).join('|')) ?? '#888888',
+						points: way.points,
+						track: true
+					})),
+					...waysOf(day, draftPoints).map((way) => ({
+						id: way.key,
+						color: mapColors.get(way.key) ?? '#888888',
+						points: way.points
+					}))
+				]
 			: []
 	);
 	// Set on the way, the way elsewhere now: the clocks changed since (D-328); not those moved
@@ -817,7 +840,7 @@
 					id: s.asset_id,
 					point: { lat: s.latitude, lon: s.longitude },
 					mark: byId.get(s.asset_id)?.place_mark ?? null,
-					via: 'day_way' as const
+					via: s.track_id ? ('day_track' as const) : ('day_way' as const)
 				}))
 		);
 		reviewingMoved = false;
@@ -842,7 +865,7 @@
 				id: at.asset_id,
 				point: { lat: suggestion.latitude, lon: suggestion.longitude },
 				mark: offeredMark,
-				via: 'day_way'
+				via: suggestion.track_id ? 'day_track' : 'day_way'
 			}
 		]);
 		const next = places.find((p) => p.asset_id !== at.asset_id && timeMs(p.time) > timeMs(at.time));
@@ -911,8 +934,22 @@
 		);
 	});
 
+	/** "UTC+9", "UTC−3:30". */
+	function utcText(offsetS: number): string {
+		const sign = offsetS < 0 ? '−' : '+';
+		const total = Math.abs(offsetS) / 60;
+		const minutes = total % 60;
+		return `UTC${sign}${Math.floor(total / 60)}${minutes ? `:${String(minutes).padStart(2, '0')}` : ''}`;
+	}
+
 	function suggestionText(): string {
 		if (!suggestion) return m.day_no_suggestion();
+		const track = day ? trackOf(day, suggestion) : null;
+		if (track)
+			return m.day_on_track({
+				track: track.name,
+				gap: formatDuration(Math.round(suggestion.gap_s))
+			});
 		const before = suggestion.before ? byId.get(suggestion.before)?.file_name : null;
 		const after = suggestion.after ? byId.get(suggestion.after)?.file_name : null;
 		if (before && after) return m.day_suggestion_between({ before, after });
@@ -1045,6 +1082,13 @@
 			<input type="checkbox" bind:checked={pinPhoto} />
 			{m.day_pin_photo()}
 		</label>
+		<a
+			class="st-btn st-btn--ghost st-btn--sm"
+			href={resolve('/tracks')}
+			title={m.day_tracks_hint()}
+		>
+			<Icon name="route" size={14} />{m.nav_tracks()}
+		</a>
 	</header>
 
 	<div class="main">
@@ -1430,6 +1474,15 @@
 						tuning = null;
 					}}
 				>
+					{#if day.tracks?.length && !tuned.hidden}
+						<TrackFit
+							day={day.day}
+							ownerId={tuned.owner_id}
+							camera={tuned.camera}
+							disabled={clockBusy}
+							ontry={tryShift}
+						/>
+					{/if}
 					{#if !partnerOf(tuned) && tunedDay}
 						<TimeWrite
 							camera={tuned.camera}
@@ -1467,26 +1520,36 @@
 					>
 				</p>
 			{/each}
+			{#if day.track_offset_rough && day.tracks?.length}
+				<p class="muted track-offset">
+					{m.day_track_offset_rough({ offset: utcText(day.track_offset_s ?? 0) })}
+				</p>
+			{/if}
 			{#if day.photos.length}
 				<DayTimeline
 					from={scale.from}
 					to={scale.to}
 					dayFrom={scale.dayFrom}
 					dayTo={scale.dayTo}
-					lanes={lanes(
-						day,
-						chosen,
-						colors,
-						// A partner's camera is marked so on the scale, its owner said there.
-						(camera) => camera.label || m.device_unknown(),
-						(step) => m.day_cut_mark({ step: formatDuration(Math.abs(step)) }),
-						new Set(drafts.keys()),
-						(camera) =>
-							m.day_camera_count({
-								photos: String(camera.photos),
-								located: String(camera.located)
-							})
-					)}
+					lanes={[
+						...trackLanes(day, colors, (track) =>
+							m.day_track_lane({ track: track.name, points: String(track.points.length) })
+						),
+						...lanes(
+							day,
+							chosen,
+							colors,
+							// A partner's camera is marked so on the scale, its owner said there.
+							(camera) => camera.label || m.device_unknown(),
+							(step) => m.day_cut_mark({ step: formatDuration(Math.abs(step)) }),
+							new Set(drafts.keys()),
+							(camera) =>
+								m.day_camera_count({
+									photos: String(camera.photos),
+									located: String(camera.located)
+								})
+						)
+					]}
 					light={scale.light}
 					onselect={choose}
 					ontoggle={(key, only) => {

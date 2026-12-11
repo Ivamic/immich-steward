@@ -639,9 +639,10 @@
 			filter: ['!=', ['get', 'draft'], true],
 			paint: {
 				'line-color': ['get', 'color'],
-				'line-width': 3,
+				// A GPS track (D-329): thinner than the ways of the photos.
+				'line-width': ['case', ['get', 'track'], 2, 3],
 				// To and from a photo of another day: pale, where the day starts and ends shows.
-				'line-opacity': ['case', ['get', 'overlap'], 0.3, 0.8]
+				'line-opacity': ['case', ['get', 'overlap'], 0.3, ['get', 'track'], 0.7, 0.8]
 			}
 		});
 		// The parts through places not confirmed yet: dashed.
@@ -684,7 +685,13 @@
 					type: 'LineString',
 					coordinates: run.points.map((point) => [point.lon, point.lat])
 				},
-				properties: { id: way.id, color: way.color, draft: run.draft, overlap: run.overlap }
+				properties: {
+					id: way.id,
+					color: way.color,
+					draft: run.draft,
+					overlap: run.overlap,
+					track: way.track ?? false
+				}
 			}))
 		);
 		if (!map || !ready) return;

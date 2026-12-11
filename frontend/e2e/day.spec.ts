@@ -487,3 +487,79 @@ test('a day is chosen in the calendar of the Day', async ({ page }) => {
 	await expect(page).toHaveURL(/\/day\/2024-05-10$/);
 	await expect(calendar).toBeHidden();
 });
+
+test('a photo is set on a GPS track of the day, and the shift found by the track is tried', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const located: object[] = [];
+	const tried: string[][] = [];
+	const tracked = {
+		...day,
+		suggestions: [
+			{
+				asset_id: 'c1',
+				latitude: 38.714,
+				longitude: -9.141,
+				radius_m: 30,
+				before: null,
+				after: null,
+				gap_s: 20,
+				track_id: 'd1'
+			}
+		],
+		tracks: [
+			{
+				device_id: 'd1',
+				name: 'OsmAnd~',
+				mine: true,
+				cameras: [],
+				points: [
+					{ time: '2024-05-14T08:30:00', latitude: 38.705, longitude: -9.14, accuracy: 10 },
+					{ time: '2024-05-14T09:30:00', latitude: 38.71, longitude: -9.141, accuracy: 10 },
+					{ time: '2024-05-14T10:30:00', latitude: 38.72, longitude: -9.14, accuracy: 10 }
+				],
+				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']]
+			}
+		],
+		track_offset_s: 3600,
+		track_offset_rough: false
+	};
+	await fakeCore(page, undefined, {
+		days: {
+			latest: '2024-05-14',
+			by: { '2024-05-14': tracked },
+			located,
+			tried,
+			fit: {
+				device_id: 'd1',
+				device_name: 'OsmAnd~',
+				shift_s: -4080,
+				anchors: 3,
+				median_m: 12,
+				next_m: 900,
+				distances: {}
+			}
+		}
+	});
+	await page.goto('/day/2024-05-14');
+	// The track has a lane of its own, over the cameras.
+	await expect(page.locator('.timeline .track-name')).toHaveText('OsmAnd~');
+	await expect(page.locator('.timeline .run')).toHaveCount(1);
+
+	await page.getByTitle('IMG_0050.JPG · 10:00').first().click();
+	const chosen = page.getByRole('region', { name: 'IMG_0050.JPG' });
+	await expect(chosen).toContainText('On the track OsmAnd~');
+	await chosen.getByRole('button', { name: 'Set here' }).click();
+	await expect
+		.poll(() => located, { timeout: 15_000 })
+		.toEqual([{ id: 'c1', latitude: 38.714, longitude: -9.141, via: 'day_track' }]);
+
+	// The clock of the Canon by the track: offered, tried when asked.
+	await page.getByRole('button', { name: /^Canon EOS 600D/ }).click();
+	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
+	await clock.getByRole('button', { name: 'By the track' }).click();
+	await expect(clock).toContainText('-1:08 by OsmAnd~: 3 photos, on average 10 m from the track');
+	await clock.getByRole('button', { name: 'Try' }).click();
+	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-4080|Canon\u001fCanon EOS 600D']);
+});

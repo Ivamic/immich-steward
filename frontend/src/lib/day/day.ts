@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // What the Day on the map (D-319) draws, made of the day the core sends: the lanes of the time
 // scale, the ways of the cameras on the map, the points offered, the place for the sun.
-import type { Day, DayCamera, DayPhoto, DaySuggestion, ModuleSuggestions } from '#lib/api.js';
+import type {
+	Day,
+	DayCamera,
+	DayPhoto,
+	DaySuggestion,
+	DayTrack,
+	ModuleSuggestions
+} from '#lib/api.js';
 import { formatDelta } from '#lib/suggestions/format.js';
 import type { WayPoint } from '#lib/map/markers.js';
 import { timeMs, type Fix } from './sun.js';
@@ -40,6 +47,9 @@ export interface Lane {
 	strokes: Stroke[];
 	/** Where its clock seems set back: before the photo at `t`. */
 	cuts?: { t: number; title: string }[];
+	/** A GPS track (D-329), not a camera: `runs` are the spans it covers, no strokes. */
+	track?: boolean;
+	runs?: { from: number; to: number }[];
 }
 
 /** A camera of the day (of whose photos: a partner's model is another camera). */
@@ -441,4 +451,60 @@ export function wayDistanceM(
 		}
 	}
 	return best;
+}
+
+/** The key of a GPS track (D-329) among the lanes and the ways of the day. */
+export const trackKey = (track: DayTrack) => `track|${track.device_id}`;
+
+/** The colors of the tracks of the day: after those of its cameras. */
+export function trackColors(day: Day): Map<string, string> {
+	return new Map(
+		(day.tracks ?? []).map((track, i) => [trackKey(track), cameraColor(day.cameras.length + i)])
+	);
+}
+
+/** The lanes of the tracks of the day: where each covers it. */
+export function trackLanes(
+	day: Day,
+	colors: Map<string, string>,
+	title: (track: DayTrack) => string = (t) => t.name
+): Lane[] {
+	return (day.tracks ?? []).map((track) => ({
+		key: trackKey(track),
+		label: track.name,
+		color: colors.get(trackKey(track)) ?? cameraColor(0),
+		track: true,
+		countTitle: title(track),
+		strokes: [],
+		runs: track.runs.map(([from, to]) => ({ from: timeMs(from), to: timeMs(to) }))
+	}));
+}
+
+/** A break of a track: no point for this long (as the core has it, `tracks.MOST_GAP`). */
+const TRACK_GAP_MS = 5 * 60_000;
+
+/** The lines of the tracks of the day, broken where a track breaks off; pale outside the day. */
+export function trackWays(day: Day): { key: string; points: WayPoint[] }[] {
+	const dayFrom = timeMs(`${day.day}T00:00:00`);
+	const dayTo = dayFrom + 86_400_000;
+	return (day.tracks ?? []).flatMap((track) => {
+		const runs: WayPoint[][] = [];
+		let last = -Infinity;
+		for (const point of track.points) {
+			const t = timeMs(point.time);
+			if (t - last > TRACK_GAP_MS || !runs.length) runs.push([]);
+			last = t;
+			runs[runs.length - 1].push({
+				lat: point.latitude,
+				lon: point.longitude,
+				overlap: t < dayFrom || t >= dayTo || undefined
+			});
+		}
+		return runs.map((points, i) => ({ key: `${trackKey(track)}|${i}`, points }));
+	});
+}
+
+/** The track a point offered for a photo lies on (D-329), if any. */
+export function trackOf(day: Day, s: { track_id?: string | null }): DayTrack | null {
+	return s.track_id ? ((day.tracks ?? []).find((t) => t.device_id === s.track_id) ?? null) : null;
 }

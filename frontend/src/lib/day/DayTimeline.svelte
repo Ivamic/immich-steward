@@ -76,15 +76,22 @@
 		}
 	});
 	const first = (lane: Lane) => Math.min(...lane.strokes.map((s) => s.t), Infinity);
+	// The tracks (D-329) first, then the cameras.
+	const tracks = $derived(lanes.filter((l) => l.track));
+	const cameras = $derived(lanes.filter((l) => !l.track));
 	const sorted = $derived(
 		order === 'photos'
-			? lanes
-			: [...lanes].sort((a, b) =>
+			? cameras
+			: [...cameras].sort((a, b) =>
 					order === 'name' ? a.label.localeCompare(b.label) : first(a) - first(b)
 				)
 	);
 	// The hidden cameras below the shown ones, in the same order.
-	const listed = $derived([...sorted.filter((l) => !l.hidden), ...sorted.filter((l) => l.hidden)]);
+	const listed = $derived([
+		...tracks,
+		...sorted.filter((l) => !l.hidden),
+		...sorted.filter((l) => l.hidden)
+	]);
 	const anyHidden = $derived(lanes.some((l) => l.hidden));
 	let view = $state<{ from: number; to: number } | null>(null);
 	const shown = $derived(view ?? { from, to });
@@ -231,69 +238,77 @@
 		<ul class="labels">
 			{#each listed as lane (lane.key)}
 				<li style:height="{LANE}px" style:--_c={lane.color} class:hidden={lane.hidden}>
-					{#if ontoggle}
-						<button
-							type="button"
-							class="swatch swatch--button"
-							class:swatch--off={lane.hidden}
-							aria-pressed={lane.hidden}
-							title={(lane.hidden ? m.day_camera_show() : m.day_camera_hide()) +
-								' · ' +
-								m.day_camera_only_keys()}
-							aria-label={lane.hidden
-								? m.day_camera_show_named({ camera: lane.label })
-								: m.day_camera_hide_named({ camera: lane.label })}
-							disabled={locked === lane.key}
-							onclick={(e) => ontoggle(lane.key, e.altKey)}
-						></button>
-					{:else}
+					{#if lane.track}
+						<!-- A GPS track: where it covers the day, nothing to set on it here. -->
 						<span class="swatch"></span>
-					{/if}
-					{#if ontune}
-						<button
-							type="button"
-							class="name name--button"
-							aria-pressed={tuning === lane.key}
-							title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
-							disabled={lane.hidden || (locked !== null && locked !== lane.key)}
-							onclick={() => ontune(lane.key)}
-							><span class="name-text">{lane.label}</span><Icon name="clock" size={11} /></button
+						<span class="name track-name" title={lane.countTitle ?? lane.label}
+							><Icon name="route" size={12} /><span class="name-text">{lane.label}</span></span
 						>
 					{:else}
-						<span class="name" title={lane.label}>{lane.label}</span>
-					{/if}
-					{#if lane.partner}
-						<span
-							class="partner"
-							title={m.day_lane_partner({ name: lane.partner })}
-							aria-label={m.day_lane_partner({ name: lane.partner })}
-						>
-							<Icon name="users" size={12} /><span class="partner-name">{lane.partner}</span>
-						</span>
-					{/if}
-					{#if lane.count}
-						<!-- Filled under as far as its photos have a location. -->
-						<span class="count" title={lane.countTitle} style:--_f="{(lane.share ?? 0) * 100}%"
-							>{lane.count}</span
-						>
-					{/if}
-					{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
-					{#if lane.differs}
-						<span class="differs" title={m.day_differs_hint()}>
-							<Icon name="triangle-alert" size={12} />
-						</span>
-					{/if}
-					{#if ontoggle && lanes.length > 1}
-						<button
-							type="button"
-							class="only"
-							title={m.day_camera_only()}
-							aria-label={m.day_camera_only_named({ camera: lane.label })}
-							disabled={locked !== null && locked !== lane.key}
-							onclick={() => ontoggle(lane.key, true)}
-						>
-							<Icon name="crosshair" size={12} />
-						</button>
+						{#if ontoggle}
+							<button
+								type="button"
+								class="swatch swatch--button"
+								class:swatch--off={lane.hidden}
+								aria-pressed={lane.hidden}
+								title={(lane.hidden ? m.day_camera_show() : m.day_camera_hide()) +
+									' · ' +
+									m.day_camera_only_keys()}
+								aria-label={lane.hidden
+									? m.day_camera_show_named({ camera: lane.label })
+									: m.day_camera_hide_named({ camera: lane.label })}
+								disabled={locked === lane.key}
+								onclick={(e) => ontoggle(lane.key, e.altKey)}
+							></button>
+						{:else}
+							<span class="swatch"></span>
+						{/if}
+						{#if ontune}
+							<button
+								type="button"
+								class="name name--button"
+								aria-pressed={tuning === lane.key}
+								title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
+								disabled={lane.hidden || (locked !== null && locked !== lane.key)}
+								onclick={() => ontune(lane.key)}
+								><span class="name-text">{lane.label}</span><Icon name="clock" size={11} /></button
+							>
+						{:else}
+							<span class="name" title={lane.label}>{lane.label}</span>
+						{/if}
+						{#if lane.partner}
+							<span
+								class="partner"
+								title={m.day_lane_partner({ name: lane.partner })}
+								aria-label={m.day_lane_partner({ name: lane.partner })}
+							>
+								<Icon name="users" size={12} /><span class="partner-name">{lane.partner}</span>
+							</span>
+						{/if}
+						{#if lane.count}
+							<!-- Filled under as far as its photos have a location. -->
+							<span class="count" title={lane.countTitle} style:--_f="{(lane.share ?? 0) * 100}%"
+								>{lane.count}</span
+							>
+						{/if}
+						{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
+						{#if lane.differs}
+							<span class="differs" title={m.day_differs_hint()}>
+								<Icon name="triangle-alert" size={12} />
+							</span>
+						{/if}
+						{#if ontoggle && cameras.length > 1}
+							<button
+								type="button"
+								class="only"
+								title={m.day_camera_only()}
+								aria-label={m.day_camera_only_named({ camera: lane.label })}
+								disabled={locked !== null && locked !== lane.key}
+								onclick={() => ontoggle(lane.key, true)}
+							>
+								<Icon name="crosshair" size={12} />
+							</button>
+						{/if}
 					{/if}
 				</li>
 			{/each}
@@ -332,6 +347,25 @@
 					{#each listed as lane, i (lane.key)}
 						{@const y = i * LANE}
 						<line class="lane" x1="0" x2={width} y1={y + LANE} y2={y + LANE} />
+						{#each lane.runs ?? [] as run (run.from)}
+							{#if run.to >= shown.from && run.from <= shown.to}
+								<!-- Where the track covers the day. -->
+								<rect
+									class="run"
+									style:--_c={lane.color}
+									x={x(Math.max(run.from, shown.from))}
+									width={Math.max(
+										2,
+										x(Math.min(run.to, shown.to)) - x(Math.max(run.from, shown.from))
+									)}
+									y={y + 8}
+									height={LANE - 16}
+									rx="2"
+								>
+									<title>{lane.countTitle ?? lane.label}</title>
+								</rect>
+							{/if}
+						{/each}
 						{#each lane.strokes as stroke (stroke.id)}
 							{#if stroke.t >= shown.from && stroke.t <= shown.to}
 								<!-- svelte-ignore a11y_click_events_have_key_events -->
@@ -392,6 +426,16 @@
 </div>
 
 <style>
+	.run {
+		fill: var(--_c);
+		opacity: 0.55;
+	}
+	.track-name {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--space-1);
+		min-width: 0;
+	}
 	.timeline {
 		position: relative;
 		display: grid;

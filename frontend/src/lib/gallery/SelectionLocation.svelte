@@ -307,19 +307,20 @@
 			{#if coordinatesInvalid}
 				<p class="st-field__error">{m.photo_coordinates_invalid()}</p>
 			{/if}
-			{#if picked}
-				<PlacePrecision bind:mark={placeMark} small />
-			{/if}
-			<button
-				type="button"
-				class="st-btn st-btn--primary st-btn--lg st-btn--block"
-				disabled={!picked || !writes}
-				onclick={save}
-			>
-				<Icon name="map-pin-check" />
-				{m.selection_save({ count: writes })}
-				<Kbd>Enter</Kbd>
-			</button>
+			<!-- How exact the place is, beside the button: always there, nothing moves. -->
+			<div class="save-row">
+				<button
+					type="button"
+					class="save st-btn st-btn--primary st-btn--lg st-btn--block"
+					disabled={!picked || !writes}
+					onclick={save}
+				>
+					<Icon name="map-pin-check" />
+					{m.selection_save({ count: writes })}
+					<Kbd>Enter</Kbd>
+				</button>
+				<PlacePrecision bind:mark={placeMark} inline disabled={!picked} />
+			</div>
 			{#if located}
 				<!-- Below the button and framed, so that it is not missed; warm while on. -->
 				<label class="st-check st-check--sm overwrite" class:on={overwrite}>
@@ -372,6 +373,14 @@
 </dialog>
 
 <style>
+	.save-row {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.save-row .save {
+		flex: 1;
+		min-width: 0;
+	}
 	/* Fills the window: the map on the left, the controls on the right, as in the photo card. */
 	.window {
 		display: grid;

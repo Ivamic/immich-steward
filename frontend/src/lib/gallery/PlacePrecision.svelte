@@ -9,18 +9,25 @@
 
 	let {
 		mark = $bindable(null),
-		small = false
+		small = false,
+		inline = false,
+		disabled = false
 	}: {
 		mark?: PlaceMark | null;
 		small?: boolean;
+		/** Beside the button that saves the place: no name of its own, the same height. */
+		inline?: boolean;
+		disabled?: boolean;
 	} = $props();
 </script>
 
-<label class="precision">
-	<span class="name">{m.place_mark_title()}</span>
+<label class="precision" class:inline title={inline ? m.place_mark_title() : undefined}>
+	{#if !inline}<span class="name">{m.place_mark_title()}</span>{/if}
 	<span class="st-input st-input--select" class:st-input--sm={small}
 		><select
 			value={mark ?? ''}
+			{disabled}
+			aria-label={inline ? m.place_mark_title() : undefined}
 			onchange={(e) => (mark = (e.currentTarget.value || null) as PlaceMark | null)}
 		>
 			<option value="">{placeMarkLabel(null)}</option>
@@ -37,6 +44,13 @@
 		align-items: center;
 		gap: var(--space-2);
 		font-size: var(--text-sm);
+	}
+	.inline {
+		flex: none;
+		align-self: stretch;
+	}
+	.inline .st-input {
+		height: 100%;
 	}
 	.name {
 		color: var(--color-text-muted);

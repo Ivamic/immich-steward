@@ -1355,23 +1355,24 @@
 								{m.photo_direction_will_drop({ meters: MOVED_FAR_M })}
 							</p>
 						{/if}
-						{#if picked}
-							<PlacePrecision bind:mark={pickedMark} small />
-						{/if}
-						<!-- Re-created for every new point, so that it catches the eye each time. -->
-						{#key picked}
-							<button
-								type="button"
-								class="save st-btn st-btn--primary st-btn--lg st-btn--block"
-								class:ready={picked}
-								disabled={!picked}
-								onclick={save}
-							>
-								<Icon name="map-pin-check" />
-								{m.photo_save()}
-								<Kbd>Enter</Kbd>
-							</button>
-						{/key}
+						<!-- How exact the place is, beside the button: always there, nothing moves. -->
+						<div class="save-row">
+							<!-- Re-created for every new point, so that it catches the eye each time. -->
+							{#key picked}
+								<button
+									type="button"
+									class="save st-btn st-btn--primary st-btn--lg st-btn--block"
+									class:ready={picked}
+									disabled={!picked}
+									onclick={save}
+								>
+									<Icon name="map-pin-check" />
+									{m.photo_save()}
+									<Kbd>Enter</Kbd>
+								</button>
+							{/key}
+							<PlacePrecision bind:mark={pickedMark} inline disabled={!picked} />
+						</div>
 						<div class="actions">
 							{#if asset.review_status === 'new'}
 								<button
@@ -1843,6 +1844,14 @@
 	.title span {
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);
+	}
+	.save-row {
+		display: flex;
+		gap: var(--space-2);
+	}
+	.save-row .save {
+		flex: 1;
+		min-width: 0;
 	}
 	.written {
 		display: flex;

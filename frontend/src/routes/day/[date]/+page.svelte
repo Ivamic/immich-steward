@@ -971,17 +971,6 @@
 						{#if photo.partner === null && !pending}
 							<p class="muted">{m.day_move_hint()}</p>
 						{/if}
-						{#if pending}
-							<PlacePrecision
-								bind:mark={
-									() => pending.mark,
-									(mark) => drafts.set(photo.asset_id, { point: pending.point, mark })
-								}
-								small
-							/>
-						{:else if photo.partner === null && !located(photo) && suggestion}
-							<PlacePrecision bind:mark={offeredMark} small />
-						{/if}
 						<div class="actions">
 							{#if pending}
 								<button
@@ -991,6 +980,14 @@
 								>
 									<Icon name="map-pin-check" size={14} />{m.day_draft_confirm()}
 								</button>
+								<PlacePrecision
+									bind:mark={
+										() => pending.mark,
+										(mark) => drafts.set(photo.asset_id, { point: pending.point, mark })
+									}
+									small
+									inline
+								/>
 								<button
 									type="button"
 									class="st-btn st-btn--sm"
@@ -1006,6 +1003,7 @@
 								>
 									<Icon name="map-pin-check" size={14} />{m.day_place_here()}
 								</button>
+								<PlacePrecision bind:mark={offeredMark} small inline />
 							{/if}
 							{#if photo.partner === null}
 								<a class="st-btn st-btn--sm" href={cardHref(photo.asset_id)}>

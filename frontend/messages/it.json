@@ -1536,5 +1536,9 @@
 	"tracks_cameras_other": "Altre fotocamere",
 	"tracks_camera_photos": "{camera} ({count})",
 	"day_clock_minus_ten": "−10 min",
-	"day_clock_plus_ten": "+10 min"
+	"day_clock_plus_ten": "+10 min",
+	"day_clock_open": "Orologio",
+	"day_clock_open_hint": "L’orologio di questa fotocamera: il suo spostamento per la giornata, con i pulsanti, con una traccia o con l’ora reale di una foto.",
+	"day_photo_time": "{photo} scattata alle",
+	"day_photo_time_hint": "L’ora reale dello scatto: scrivila (ad esempio quella di una foto dell’orologio del telefono) e lo spostamento segue; cambiato lo spostamento, segue lei."
 }

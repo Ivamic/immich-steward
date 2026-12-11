@@ -122,6 +122,34 @@ test('a shift of a clock is set from a photo on', async ({ page }) => {
 		]);
 });
 
+test('the clock of a photo opens by its time, and its real time typed gives the shift', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const tried: string[][] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, tried }
+	});
+	await page.goto('/day/2024-05-14');
+	await page
+		.getByTitle(/^IMG_0051\.JPG/)
+		.first()
+		.click();
+	const chosen = page.getByRole('region', { name: 'IMG_0051.JPG' });
+	await chosen.getByRole('button', { name: 'Clock', exact: true }).click();
+	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
+	// 11:30 by its clock, 67 minutes fast: taken at 10:23.
+	const taken = clock.getByLabel('IMG_0051.JPG taken at');
+	await expect(taken).toHaveValue('10:23:00');
+	await taken.fill('10:30:00');
+	await taken.dispatchEvent('change');
+	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:00');
+	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-3600|Canon\u001fCanon EOS 600D']);
+	// The other way: the shift moved, the time follows.
+	await clock.getByRole('button', { name: '+10 min' }).click();
+	await expect(taken).toHaveValue('10:40:00');
+});
+
 test('the time of a camera is written to Immich after a preview, and undone', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const timeWrites = { writes: [] as object[], undos: [] as object[] };

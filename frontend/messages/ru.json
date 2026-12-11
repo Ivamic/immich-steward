@@ -1536,5 +1536,9 @@
 	"tracks_cameras_other": "Другие камеры",
 	"tracks_camera_photos": "{camera} ({count})",
 	"day_clock_minus_ten": "−10 мин",
-	"day_clock_plus_ten": "+10 мин"
+	"day_clock_plus_ten": "+10 мин",
+	"day_clock_open": "Часы",
+	"day_clock_open_hint": "Часы этой камеры: сдвиг на день кнопками, по треку или по настоящему времени снимка.",
+	"day_photo_time": "{photo} снято в",
+	"day_photo_time_hint": "Настоящее время съёмки: введите его (например, время на снимке часов телефона), и сдвиг посчитается сам; поменяете сдвиг — поменяется время."
 }

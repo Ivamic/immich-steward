@@ -1536,5 +1536,9 @@
 	"tracks_cameras_other": "Andere Kameras",
 	"tracks_camera_photos": "{camera} ({count})",
 	"day_clock_minus_ten": "−10 Min.",
-	"day_clock_plus_ten": "+10 Min."
+	"day_clock_plus_ten": "+10 Min.",
+	"day_clock_open": "Uhr",
+	"day_clock_open_hint": "Die Uhr dieser Kamera: ihre Verschiebung für den Tag, per Knöpfe, per Track oder per tatsächlicher Zeit eines Fotos.",
+	"day_photo_time": "{photo} aufgenommen um",
+	"day_photo_time_hint": "Die tatsächliche Aufnahmezeit: eintippen (etwa die Zeit auf einem Foto der Handyuhr), die Verschiebung folgt; wird die Verschiebung geändert, folgt die Zeit."
 }

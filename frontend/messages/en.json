@@ -1536,5 +1536,9 @@
 	"tracks_cameras_other": "Other cameras",
 	"tracks_camera_photos": "{camera} ({count})",
 	"day_clock_minus_ten": "−10 min",
-	"day_clock_plus_ten": "+10 min"
+	"day_clock_plus_ten": "+10 min",
+	"day_clock_open": "Clock",
+	"day_clock_open_hint": "The clock of this camera: its shift for the day, by buttons, by a track or by the real time of a photo.",
+	"day_photo_time": "{photo} taken at",
+	"day_photo_time_hint": "The time it was really taken: type it (the time shown on a photo of the phone's clock, say) and the shift follows; the shift moved, it follows."
 }

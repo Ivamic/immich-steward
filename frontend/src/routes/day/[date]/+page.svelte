@@ -33,6 +33,7 @@
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
 	import TrackFit from '#lib/day/TrackFit.svelte';
 	import TrackLinks from '#lib/day/TrackLinks.svelte';
+	import PhotoTime from '#lib/day/PhotoTime.svelte';
 	import {
 		displayedModules,
 		numberCandidates,
@@ -1353,11 +1354,36 @@
 							</div>
 							<h3>{photo.file_name}</h3>
 						</div>
-						<p>
-							{m.day_by_clock({
-								time: clockTime(photo),
-								camera: camera ? cameraLabel(camera) : ''
-							})}
+						<!-- Its time, and the clock of its camera beside it. -->
+						<p class="clock-row">
+							<span
+								>{m.day_by_clock({
+									time: clockTime(photo),
+									camera: camera ? cameraLabel(camera) : ''
+								})}</span
+							>
+							{#if camera && !camera.hidden && tuning !== cameraKey(camera) && (trial === null || cameraKey(trial) === cameraKey(photo))}
+								<button
+									type="button"
+									class="st-btn st-btn--ghost st-btn--sm"
+									title={m.day_clock_open_hint()}
+									disabled={clockBusy}
+									onclick={() => tune(camera)}
+								>
+									<Icon name="clock" size={14} />{m.day_clock_open()}
+								</button>
+							{/if}
+							{#if !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
+								<button
+									type="button"
+									class="st-btn st-btn--ghost st-btn--sm"
+									title={m.day_clock_from_here_hint()}
+									disabled={clockBusy}
+									onclick={tuneFromPhoto}
+								>
+									<Icon name="clock" size={14} />{m.day_clock_from_here()}
+								</button>
+							{/if}
 						</p>
 						{#if photo.shift_s}
 							<p>{m.day_on_the_day({ time: time(photo), shift: formatDelta(photo.shift_s) })}</p>
@@ -1453,17 +1479,6 @@
 									{m.day_open_card()}
 								</a>
 							{/if}
-							{#if !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
-								<button
-									type="button"
-									class="st-btn st-btn--sm"
-									title={m.day_clock_from_here_hint()}
-									disabled={clockBusy}
-									onclick={tuneFromPhoto}
-								>
-									<Icon name="clock" size={14} />{m.day_clock_from_here()}
-								</button>
-							{/if}
 							{#if cut && trial === null}
 								<button
 									type="button"
@@ -1513,6 +1528,16 @@
 					}}
 				>
 					{#snippet tools()}
+						{@const timedPhoto = photo && cameraKey(photo) === cameraKey(tuned) ? photo : tuneFrom}
+						{#if timedPhoto && !tuned.timed}
+							<PhotoTime
+								name={timedPhoto.file_name}
+								clock={timedPhoto.clock}
+								shift={tunedShift}
+								disabled={clockBusy}
+								onshift={tryShift}
+							/>
+						{/if}
 						{#if day.tracks?.length && !tuned.hidden}
 							<TrackFit
 								day={day.day}
@@ -1951,6 +1976,12 @@
 	.chosen p {
 		margin: 0 0 var(--space-1);
 		font-size: var(--text-sm);
+	}
+	.clock-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0 var(--space-1);
 	}
 	.partner-note {
 		display: flex;

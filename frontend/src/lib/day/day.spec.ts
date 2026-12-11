@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { day } from '../../../e2e/day-data.js';
 import type { Candidate, Day, ModuleSuggestions } from '#lib/api.js';
 import {
+	shiftByTime,
+	timeWithShift,
 	beyondOwnWay,
 	carried,
 	markRadiusM,
@@ -244,5 +246,18 @@ describe('the GPS tracks of a day (D-329)', () => {
 	it('are found from a point offered on them', () => {
 		expect(trackOf(tracked, { track_id: 'd1' })?.name).toBe('Logger');
 		expect(trackOf(tracked, { track_id: null })).toBeNull();
+	});
+});
+
+describe('the time of a photo and the shift of its clock', () => {
+	it('gives the time with the shift, and the shift for a time typed', () => {
+		expect(timeWithShift('2024-05-14T17:47:22', 0)).toBe('17:47:22');
+		expect(timeWithShift('2024-05-14T17:47:22', -4020)).toBe('16:40:22');
+		expect(shiftByTime('2024-05-14T17:47:22', 0, '17:52')).toBe(4 * 60 + 38);
+		expect(shiftByTime('2024-05-14T17:47:22', 60, '17:47:22')).toBe(0);
+		// Past midnight: the next day, not 23 hours back.
+		expect(shiftByTime('2024-05-14T23:50:00', 0, '00:10')).toBe(20 * 60);
+		expect(shiftByTime('2024-05-14T00:10:00', 0, '23:50')).toBe(-20 * 60);
+		expect(shiftByTime('2024-05-14T00:10:00', 0, 'noon')).toBeNull();
 	});
 });

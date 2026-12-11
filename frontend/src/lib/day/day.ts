@@ -511,3 +511,23 @@ export function trackWays(day: Day): { key: string; points: WayPoint[] }[] {
 export function trackOf(day: Day, s: { track_id?: string | null }): DayTrack | null {
 	return s.track_id ? ((day.tracks ?? []).find((t) => t.device_id === s.track_id) ?? null) : null;
 }
+
+/** The time of day (HH:MM:SS) of a photo by the clock of its camera with a shift. */
+export function timeWithShift(clock: string, shift: number): string {
+	const at = new Date(`${clock.slice(0, 19)}Z`).getTime() + shift * 1000;
+	return new Date(at).toISOString().slice(11, 19);
+}
+
+/** The shift that gives the photo this time of day (HH:MM or HH:MM:SS): the one nearest the
+ * shift it has (a time past midnight is the next day, not 23 hours back); null if unreadable. */
+export function shiftByTime(clock: string, shift: number, time: string): number | null {
+	const parts = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(time.trim());
+	if (!parts) return null;
+	const [, h, mi, s] = parts;
+	const wanted = Number(h) * 3600 + Number(mi) * 60 + Number(s ?? 0);
+	const [nh, nm, ns] = timeWithShift(clock, shift).split(':').map(Number);
+	let delta = wanted - (nh * 3600 + nm * 60 + ns);
+	if (delta > 43_200) delta -= 86_400;
+	if (delta < -43_200) delta += 86_400;
+	return shift + delta;
+}

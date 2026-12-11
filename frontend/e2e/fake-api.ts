@@ -258,6 +258,8 @@ export async function fakeCore(
 			cameras: object[];
 			loaded: object[];
 			calls: { method: string; path: string; body?: unknown; query?: string }[];
+			/** The days of each device. */
+			days?: Record<string, object[]>;
 		};
 	} = {}
 ) {
@@ -300,6 +302,8 @@ export async function fakeCore(
 			return json(route, { fit: days.fit ?? null });
 		if (tracks && path === '/api/tracks')
 			return json(route, { devices: tracks.devices, cameras: tracks.cameras });
+		const trackDays = path.match(/^\/api\/tracks\/devices\/([^/]+)\/days$/);
+		if (tracks && trackDays) return json(route, { days: tracks.days?.[trackDays[1]] ?? [] });
 		if (tracks && path.startsWith('/api/tracks/')) {
 			const sent = route.request().postDataBuffer();
 			tracks.calls.push({

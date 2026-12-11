@@ -71,7 +71,9 @@ class TrackModule:
                 return ModuleResult(note="no_track_then", shift_s=shift_s)
             at = local + shift - timedelta(seconds=offset_s)
         at_utc = at.replace(tzinfo=UTC)
-        joined = [w for w in found if camera in w.cameras]
+        # The day the photo lies on, as the Day has it: a camera goes with a device on a day.
+        on = (local + shift).date()
+        joined = [w for w in found if w.went_with(camera, on)]
         mine = [w for w in found if w.mine and w not in joined]
         candidates: list[Candidate] = []
         for group in (joined, mine):

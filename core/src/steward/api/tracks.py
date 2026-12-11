@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The GPS tracks of the account (`steward.tracks`, D-329): their devices, files and cameras."""
 
-from datetime import datetime
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel, Field
 
+from steward import day as day_module
 from steward import tracks
 from steward.deps import CurrentAccount, DbDep
 from steward.errors import ApiError
@@ -27,6 +28,10 @@ class TrackFileOut(BaseModel):
     start_at: datetime | None
     end_at: datetime | None
     created_at: datetime
+    # The local dates of its points, as the Day has them.
+    first_day: date | None
+    last_day: date | None
+    days: int
 
 
 class TrackDeviceOut(BaseModel):
@@ -36,7 +41,7 @@ class TrackDeviceOut(BaseModel):
     mine: bool
     # Named by the user: a device made for a file is not, until then.
     confirmed: bool
-    # The cameras of the account that went with it.
+    # The cameras of the account that went with it, on any of its days.
     cameras: list[str]
     points: int
     start_at: datetime | None
@@ -149,13 +154,59 @@ async def delete_device(device_id: UUID, account: CurrentAccount, db: DbDep) -> 
     return Response(status_code=204)
 
 
+class TrackDayOut(BaseModel):
+    day: date
+    points: int
+    start_at: datetime
+    end_at: datetime
+    # The account's own photos the Day lays on it, and of them those to place.
+    photos: int
+    unlocated: int
+    # The cameras that went with the device that day.
+    cameras: list[str]
+
+
+class TrackDaysOut(BaseModel):
+    days: list[TrackDayOut]
+
+
+@router.get("/devices/{device_id}/days")
+async def get_days(device_id: UUID, account: CurrentAccount, db: DbDep) -> TrackDaysOut:
+    """The days the device has points on, the newest first, with the photos of each."""
+    found = await tracks.days(db, account.id, device_id)
+    if not found:
+        return TrackDaysOut(days=[])
+    counted = await day_module.laid_days(
+        db,
+        account.id,
+        datetime.combine(found[-1].day, time()),
+        datetime.combine(found[0].day + timedelta(days=1), time()),
+    )
+    return TrackDaysOut(
+        days=[
+            TrackDayOut(
+                day=d.day,
+                points=d.points,
+                start_at=d.start_at,
+                end_at=d.end_at,
+                photos=counted[d.day][0] if d.day in counted else 0,
+                unlocated=counted[d.day][1] if d.day in counted else 0,
+                cameras=d.cameras,
+            )
+            for d in found
+        ]
+    )
+
+
 class CameraIn(BaseModel):
     camera: str = Field(max_length=512)
+    # The day it went with the device (local date, as the Day has it).
+    day: date
 
 
 @router.post("/devices/{device_id}/cameras", status_code=204)
 async def link_camera(device_id: UUID, body: CameraIn, account: CurrentAccount, db: DbDep) -> None:
-    await tracks.link_camera(db, account.id, device_id, body.camera)
+    await tracks.link_camera(db, account.id, device_id, body.camera, body.day)
 
 
 @router.delete("/devices/{device_id}/cameras", status_code=204)
@@ -164,8 +215,9 @@ async def unlink_camera(
     account: CurrentAccount,
     db: DbDep,
     camera: Annotated[str, Query(max_length=512)],
+    day: date,
 ) -> Response:
-    await tracks.unlink_camera(db, account.id, device_id, camera)
+    await tracks.unlink_camera(db, account.id, device_id, camera, day)
     return Response(status_code=204)
 
 

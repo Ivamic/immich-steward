@@ -866,8 +866,9 @@ class TrackDevice(Base):
 
 
 class TrackDeviceCamera(Base):
-    """A camera of the account that went with a track device (D-329): its photos are set by that
-    track first, and the Day shows them with it. Any number of cameras to a device, and back."""
+    """A camera of the account that went with a track device on a day (D-329): its photos of
+    that day are set by that track first, and the Day shows them with it. Any number of cameras
+    to a device on a day, and back; another day, other cameras."""
 
     __tablename__ = "track_device_camera"
 
@@ -876,6 +877,8 @@ class TrackDeviceCamera(Base):
     )
     # As `CameraClock.camera`; the account's own camera.
     camera: Mapped[str] = mapped_column(String(512), primary_key=True)
+    # The day as the Day has it: the local date of the photos.
+    day: Mapped[date] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

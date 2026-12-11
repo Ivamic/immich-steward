@@ -25,6 +25,10 @@
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import EmptyState from '#lib/ui/EmptyState.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
+	import TrackDays from '#lib/tracks/TrackDays.svelte';
+	import TrackFiles from '#lib/tracks/TrackFiles.svelte';
+	import { sortDevices } from '#lib/tracks/tracks.js';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 
 	let devices = $state<TrackDevice[] | null>(null);
 	let cameras = $state<TrackCamera[]>([]);
@@ -38,11 +42,34 @@
 	let results = $state<{ key: string; text: string; failed: boolean }[]>([]);
 	let reading = $state<string | null>(null);
 	let dragging = $state(false);
+	// Files over a device: they go into it.
+	let dropOn = $state<string | null>(null);
 	let picker = $state<HTMLInputElement>();
 
 	// Asked before it is done: join, delete a device or a file.
 	let asking = $state<{ text: string; action: () => Promise<void> } | null>(null);
 	let renaming = $state<{ id: string; name: string } | null>(null);
+
+	// The devices open (the first few at first), what each shows, and the days of a file shown.
+	const open = new SvelteSet<string>();
+	let opened = false;
+	const views = new SvelteMap<string, 'days' | 'files'>();
+	const spans = new SvelteMap<string, { name: string; from: string; to: string }>();
+	// Changes each time the devices are loaded again: their days are asked again.
+	let version = $state(0);
+
+	const sorted = $derived(sortDevices(devices ?? []));
+
+	function toggle(id: string) {
+		if (open.has(id)) open.delete(id);
+		else open.add(id);
+	}
+
+	const viewOf = (id: string) => views.get(id) ?? 'days';
+	function setView(id: string, view: 'days' | 'files') {
+		views.set(id, view);
+		if (view === 'files') spans.delete(id);
+	}
 
 	const day = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
 	const count = new Intl.NumberFormat(getLocale());
@@ -52,6 +79,11 @@
 			const found = await getTracks();
 			devices = found.devices;
 			cameras = found.cameras;
+			version++;
+			if (!opened) {
+				opened = true;
+				for (const d of sortDevices(found.devices).slice(0, 2)) open.add(d.id);
+			}
 			error = null;
 		} catch (e) {
 			error = errorMessage(e);
@@ -89,13 +121,15 @@
 		});
 	}
 
-	async function load(files: FileList | File[]) {
+	/** The files, into the device given (dropped on it), else where "Into" says. */
+	async function load(files: FileList | File[], deviceId: string | null = null) {
 		const list = [...files];
 		if (!list.length || busy) return;
 		busy = true;
 		results = [];
-		const target =
-			into === 'auto'
+		const target = deviceId
+			? { device_id: deviceId }
+			: into === 'auto'
 				? {}
 				: into === 'new'
 					? { device_name: newName.trim() || undefined }
@@ -114,7 +148,7 @@
 				];
 				// The files after the first of a new device go to it too.
 				const made = done.find((one) => one.device_new && one.device_id);
-				if (into === 'new' && made?.device_id) into = made.device_id;
+				if (!deviceId && into === 'new' && made?.device_id) into = made.device_id;
 			} catch (e) {
 				results = [
 					...results,
@@ -155,11 +189,39 @@
 		};
 	}
 
+	const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
+
+	// Files may be dropped anywhere on the page: into "Into", or onto a device to go into it.
+	let leaving: ReturnType<typeof setTimeout> | undefined;
+	function over(event: DragEvent) {
+		if (!hasFiles(event)) return;
+		event.preventDefault();
+		clearTimeout(leaving);
+		dragging = true;
+		dropOn = null;
+	}
+	function leave() {
+		// The next element's dragover comes right after: only a drag gone off the page ends.
+		clearTimeout(leaving);
+		leaving = setTimeout(() => {
+			dragging = false;
+			dropOn = null;
+		}, 100);
+	}
 	function drop(event: DragEvent) {
 		event.preventDefault();
 		dragging = false;
+		dropOn = null;
 		if (event.dataTransfer?.files.length) load(event.dataTransfer.files);
 	}
+
+	const intoName = $derived(
+		into === 'auto'
+			? m.tracks_into_auto()
+			: into === 'new'
+				? newName.trim() || m.tracks_into_new()
+				: (devices?.find((d) => d.id === into)?.name ?? '')
+	);
 
 	async function rename() {
 		if (!renaming) return;
@@ -169,25 +231,40 @@
 	}
 </script>
 
-<div class="page">
+<svelte:window
+	ondragover={(e) => {
+		// Clear of the page (the menu): nothing would be done; the browser must not open the file.
+		if (hasFiles(e)) e.preventDefault();
+	}}
+	ondrop={(e) => {
+		if (hasFiles(e)) e.preventDefault();
+		dragging = false;
+		dropOn = null;
+	}}
+/>
+
+<div
+	class="page"
+	role="region"
+	aria-label={m.tracks_heading()}
+	ondragover={over}
+	ondragleave={leave}
+	ondrop={drop}
+>
+	{#if dragging}
+		<div class="drop-over" aria-hidden="true">
+			<Icon name="cloud-upload" size={20} />
+			{dropOn
+				? m.tracks_drop_into({ device: devices?.find((d) => d.id === dropOn)?.name ?? '' })
+				: m.tracks_drop_into({ device: intoName })}
+		</div>
+	{/if}
 	<section class="intro">
 		<h1>{m.tracks_heading()}</h1>
 		<p class="hint">{m.tracks_hint()}</p>
 	</section>
 
-	<div
-		class="drop"
-		role="region"
-		aria-label={m.tracks_add()}
-		class:dragging
-		aria-busy={busy}
-		ondragover={(e) => {
-			e.preventDefault();
-			dragging = true;
-		}}
-		ondragleave={() => (dragging = false)}
-		ondrop={drop}
-	>
+	<div class="drop" class:dragging={dragging && !dropOn} aria-busy={busy}>
 		<div class="drop__row">
 			<button
 				type="button"
@@ -258,11 +335,40 @@
 		<EmptyState icon="route" title={m.tracks_none()} text={m.tracks_none_text()} />
 	{/if}
 
-	{#each devices ?? [] as device (device.id)}
-		{@const others = (devices ?? []).filter((d) => d.id !== device.id)}
-		{@const free = cameras.filter((c) => !device.cameras.includes(c.value))}
-		<article class="device" aria-busy={busy} aria-label={device.name}>
+	{#each sorted as device (device.id)}
+		{@const others = sorted.filter((d) => d.id !== device.id)}
+		{@const shut = !open.has(device.id)}
+		<article
+			class="device"
+			class:dropping={dropOn === device.id}
+			aria-busy={busy}
+			aria-label={device.name}
+			ondragover={(e) => {
+				if (!hasFiles(e)) return;
+				e.preventDefault();
+				e.stopPropagation();
+				dragging = true;
+				dropOn = device.id;
+			}}
+			ondrop={(e) => {
+				e.preventDefault();
+				e.stopPropagation();
+				dragging = false;
+				dropOn = null;
+				if (e.dataTransfer?.files.length) load(e.dataTransfer.files, device.id);
+			}}
+		>
 			<header>
+				<button
+					type="button"
+					class="st-iconbtn st-iconbtn--sm toggle"
+					aria-expanded={!shut}
+					aria-label={shut ? m.tracks_device_open() : m.tracks_device_close()}
+					title={shut ? m.tracks_device_open() : m.tracks_device_close()}
+					onclick={() => toggle(device.id)}
+				>
+					<Icon name={shut ? 'chevron-right' : 'chevron-down'} size={16} />
+				</button>
 				<Icon name="route" size={18} />
 				<h2>{device.name}</h2>
 				{#if !device.confirmed}
@@ -271,7 +377,7 @@
 				<span class="meta">
 					{period(device.start_at, device.end_at)} · {m.tracks_points({
 						count: count.format(device.points)
-					})}
+					})} · {m.tracks_files_count({ count: String(device.files.length) })}
 				</span>
 				<span class="actions">
 					<button
@@ -322,119 +428,82 @@
 				</span>
 			</header>
 
-			<label class="st-check st-check--sm">
-				<input
-					type="checkbox"
-					checked={device.mine}
-					disabled={busy}
-					onchange={(e) => {
-						const mine = e.currentTarget.checked;
-						act(() => changeTrackDevice(device.id, { mine }));
-					}}
-				/>
-				<span>
-					{m.tracks_mine()}
-					<span class="hint">{m.tracks_mine_hint()}</span>
-				</span>
-			</label>
+			{#if !shut}
+				<label class="st-check st-check--sm">
+					<input
+						type="checkbox"
+						checked={device.mine}
+						disabled={busy}
+						onchange={(e) => {
+							const mine = e.currentTarget.checked;
+							act(() => changeTrackDevice(device.id, { mine }));
+						}}
+					/>
+					<span>
+						{m.tracks_mine()}
+						<span class="hint">{m.tracks_mine_hint()}</span>
+					</span>
+				</label>
 
-			<div class="cameras">
-				<span class="label">
-					{m.tracks_cameras()}
-					<span class="hint">{m.tracks_cameras_hint()}</span>
-				</span>
-				<div class="chips">
-					{#each device.cameras as camera (camera)}
-						<span class="st-chip">
-							<Icon name="camera" size={14} />
-							{cameraName(camera)}
-							<button
-								type="button"
-								class="st-iconbtn st-iconbtn--sm"
-								title={m.tracks_camera_remove({ camera: cameraName(camera) })}
-								aria-label={m.tracks_camera_remove({ camera: cameraName(camera) })}
-								disabled={busy}
-								onclick={() => act(() => unlinkTrackCamera(device.id, camera))}
-							>
-								<Icon name="x" size={12} />
-							</button>
-						</span>
-					{/each}
-					{#if free.length}
-						<span class="st-input st-input--sm st-input--select">
-							<select
-								aria-label={m.tracks_camera_add()}
-								disabled={busy}
-								value=""
-								onchange={(e) => {
-									const camera = e.currentTarget.value;
-									e.currentTarget.value = '';
-									if (camera) act(() => linkTrackCamera(device.id, camera));
-								}}
-							>
-								<option value="" disabled>{m.tracks_camera_add()}</option>
-								{#each free as camera (camera.value)}
-									<option value={camera.value}>{cameraName(camera.value)} ({camera.count})</option>
-								{/each}
-							</select>
-							<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
-						</span>
-					{/if}
+				{#if device.cameras.length}
+					<div class="cameras">
+						<span class="hint">{m.tracks_cameras()}</span>
+						{#each device.cameras as camera (camera)}
+							<span class="st-chip"><Icon name="camera" size={14} />{cameraName(camera)}</span>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="st-seg" role="radiogroup" aria-label={device.name}>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={viewOf(device.id) === 'days'}
+						onclick={() => setView(device.id, 'days')}>{m.tracks_days()}</button
+					>
+					<button
+						type="button"
+						role="radio"
+						aria-checked={viewOf(device.id) === 'files'}
+						onclick={() => setView(device.id, 'files')}>{m.tracks_files()}</button
+					>
 				</div>
-			</div>
 
-			<table class="files">
-				<caption>{m.tracks_files()}</caption>
-				<tbody>
-					{#each device.files as file (file.id)}
-						<tr>
-							<td class="name" title={file.name}>{file.name}</td>
-							<td>{period(file.start_at, file.end_at)}</td>
-							<td class="count">
-								{m.tracks_file_points({
-									points: count.format(file.points),
-									added: count.format(file.added)
-								})}
-							</td>
-							<td class="file-actions">
-								{#if others.length}
-									<span class="st-input st-input--sm st-input--select">
-										<select
-											aria-label={m.tracks_file_move()}
-											disabled={busy}
-											value=""
-											onchange={(e) => {
-												const target = e.currentTarget.value;
-												e.currentTarget.value = '';
-												if (target) act(() => moveTrackFile(file.id, { device_id: target }));
-											}}
-										>
-											<option value="" disabled>{m.tracks_file_move()}</option>
-											{#each others as other (other.id)}
-												<option value={other.id}>{other.name}</option>
-											{/each}
-										</select>
-										<span class="st-select__chev"><Icon name="chevron-down" size={14} /></span>
-									</span>
-								{/if}
-								<button
-									type="button"
-									class="st-iconbtn st-iconbtn--sm"
-									title={m.tracks_file_delete()}
-									aria-label={m.tracks_file_delete()}
-									disabled={busy}
-									onclick={() =>
-										ask(m.tracks_file_delete_confirm({ name: file.name }), () =>
-											deleteTrackFile(file.id)
-										)}
-								>
-									<Icon name="trash-2" size={14} />
-								</button>
-							</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
+				{#if viewOf(device.id) === 'days'}
+					<TrackDays
+						deviceId={device.id}
+						{cameras}
+						{cameraName}
+						span={spans.get(device.id) ?? null}
+						{version}
+						{busy}
+						onclearspan={() => spans.delete(device.id)}
+						onlink={(day, camera) => act(() => linkTrackCamera(device.id, camera, day))}
+						onunlink={(day, camera) => act(() => unlinkTrackCamera(device.id, camera, day))}
+					/>
+				{:else}
+					<TrackFiles
+						files={device.files}
+						{others}
+						{busy}
+						{period}
+						onshowdays={(file) => {
+							if (file.first_day && file.last_day)
+								spans.set(device.id, {
+									name: file.name,
+									from: file.first_day,
+									to: file.last_day
+								});
+							setView(device.id, 'days');
+						}}
+						onmove={(file, target) => act(() => moveTrackFile(file.id, { device_id: target }))}
+						ondelete={(file) =>
+							ask(m.tracks_file_delete_confirm({ name: file.name }), () =>
+								deleteTrackFile(file.id)
+							)}
+					/>
+				{/if}
+			{/if}
 		</article>
 	{/each}
 </div>
@@ -492,6 +561,8 @@
 		max-width: 56rem;
 		padding: var(--space-4);
 		margin-bottom: var(--space-10);
+		/* Files may be dropped anywhere on it. */
+		min-height: 80vh;
 	}
 	h1,
 	h2,
@@ -529,9 +600,7 @@
 	.drop__row,
 	.into,
 	header,
-	.actions,
-	.chips,
-	.file-actions {
+	.actions {
 		display: flex;
 		align-items: center;
 		flex-wrap: wrap;
@@ -582,40 +651,34 @@
 	}
 	.cameras {
 		display: flex;
-		flex-direction: column;
-		gap: var(--space-1);
+		flex-wrap: wrap;
+		align-items: center;
+		gap: var(--space-2);
 		font-size: var(--text-sm);
 	}
-	.label {
+	.device.dropping {
+		border-color: var(--color-accent);
+		box-shadow: 0 0 0 2px var(--color-accent);
+	}
+	.device .st-seg {
+		align-self: flex-start;
+	}
+	.drop-over {
+		position: fixed;
+		left: 50%;
+		bottom: var(--space-6);
+		z-index: 20;
+		transform: translateX(-50%);
 		display: flex;
-		flex-direction: column;
-	}
-	.files {
-		width: 100%;
-		border-collapse: collapse;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-2) var(--space-4);
+		border-radius: var(--radius-md);
+		background: var(--color-accent);
+		color: var(--color-on-accent, #fff);
 		font-size: var(--text-sm);
-	}
-	.files caption {
-		text-align: left;
 		font-weight: 600;
-		padding-bottom: var(--space-1);
-	}
-	.files td {
-		padding: var(--space-1) var(--space-2) var(--space-1) 0;
-		border-top: var(--border-width) solid var(--color-border);
-		vertical-align: middle;
-	}
-	.files .name {
-		max-width: 18rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-	}
-	.files .count {
-		color: var(--color-text-muted);
-		white-space: nowrap;
-	}
-	.file-actions {
-		justify-content: flex-end;
+		box-shadow: var(--shadow-lg, 0 4px 16px rgb(0 0 0 / 20%));
+		pointer-events: none;
 	}
 </style>

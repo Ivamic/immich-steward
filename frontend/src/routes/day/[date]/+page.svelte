@@ -31,6 +31,7 @@
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
 	import TrackFit from '#lib/day/TrackFit.svelte';
+	import TrackLinks from '#lib/day/TrackLinks.svelte';
 	import {
 		displayedModules,
 		numberCandidates,
@@ -1474,6 +1475,15 @@
 						tuning = null;
 					}}
 				>
+					{#if day.tracks?.length && !partnerOf(tuned)}
+						<TrackLinks
+							day={day.day}
+							camera={tuned.camera}
+							tracks={day.tracks}
+							disabled={clockBusy}
+							onchange={load}
+						/>
+					{/if}
 					{#if day.tracks?.length && !tuned.hidden}
 						<TrackFit
 							day={day.day}

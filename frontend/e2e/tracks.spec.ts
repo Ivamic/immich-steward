@@ -24,13 +24,27 @@ const device = (id: string, name: string, more: object = {}) => ({
 			added: 1200,
 			start_at: '2024-05-14T07:00:00Z',
 			end_at: '2024-05-14T12:00:00Z',
-			created_at: '2024-05-20T10:00:00Z'
+			created_at: '2024-05-20T10:00:00Z',
+			first_day: '2024-05-14',
+			last_day: '2024-05-14',
+			days: 1
 		}
 	],
 	...more
 });
 
-test('a track is loaded, its device joined to another, and a camera joined to it', async ({
+const trackDay = (day: string, more: object = {}) => ({
+	day,
+	points: 600,
+	start_at: `${day}T07:00:00Z`,
+	end_at: `${day}T12:00:00Z`,
+	photos: 12,
+	unlocated: 5,
+	cameras: [],
+	...more
+});
+
+test('a track is loaded, its device joined to another, and a camera joined to it on a day', async ({
 	page
 }) => {
 	const calls: { method: string; path: string; body?: unknown; query?: string }[] = [];
@@ -71,7 +85,14 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 					same_as: 'walk.gpx'
 				}
 			],
-			calls
+			calls,
+			days: {
+				d1: [
+					trackDay('2024-05-14', { cameras: [CANON] }),
+					trackDay('2024-05-13', { photos: 0, unlocated: 0 }),
+					trackDay('2024-04-30', { unlocated: 0 })
+				]
+			}
 		}
 	});
 	await page.goto('/tracks');
@@ -107,13 +128,91 @@ test('a track is loaded, its device joined to another, and a camera joined to it
 			body: { into_id: 'd1' }
 		});
 
-	// The Canon went with the phone: taken off again.
+	// The days of the phone, by month, each opening the Day.
 	const phone = page.getByRole('article', { name: 'My phone' });
+	await expect(phone.getByRole('link', { name: /14/ })).toHaveAttribute('href', '/day/2024-05-14');
+	await expect(phone.getByText('to place: 5').first()).toBeVisible();
+	await phone.getByRole('checkbox', { name: 'Only days with photos to place' }).check();
+	await expect(phone.getByRole('link', { name: /13/ })).toHaveCount(0);
+	await phone.getByRole('checkbox', { name: 'Only days with photos to place' }).uncheck();
+
+	// The Canon went with the phone on the 14th: taken off that day; joined on the 13th.
 	await phone.getByRole('button', { name: 'Take Canon EOS 600D off' }).click();
 	await expect
 		.poll(() => calls.find((c) => c.method === 'DELETE' && c.path.endsWith('/cameras')))
 		.toMatchObject({
 			path: '/api/tracks/devices/d1/cameras',
-			query: `?camera=Canon%1FCanon+EOS+600D`
+			query: `?camera=Canon%1FCanon+EOS+600D&day=2024-05-14`
 		});
+	await phone.getByRole('combobox', { name: 'Add a camera' }).first().selectOption(CANON);
+	await expect
+		.poll(() => calls.find((c) => c.method === 'POST' && c.path.endsWith('/cameras')))
+		.toMatchObject({ body: { camera: CANON, day: '2024-05-13' } });
+});
+
+test('the files of a device are found, sorted, and files dropped on a device go into it', async ({
+	page
+}) => {
+	const calls: { method: string; path: string; body?: unknown; query?: string }[] = [];
+	const file = (name: string, start: string, created: string, days = 1) => ({
+		id: name,
+		name,
+		format: 'gpx',
+		points: 100,
+		added: 100,
+		start_at: start,
+		end_at: start,
+		created_at: created,
+		first_day: start.slice(0, 10),
+		last_day: start.slice(0, 10),
+		days
+	});
+	await fakeCore(page, undefined, {
+		tracks: {
+			devices: [
+				device('d1', 'My phone', {
+					files: [
+						file('lisbon.gpx', '2024-05-14T07:00:00Z', '2024-05-20T10:00:00Z'),
+						file('porto.gpx', '2024-03-02T07:00:00Z', '2024-05-21T10:00:00Z'),
+						file('timeline.json', '2023-01-01T07:00:00Z', '2024-05-22T10:00:00Z', 400)
+					]
+				}),
+				device('d2', 'Garmin')
+			],
+			cameras: [],
+			loaded: [],
+			calls
+		}
+	});
+	await page.goto('/tracks');
+	const phone = page.getByRole('article', { name: 'My phone' });
+	await phone.getByRole('radio', { name: 'Files' }).click();
+	// By month, the newest first: the latest month open.
+	await expect(phone.locator('details[open] td.name')).toHaveText(['lisbon.gpx']);
+	await phone.getByRole('searchbox', { name: 'Find a file' }).fill('PORTO');
+	await expect(phone.locator('td.name')).toHaveText(['porto.gpx']);
+	await phone.getByRole('searchbox', { name: 'Find a file' }).fill('');
+	await phone.getByRole('combobox', { name: 'Order' }).selectOption('name');
+	await expect(phone.locator('td.name')).toHaveText(['lisbon.gpx', 'porto.gpx', 'timeline.json']);
+	// A file of one day opens it; of many, shows its days.
+	await expect(phone.getByRole('link', { name: 'Day' }).first()).toHaveAttribute(
+		'href',
+		'/day/2024-05-14'
+	);
+	await phone.getByRole('button', { name: 'days: 400' }).click();
+	await expect(phone.getByText('Days of timeline.json')).toBeVisible();
+
+	// Dropped on the Garmin: into it, whatever "Into" says.
+	const garmin = page.getByRole('article', { name: 'Garmin' });
+	const dropped = await page.evaluateHandle(() => {
+		const data = new DataTransfer();
+		data.items.add(new File(['<gpx></gpx>'], 'ride.gpx', { type: 'application/gpx+xml' }));
+		return data;
+	});
+	await garmin.dispatchEvent('dragover', { dataTransfer: dropped });
+	await expect(page.getByText('Drop to load into: Garmin')).toBeVisible();
+	await garmin.dispatchEvent('drop', { dataTransfer: dropped });
+	await expect
+		.poll(() => calls.find((c) => c.path === '/api/tracks/files'))
+		.toMatchObject({ query: '?name=ride.gpx&device_id=d2' });
 });

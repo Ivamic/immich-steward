@@ -362,11 +362,11 @@ def test_a_device_is_named_joined_and_given_cameras(signed_in: TestClient) -> No
         f"/api/tracks/devices/{device}", json={"name": "My phone", "mine": True}
     ).is_success
     assert signed_in.post(
-        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID}
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-14"}
     ).is_success
     # Twice is once.
     assert signed_in.post(
-        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID}
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-14"}
     ).is_success
     found = {d["name"]: d for d in devices(signed_in)}
     assert found["My phone"]["cameras"] == [CANON_ID]
@@ -392,7 +392,8 @@ def test_a_device_is_named_joined_and_given_cameras(signed_in: TestClient) -> No
     moved = signed_in.post(f"/api/tracks/files/{next_one['file_id']}/move", json={"name": "Logger"})
     assert moved.is_success, moved.text
     assert signed_in.delete(
-        f"/api/tracks/devices/{device}/cameras", params={"camera": CANON_ID}
+        f"/api/tracks/devices/{device}/cameras",
+        params={"camera": CANON_ID, "day": "2024-05-14"},
     ).is_success
     found = {d["name"]: d for d in devices(signed_in)}
     assert found["Logger"]["points"] == 3
@@ -402,6 +403,34 @@ def test_a_device_is_named_joined_and_given_cameras(signed_in: TestClient) -> No
     assert "Car" not in {d["name"] for d in devices(signed_in)}
     # Not of the account.
     assert signed_in.delete(f"/api/tracks/devices/{uuid.uuid4()}").status_code == 404
+
+
+def test_the_days_of_a_device_with_their_photos_and_cameras(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    # 09:00 to 13:00 of the place on May 14, and 23:30 that night to 00:29 on May 15.
+    [loaded] = load(signed_in, gpx())
+    load(signed_in, gpx(start=DAY + timedelta(hours=14, minutes=30), minutes=60), name="late.gpx")
+    device = loaded["device_id"]
+    assert signed_in.post(
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-14"}
+    ).is_success
+    response = signed_in.get(f"/api/tracks/devices/{device}/days")
+    assert response.status_code == 200, response.text
+    later, first = response.json()["days"]
+    assert (later["day"], later["points"], later["cameras"]) == ("2024-05-15", 30, [])
+    assert (first["day"], first["points"], first["cameras"]) == ("2024-05-14", 241 + 30, [CANON_ID])
+    # The photos of the library lie on May 14.
+    assert first["photos"] > 0
+    assert first["unlocated"] > 0
+    assert signed_in.get(f"/api/tracks/devices/{uuid.uuid4()}/days").status_code == 404
+    files = {f["name"]: f for f in devices(signed_in)[0]["files"]}
+    assert (files["late.gpx"]["first_day"], files["late.gpx"]["last_day"]) == (
+        "2024-05-14",
+        "2024-05-15",
+    )
+    assert (files["late.gpx"]["days"], files["walk.gpx"]["days"]) == (2, 1)
 
 
 def test_a_file_that_is_no_track_says_why(signed_in: TestClient) -> None:
@@ -461,8 +490,16 @@ def test_a_track_not_of_the_account_itself_is_only_for_its_cameras(
     photo = library["IMG_0050.JPG"]
     offered = next(s for s in day(signed_in)["suggestions"] if s["asset_id"] == photo)
     assert offered["track_id"] is None
+    # Gone with it another day: not this one.
     assert signed_in.post(
-        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID}
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-15"}
+    ).is_success
+    found = day(signed_in)
+    assert found["tracks"][0]["cameras"] == []
+    offered = next(s for s in found["suggestions"] if s["asset_id"] == photo)
+    assert offered["track_id"] is None
+    assert signed_in.post(
+        f"/api/tracks/devices/{device}/cameras", json={"camera": CANON_ID, "day": "2024-05-14"}
     ).is_success
     found = day(signed_in)
     offered = next(s for s in found["suggestions"] if s["asset_id"] == photo)
@@ -547,7 +584,8 @@ def test_a_spot_between_the_points_and_where_the_track_breaks_off() -> None:
 def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
     [loaded] = load(signed_in, gpx(minutes=10))
     assert signed_in.post(
-        f"/api/tracks/devices/{loaded['device_id']}/cameras", json={"camera": CANON_ID}
+        f"/api/tracks/devices/{loaded['device_id']}/cameras",
+        json={"camera": CANON_ID, "day": "2024-05-14"},
     ).is_success
 
     async def export(db: Any) -> Any:
@@ -556,7 +594,7 @@ def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
 
     account_id, saved = db_call(signed_in, export)
     [device] = saved
-    assert device["cameras"] == [CANON_ID]
+    assert device["cameras"] == [{"camera": CANON_ID, "day": "2024-05-14"}]
     assert len(device["files"][0]["rows"]) == 10
 
     signed_in.delete(f"/api/tracks/devices/{loaded['device_id']}")

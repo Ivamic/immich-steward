@@ -2216,6 +2216,10 @@ export interface TrackFile {
 	start_at: string | null;
 	end_at: string | null;
 	created_at: string;
+	/** The local dates of its points, as the Day has them (YYYY-MM-DD). */
+	first_day: string | null;
+	last_day: string | null;
+	days: number;
 }
 
 export interface TrackDevice {
@@ -2225,12 +2229,25 @@ export interface TrackDevice {
 	mine: boolean;
 	/** Named by the user; a device made for a file is not, until then. */
 	confirmed: boolean;
-	/** The cameras of the account that went with it. */
+	/** The cameras of the account that went with it, on any of its days. */
 	cameras: string[];
 	points: number;
 	start_at: string | null;
 	end_at: string | null;
 	files: TrackFile[];
+}
+
+/** A day the device has points on (local date, as the Day has it). */
+export interface TrackDay {
+	day: string;
+	points: number;
+	start_at: string;
+	end_at: string;
+	/** The account's own photos the Day lays on it, and of them those to place. */
+	photos: number;
+	unlocated: number;
+	/** The cameras that went with the device that day. */
+	cameras: string[];
 }
 
 export interface TrackCamera {
@@ -2276,10 +2293,17 @@ export const joinTrackDevice = (id: string, intoId: string) =>
 	request<void>('POST', `/api/tracks/devices/${id}/join`, { into_id: intoId });
 export const deleteTrackDevice = (id: string) =>
 	request<void>('DELETE', `/api/tracks/devices/${id}`);
-export const linkTrackCamera = (id: string, camera: string) =>
-	request<void>('POST', `/api/tracks/devices/${id}/cameras`, { camera });
-export const unlinkTrackCamera = (id: string, camera: string) =>
-	request<void>('DELETE', `/api/tracks/devices/${id}/cameras?${new URLSearchParams({ camera })}`);
+/** The days of a device, the newest first. */
+export const getTrackDays = (id: string) =>
+	request<{ days: TrackDay[] }>('GET', `/api/tracks/devices/${id}/days`);
+/** The camera went with the device on that day (only that day). */
+export const linkTrackCamera = (id: string, camera: string, day: string) =>
+	request<void>('POST', `/api/tracks/devices/${id}/cameras`, { camera, day });
+export const unlinkTrackCamera = (id: string, camera: string, day: string) =>
+	request<void>(
+		'DELETE',
+		`/api/tracks/devices/${id}/cameras?${new URLSearchParams({ camera, day })}`
+	);
 /** A file goes to another device (or a new one of this name) with its points. */
 export const moveTrackFile = (id: string, to: { device_id?: string; name?: string }) =>
 	request<{ device_id: string }>('POST', `/api/tracks/files/${id}/move`, to);

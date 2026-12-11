@@ -494,6 +494,7 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const located: object[] = [];
 	const tried: string[][] = [];
+	const calls: { method: string; path: string; body?: unknown; query?: string }[] = [];
 	const tracked = {
 		...day,
 		suggestions: [
@@ -540,7 +541,8 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 				next_m: 900,
 				distances: {}
 			}
-		}
+		},
+		tracks: { devices: [], cameras: [], loaded: [], calls }
 	});
 	await page.goto('/day/2024-05-14');
 	// The track has a lane of its own, over the cameras.
@@ -562,4 +564,15 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 	await expect(clock).toContainText('-1:08 by OsmAnd~: 3 photos, on average 10 m from the track');
 	await clock.getByRole('button', { name: 'Try' }).click();
 	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-4080|Canon\u001fCanon EOS 600D']);
+
+	// The Canon went with the track this day: joined for the day only.
+	await clock.getByRole('checkbox', { name: 'OsmAnd~' }).check();
+	await expect
+		.poll(() => calls.find((c) => c.path.endsWith('/cameras')))
+		.toEqual({
+			method: 'POST',
+			path: '/api/tracks/devices/d1/cameras',
+			query: '',
+			body: { camera: 'Canon\u001fCanon EOS 600D', day: '2024-05-14' }
+		});
 });

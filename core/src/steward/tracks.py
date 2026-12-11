@@ -19,10 +19,10 @@ import uuid
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, delete, func, literal, select, update
+from sqlalchemy import ColumnElement, Integer, delete, func, literal, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -267,6 +267,11 @@ class FileInfo:
     start_at: datetime | None
     end_at: datetime | None
     created_at: datetime
+    # The local dates of its points (`local_day`) that are still its own (a point the device had
+    # at the same second stays with the file that brought it).
+    first_day: date | None = None
+    last_day: date | None = None
+    days: int = 0
 
 
 @dataclass
@@ -307,19 +312,40 @@ async def devices(db: AsyncSession, account_id: uuid.UUID) -> list[DeviceInfo]:
             .group_by(TrackPoint.device_id)
         )
     }
+    # The cameras that went with it on any day.
     cameras: dict[uuid.UUID, list[str]] = defaultdict(list)
-    for link in await db.scalars(
-        select(TrackDeviceCamera)
+    for device_id, camera in await db.execute(
+        select(TrackDeviceCamera.device_id, TrackDeviceCamera.camera)
         .where(TrackDeviceCamera.device_id.in_(ids))
-        .order_by(TrackDeviceCamera.created_at)
+        .group_by(TrackDeviceCamera.device_id, TrackDeviceCamera.camera)
+        .order_by(func.min(TrackDeviceCamera.created_at))
     ):
-        cameras[link.device_id].append(link.camera)
+        cameras[device_id].append(camera)
+    on = local_day()
+    spans = {
+        file_id: (first, last, n)
+        for file_id, first, last, n in await db.execute(
+            select(TrackPoint.file_id, func.min(on), func.max(on), func.count(on.distinct()))
+            .where(TrackPoint.device_id.in_(ids))
+            .group_by(TrackPoint.file_id)
+        )
+    }
     files: dict[uuid.UUID, list[FileInfo]] = defaultdict(list)
     for f in await db.scalars(
         select(TrackFile).where(TrackFile.device_id.in_(ids)).order_by(TrackFile.created_at.desc())
     ):
         files[f.device_id].append(
-            FileInfo(f.id, f.name, f.format, f.points, f.added, f.start_at, f.end_at, f.created_at)
+            FileInfo(
+                f.id,
+                f.name,
+                f.format,
+                f.points,
+                f.added,
+                f.start_at,
+                f.end_at,
+                f.created_at,
+                *spans.get(f.id, (None, None, 0)),
+            )
         )
     found: list[DeviceInfo] = []
     for device in rows:
@@ -373,16 +399,19 @@ async def join(
         *(into.signs or []),
         *(s for s in device.signs or [] if s not in (into.signs or [])),
     ]
-    linked = set(
-        await db.scalars(
-            select(TrackDeviceCamera.camera).where(TrackDeviceCamera.device_id == into.id)
+    await db.execute(
+        insert(TrackDeviceCamera)
+        .from_select(
+            ["device_id", "camera", "day", "created_at"],
+            select(
+                literal(into.id),
+                TrackDeviceCamera.camera,
+                TrackDeviceCamera.day,
+                TrackDeviceCamera.created_at,
+            ).where(TrackDeviceCamera.device_id == device.id),
         )
+        .on_conflict_do_nothing()
     )
-    for camera in await db.scalars(
-        select(TrackDeviceCamera.camera).where(TrackDeviceCamera.device_id == device.id)
-    ):
-        if camera not in linked:
-            db.add(TrackDeviceCamera(device_id=into.id, camera=camera))
     into.confirmed = True
     await db.delete(device)
     await db.commit()
@@ -478,27 +507,74 @@ async def delete_device(db: AsyncSession, account_id: uuid.UUID, device_id: uuid
 
 
 async def link_camera(
-    db: AsyncSession, account_id: uuid.UUID, device_id: uuid.UUID, camera: str
+    db: AsyncSession, account_id: uuid.UUID, device_id: uuid.UUID, camera: str, day: date
 ) -> None:
+    """The camera went with the device on the day (only that day: another day, maybe not)."""
     await _device(db, account_id, device_id)
     await db.execute(
         insert(TrackDeviceCamera)
-        .values(device_id=device_id, camera=camera, created_at=datetime.now(UTC))
+        .values(device_id=device_id, camera=camera, day=day, created_at=datetime.now(UTC))
         .on_conflict_do_nothing()
     )
     await db.commit()
 
 
 async def unlink_camera(
-    db: AsyncSession, account_id: uuid.UUID, device_id: uuid.UUID, camera: str
+    db: AsyncSession, account_id: uuid.UUID, device_id: uuid.UUID, camera: str, day: date
 ) -> None:
     await _device(db, account_id, device_id)
     await db.execute(
         delete(TrackDeviceCamera).where(
-            TrackDeviceCamera.device_id == device_id, TrackDeviceCamera.camera == camera
+            TrackDeviceCamera.device_id == device_id,
+            TrackDeviceCamera.camera == camera,
+            TrackDeviceCamera.day == day,
         )
     )
     await db.commit()
+
+
+# --- The days of a device -----------------------------------------------------------------------
+
+
+def local_day() -> ColumnElement[date]:
+    """The local date of a point: by the offset it tells (Google), else by its longitude."""
+    offset = func.coalesce(
+        TrackPoint.utc_offset_min, func.round(TrackPoint.longitude / 15).cast(Integer) * 60
+    )
+    local = func.timezone("UTC", TrackPoint.at) + func.make_interval(0, 0, 0, 0, 0, offset)
+    return func.date(local)
+
+
+@dataclass
+class DeviceDay:
+    day: date
+    points: int
+    start_at: datetime
+    end_at: datetime
+    # The cameras that went with the device that day.
+    cameras: list[str] = field(default_factory=list)
+
+
+async def days(db: AsyncSession, account_id: uuid.UUID, device_id: uuid.UUID) -> list[DeviceDay]:
+    """The days the device has points on (local dates), the newest first."""
+    await _device(db, account_id, device_id)
+    on = local_day().label("day")
+    found = {
+        day: DeviceDay(day, n, first, last)
+        for day, n, first, last in await db.execute(
+            select(on, func.count(), func.min(TrackPoint.at), func.max(TrackPoint.at))
+            .where(TrackPoint.device_id == device_id)
+            .group_by(on)
+        )
+    }
+    for link in await db.scalars(
+        select(TrackDeviceCamera)
+        .where(TrackDeviceCamera.device_id == device_id)
+        .order_by(TrackDeviceCamera.camera)
+    ):
+        if link.day in found:
+            found[link.day].cameras.append(link.camera)
+    return [found[d] for d in sorted(found, reverse=True)]
 
 
 # --- The way of a device over a time -------------------------------------------------------------
@@ -515,13 +591,20 @@ class WayPoint:
 
 @dataclass
 class Way:
-    """The points of a device over a time, in order, and what it went with."""
+    """The points of a device over a time, in order, and the cameras that went with it, by
+    the day (local date)."""
 
     device_id: uuid.UUID
     name: str
     mine: bool
-    cameras: list[str]
+    links: dict[date, list[str]]
     points: list[WayPoint]
+
+    def cameras_on(self, day: date) -> list[str]:
+        return self.links.get(day, [])
+
+    def went_with(self, camera: str, day: date) -> bool:
+        return camera in self.links.get(day, [])
 
     def runs(self) -> list[tuple[datetime, datetime]]:
         """The spans the track covers: its points no more than `MOST_GAP` apart."""
@@ -581,15 +664,20 @@ async def ways(
         points[device_id].append(WayPoint(at, lat, lon, accuracy, offset))
     if not points:
         return []
-    cameras: dict[uuid.UUID, list[str]] = defaultdict(list)
+    links: dict[uuid.UUID, dict[date, list[str]]] = defaultdict(lambda: defaultdict(list))
     for link in await db.scalars(
-        select(TrackDeviceCamera).where(TrackDeviceCamera.device_id.in_(list(points)))
+        select(TrackDeviceCamera)
+        .where(
+            TrackDeviceCamera.device_id.in_(list(points)),
+            # The local dates the moments may lie on.
+            TrackDeviceCamera.day >= (start - timedelta(days=1)).date(),
+            TrackDeviceCamera.day <= (end + timedelta(days=1)).date(),
+        )
+        .order_by(TrackDeviceCamera.camera)
     ):
-        cameras[link.device_id].append(link.camera)
+        links[link.device_id][link.day].append(link.camera)
     return [
-        Way(d.id, d.name, d.mine, sorted(cameras[d.id]), points[d.id])
-        for d in rows
-        if d.id in points
+        Way(d.id, d.name, d.mine, dict(links[d.id]), points[d.id]) for d in rows if d.id in points
     ]
 
 
@@ -790,13 +878,14 @@ async def export(db: AsyncSession, account_id: uuid.UUID) -> list[dict[str, obje
                 "mine": device.mine,
                 "confirmed": device.confirmed,
                 "created_at": device.created_at.isoformat(),
-                "cameras": list(
-                    await db.scalars(
-                        select(TrackDeviceCamera.camera).where(
-                            TrackDeviceCamera.device_id == device.id
-                        )
+                "cameras": [
+                    {"camera": link.camera, "day": link.day.isoformat()}
+                    for link in await db.scalars(
+                        select(TrackDeviceCamera)
+                        .where(TrackDeviceCamera.device_id == device.id)
+                        .order_by(TrackDeviceCamera.day, TrackDeviceCamera.camera)
                     )
-                ),
+                ],
                 "files": files,
             }
         )
@@ -828,10 +917,18 @@ async def restore(
             )
             db.add(device)
             await db.flush()
-        for camera in d.get("cameras") or []:
+        for link in d.get("cameras") or []:
+            # A link of a day; one without (before the days) went with no day to give it.
+            if not isinstance(link, dict) or not link.get("day"):
+                continue
             await db.execute(
                 insert(TrackDeviceCamera)
-                .values(device_id=device.id, camera=camera, created_at=datetime.now(UTC))
+                .values(
+                    device_id=device.id,
+                    camera=link["camera"],
+                    day=date.fromisoformat(link["day"]),
+                    created_at=datetime.now(UTC),
+                )
                 .on_conflict_do_nothing()
             )
         for f in d.get("files") or []:

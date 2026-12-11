@@ -370,7 +370,7 @@ async def load(
         rough=rough,
         undated=undated,
         moved=left_behind(shown, account_id, on_track),
-        tracks=[DayTrack(w, w.cameras) for w in ways] if offset_s is not None else [],
+        tracks=[DayTrack(w, w.cameras_on(day)) for w in ways] if offset_s is not None else [],
         track_offset_s=offset_s if ways else None,
         track_offset_rough=rough_offset,
     )
@@ -487,8 +487,10 @@ def _on_track(
     def place(photo: DayPhoto) -> Suggestion | None:
         if photo.account_id != account_id:
             return None
-        joined = [(w, line) for w, line in lines if photo.camera in w.cameras]
-        mine = [(w, line) for w, line in lines if w.mine and photo.camera not in w.cameras]
+        # A camera goes with a device on a day: the day the photo lies on.
+        on = photo.time.date()
+        joined = [(w, line) for w, line in lines if w.went_with(photo.camera, on)]
+        mine = [(w, line) for w, line in lines if w.mine and not w.went_with(photo.camera, on)]
         at = (photo.time - offset).replace(tzinfo=UTC)
         for group in (joined, mine):
             spots = [(w, line.spot(at)) for w, line in group]
@@ -877,6 +879,15 @@ async def month(
     return [CalendarDay(day, *counted[day]) for day in sorted(counted)]
 
 
+async def laid_days(
+    db: AsyncSession, account_id: uuid.UUID, start: datetime, end: datetime
+) -> dict[date, list[int]]:
+    """The days between `start` and `end` (local times) with the account's own photos as the
+    Day lays them: [photos, of them to place]. The days of a GPS track (D-329)."""
+    known = await clocks.load(db, account_id, False)
+    return await _Layer(db, account_id, False, known, None).days(start, end)
+
+
 def _rough(*photos: DayPhoto) -> float:
     """The widest circle of the rough places among these photos (0 when all are exact)."""
     return max(place_marks.radius_of(p.place_mark) for p in photos)
@@ -910,7 +921,7 @@ def fit_camera(
         and p.place_source not in FROM_SHIFTS
     ]
     ways = [t.way for t in found.tracks]
-    joined = [w for w in ways if owner_id == account_id and camera in w.cameras]
+    joined = [w for w in ways if owner_id == account_id and w.went_with(camera, found.day)]
     mine = [w for w in ways if w.mine and w not in joined]
     for group in (joined, mine):
         fits = [

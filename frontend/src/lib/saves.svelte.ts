@@ -14,6 +14,7 @@ import {
 	undoSelectionLocation,
 	type AssetDetail,
 	type Direction,
+	type LocationVia,
 	type PendingPoint,
 	type PlaceMark,
 	type SelectionUndone,
@@ -48,6 +49,8 @@ export interface Save {
 	direction: Direction | null;
 	/** How exact the point is (D-321); null: exact. */
 	placeMark: PlaceMark | null;
+	/** Set on the way of the Day (one photo only, D-328). */
+	via?: LocationVia | null;
 	batch: Batch | null;
 	/** A batch once saved: what to undo (a write per batch of `MAX_IDS` photos), and the photos
 	 * left as they were. */
@@ -71,7 +74,8 @@ interface Api {
 		point: LatLon,
 		keepalive: boolean,
 		direction: Direction | null,
-		placeMark: PlaceMark | null
+		placeMark: PlaceMark | null,
+		via?: LocationVia | null
 	) => Promise<AssetDetail>;
 	undo: (id: string) => Promise<AssetDetail>;
 	saveBatch: (
@@ -84,8 +88,8 @@ interface Api {
 }
 
 const realApi: Api = {
-	save: (id, point, keepalive, direction, placeMark) =>
-		setLocation(id, point, null, keepalive, direction, placeMark),
+	save: (id, point, keepalive, direction, placeMark, via) =>
+		setLocation(id, point, null, keepalive, direction, placeMark, via ?? null),
 	undo: (id) => undoLocation(id),
 	saveBatch: (batch, point, keepalive, placeMark) =>
 		setSelectionLocation(batch.ids, point, batch.overwrite, keepalive, placeMark),
@@ -111,12 +115,13 @@ export class Saves {
 		fileName: string,
 		point: LatLon,
 		direction: Direction | null = null,
-		placeMark: PlaceMark | null = null
+		placeMark: PlaceMark | null = null,
+		via: LocationVia | null = null
 	) {
 		for (const item of this.items) {
 			if (item.assetId === assetId && item.phase === 'pending') this.cancel(item.key);
 		}
-		this.#add({ assetId, fileName, point, direction, placeMark, batch: null });
+		this.#add({ assetId, fileName, point, direction, placeMark, via, batch: null });
 	}
 
 	/** Queues one location for several photos (`label`: "12 photos"). */
@@ -124,7 +129,10 @@ export class Saves {
 		this.#add({ assetId: '', fileName: label, point, direction: null, placeMark, batch });
 	}
 
-	#add(fields: Pick<Save, 'assetId' | 'fileName' | 'point' | 'direction' | 'placeMark' | 'batch'>) {
+	#add(
+		fields: Pick<Save, 'assetId' | 'fileName' | 'point' | 'direction' | 'placeMark' | 'batch'> &
+			Partial<Pick<Save, 'via'>>
+	) {
 		const save: Save = {
 			key: this.#nextKey++,
 			...fields,
@@ -185,7 +193,14 @@ export class Saves {
 				save.canUndo = written.batch_ids.length > 0;
 			} else {
 				save.canUndo = (
-					await this.api.save(save.assetId, save.point, keepalive, save.direction, save.placeMark)
+					await this.api.save(
+						save.assetId,
+						save.point,
+						keepalive,
+						save.direction,
+						save.placeMark,
+						save.via ?? null
+					)
 				).can_undo;
 			}
 			save.phase = 'saved';

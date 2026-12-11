@@ -1686,7 +1686,11 @@
 											<span class="muted">
 												{changedAt.format(new Date(change.created_at))}
 												·
-												{change.source === 'manual' ? m.photo_history_manual() : change.source}
+												{change.source === 'manual'
+													? m.photo_history_manual()
+													: change.source === 'day_way'
+														? m.photo_history_day_way()
+														: change.source}
 												·
 												{change.prev_latitude != null && change.prev_longitude != null
 													? m.photo_history_was({

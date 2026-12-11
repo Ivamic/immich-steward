@@ -765,3 +765,40 @@ def test_the_days_next_to_one_as_the_day_lays_the_photos(
     # A camera left out: its days are no days next to one.
     phone = next(c for c in day(signed_in)["cameras"] if c["camera"] != CANON_ID)
     assert near(hide=f"{phone['owner_id']}|{phone['camera']}")[:3] == ("2024-05-14", None, None)
+
+
+def test_a_photo_set_on_the_way_is_offered_again_once_the_clock_changes(
+    signed_in: TestClient, library: Library
+) -> None:
+    photo = library["IMG_0050.JPG"]
+    # By its clock, 7 minutes after the phone at B: set there on the way.
+    offered = suggestion(day(signed_in), photo)
+    point = {"latitude": offered["latitude"], "longitude": offered["longitude"]}
+    assert signed_in.put(
+        f"/api/assets/{photo}/location", json=point | {"via": "day_way"}
+    ).is_success
+    found = day(signed_in)
+    assert found["moved"] == []
+    assert photos(found)["IMG_0050.JPG"]["place_source"] == "day_way"
+
+    # The Canon 67 minutes fast, tried: at 10:00, half way from A to B, some 550 m off.
+    owner = found["cameras"][0]["owner_id"]
+    tried = signed_in.get(
+        "/api/day/2024-05-14", params={"trying": f"{owner}|{-FAST_S}|{CANON_ID}"}
+    ).json()
+    [moved] = tried["moved"]
+    assert moved["asset_id"] == photo
+    assert moved["latitude"] == pytest.approx(35.005, abs=1e-6)
+    assert 400 < moved["distance_m"] < 700
+    # Set: the same, without trying.
+    shift(signed_in, "2024-05-14T00:00:00", "2024-05-15T00:00:00", -FAST_S)
+    assert [m["asset_id"] for m in day(signed_in)["moved"]] == [photo]
+
+    # Set again on the way: nothing to offer. A place set by hand is never offered.
+    again = {"latitude": moved["latitude"], "longitude": moved["longitude"]}
+    assert signed_in.put(
+        f"/api/assets/{photo}/location", json=again | {"via": "day_way"}
+    ).is_success
+    assert day(signed_in)["moved"] == []
+    assert signed_in.put(f"/api/assets/{photo}/location", json=point).is_success
+    assert day(signed_in)["moved"] == []

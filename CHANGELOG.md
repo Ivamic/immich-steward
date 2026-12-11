@@ -100,6 +100,12 @@ between releases.
   clocks, the cameras hidden, the dates marked rough), so they no longer lead to an empty day.
   The photos of the evening before and the morning after are small and pale on the map, and so
   are the ways to them, so that where the day starts and ends shows.
+- **Photos set on the way, set again once the clocks change:** a photo set with **Set here** (or
+  Enter) on the Day remembers it; when the clock of a camera is changed later and the way goes
+  elsewhere at its time, the Day says how many such photos are off the way (or would be, while a
+  shift is tried) and **Review…** lists them, how far each would move, to set the checked ones
+  on the new point. Their new points show as rings on the map. Nothing moves by itself; places
+  set by hand are never offered.
 - **The time with the shift of the clock, written to Immich** (by a button, not by itself): under
   the clock of a camera on the Day, **Write the time to Immich…** shows first how many photos of
   the day (or of the whole shift) would change, by day, a few as they are and as they will be,

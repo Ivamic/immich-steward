@@ -487,6 +487,9 @@ class LocationUpdate(BaseModel):
     direction: DirectionIn | None = None
     # How exact the point is (D-321), kept in Steward only; None: exact.
     place_mark: PlaceMark | None = None
+    # Set on the way of the Day ("Set here"): so its history says, and the Day offers to set it
+    # again once the clocks change (D-328). None: by hand.
+    via: Literal["day_way"] | None = None
 
 
 class RegionIn(BaseModel):
@@ -1474,7 +1477,7 @@ async def set_location(
             asset,
             body.latitude,
             body.longitude,
-            source="manual",
+            source=body.via or "manual",
             tag=settings.estimated_tag,
             place_mark=body.place_mark,
         )

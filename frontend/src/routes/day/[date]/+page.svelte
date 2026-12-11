@@ -17,6 +17,7 @@
 		type Day,
 		type DayCamera,
 		type DayPhoto,
+		type LocationVia,
 		type PlaceMark,
 		type MapConfig,
 		type ModuleSuggestions,
@@ -68,7 +69,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { saves } from '#lib/saves.svelte.js';
-	import { formatDelta, formatDuration } from '#lib/suggestions/format.js';
+	import { formatDelta, formatDistance, formatDuration } from '#lib/suggestions/format.js';
 	import { theme } from '#lib/theme.svelte.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
@@ -506,8 +507,21 @@
 				}))
 			: []
 	);
-	const rings = $derived<MapRing[]>(
-		offered.flatMap((s) => {
+	// Set on the way, the way elsewhere now: the clocks changed since (D-328); not those moved
+	// on the map meanwhile. Set again only when the user says so.
+	const moved = $derived(
+		(day?.moved ?? []).filter((s) => byId.has(s.asset_id) && !drafts.has(s.asset_id))
+	);
+	const rings = $derived<MapRing[]>([
+		// Where a photo set on the way would go now.
+		...moved.map((s) => ({
+			id: s.asset_id,
+			lat: s.latitude,
+			lon: s.longitude,
+			color: mapColors.get(cameraKey(byId.get(s.asset_id)!)) ?? '#888888',
+			chosen: s.asset_id === chosen
+		})),
+		...offered.flatMap((s) => {
 			const of = byId.get(s.asset_id);
 			if (!of || of.partner !== null || located(of) || drafts.has(s.asset_id)) return [];
 			return [
@@ -520,7 +534,7 @@
 				}
 			];
 		})
-	);
+	]);
 
 	function fit() {
 		if (!day || fitted || !mapView) return;
@@ -756,13 +770,15 @@
 
 	/** Saves the places (a few seconds to cancel, then undone in the history) and shows them at
 	 * once as they will be once sent. */
-	function write(places: { id: string; point: LatLon; mark: PlaceMark | null }[]) {
+	function write(
+		places: { id: string; point: LatLon; mark: PlaceMark | null; via?: LocationVia }[]
+	) {
 		if (!loaded || !places.length) return;
 		const by = new Map(places.map((p) => [p.id, p]));
-		for (const { id, point, mark } of places) {
+		for (const { id, point, mark, via } of places) {
 			const of = byId.get(id);
 			if (!of || of.partner !== null) continue;
-			saves.schedule(id, of.file_name, point, null, mark);
+			saves.schedule(id, of.file_name, point, null, mark, via ?? null);
 			placedHere.add(id);
 			lastPlaced = { id, name: of.file_name, point, mark };
 		}
@@ -774,7 +790,7 @@
 						latitude: at.point.lat,
 						longitude: at.point.lon,
 						place: 'steward',
-						place_source: 'manual',
+						place_source: at.via ?? 'manual',
 						place_mark: at.mark
 					}
 				: p;
@@ -782,7 +798,29 @@
 		loaded.photos = loaded.photos.map(set);
 		loaded.rough = loaded.rough.map(set);
 		loaded.suggestions = loaded.suggestions.filter((s) => !by.has(s.asset_id));
+		loaded.moved = loaded.moved.filter((s) => !by.has(s.asset_id));
 		stashPhotos(stash, loaded);
+	}
+
+	let reviewingMoved = $state(false);
+	const keptMoved = new SvelteSet<string>();
+	function reviewMoved() {
+		keptMoved.clear();
+		for (const s of moved) keptMoved.add(s.asset_id);
+		reviewingMoved = true;
+	}
+	function placeMoved() {
+		write(
+			moved
+				.filter((s) => keptMoved.has(s.asset_id))
+				.map((s) => ({
+					id: s.asset_id,
+					point: { lat: s.latitude, lon: s.longitude },
+					mark: byId.get(s.asset_id)?.place_mark ?? null,
+					via: 'day_way' as const
+				}))
+		);
+		reviewingMoved = false;
 	}
 
 	function confirmDrafts(ids: string[]) {
@@ -803,7 +841,8 @@
 			{
 				id: at.asset_id,
 				point: { lat: suggestion.latitude, lon: suggestion.longitude },
-				mark: offeredMark
+				mark: offeredMark,
+				via: 'day_way'
 			}
 		]);
 		const next = places.find((p) => p.asset_id !== at.asset_id && timeMs(p.time) > timeMs(at.time));
@@ -1042,22 +1081,41 @@
 
 		<aside class="side" aria-label={m.day_to_place()}>
 			{#if day}
-				{#if drafts.size}
-					<!-- Places set on the map and not confirmed: written only when confirmed. -->
-					<div class="drafts" role="status">
-						<span>{m.day_drafts({ count: String(drafts.size) })}</span>
-						<button
-							type="button"
-							class="st-btn st-btn--primary st-btn--sm"
-							onclick={() => confirmDrafts([...drafts.keys()])}
-						>
-							<Icon name="map-pin-check" size={14} />{m.day_drafts_confirm()}<Kbd subtle
-								>Ctrl+Enter</Kbd
-							>
-						</button>
-						<button type="button" class="st-btn st-btn--sm" onclick={() => drafts.clear()}>
-							{m.day_drafts_discard()}
-						</button>
+				{#if drafts.size || moved.length}
+					<div class="notes">
+						{#if drafts.size}
+							<!-- Places set on the map and not confirmed: written only when confirmed. -->
+							<div class="drafts" role="status">
+								<span>{m.day_drafts({ count: String(drafts.size) })}</span>
+								<button
+									type="button"
+									class="st-btn st-btn--primary st-btn--sm"
+									onclick={() => confirmDrafts([...drafts.keys()])}
+								>
+									<Icon name="map-pin-check" size={14} />{m.day_drafts_confirm()}<Kbd subtle
+										>Ctrl+Enter</Kbd
+									>
+								</button>
+								<button type="button" class="st-btn st-btn--sm" onclick={() => drafts.clear()}>
+									{m.day_drafts_discard()}
+								</button>
+							</div>
+						{/if}
+						{#if moved.length}
+							<!-- Set on the way, the way elsewhere now (D-328): set again only when asked. -->
+							<div class="drafts moved" role="status">
+								<span
+									>{trial
+										? m.day_moved_trial({ count: String(moved.length) })
+										: m.day_moved({ count: String(moved.length) })}</span
+								>
+								{#if !trial}
+									<button type="button" class="st-btn st-btn--sm" onclick={reviewMoved}>
+										{m.day_moved_review()}
+									</button>
+								{/if}
+							</div>
+						{/if}
 					</div>
 				{/if}
 				<div class="st-tabs list-tabs" role="tablist" aria-label={m.day_list()}>
@@ -1475,6 +1533,52 @@
 	</Dialog>
 {/if}
 
+{#if reviewingMoved}
+	<Dialog
+		title={m.day_moved_title({ count: String(moved.length) })}
+		icon="route"
+		onclose={() => (reviewingMoved = false)}
+	>
+		<p>{m.day_moved_hint()}</p>
+		<ul class="moved-list">
+			{#each moved as s (s.asset_id)}
+				{@const of = byId.get(s.asset_id)}
+				<li>
+					<label class="st-check">
+						<input
+							type="checkbox"
+							checked={keptMoved.has(s.asset_id)}
+							onchange={(event) =>
+								event.currentTarget.checked
+									? keptMoved.add(s.asset_id)
+									: keptMoved.delete(s.asset_id)}
+						/>
+						{of?.file_name ?? ''} · {of ? time(of) : ''}
+						<span class="far">{m.day_moved_far({ distance: formatDistance(s.distance_m) })}</span>
+					</label>
+				</li>
+			{/each}
+		</ul>
+		{#snippet footer()}
+			<button
+				type="button"
+				class="st-btn st-btn--secondary"
+				onclick={() => (reviewingMoved = false)}
+			>
+				{m.day_moved_cancel()}
+			</button>
+			<button
+				type="button"
+				class="st-btn st-btn--primary"
+				disabled={keptMoved.size === 0}
+				onclick={placeMoved}
+			>
+				{m.day_moved_apply({ count: String(keptMoved.size) })}
+			</button>
+		{/snippet}
+	</Dialog>
+{/if}
+
 {#if leaving && trial}
 	{@const camera = camerasByKey.get(cameraKey(trial))}
 	<Dialog
@@ -1567,6 +1671,36 @@
 	}
 	.drafts span {
 		margin-right: auto;
+	}
+	.notes {
+		display: flex;
+		flex: none;
+		flex-direction: column;
+		gap: var(--space-2);
+	}
+	/* Not to confirm: to look at. */
+	.moved {
+		border-style: solid;
+		border-color: var(--color-border);
+	}
+	.moved-list {
+		display: grid;
+		gap: var(--space-1);
+		max-height: 50dvh;
+		margin: var(--space-2) 0 0;
+		padding: 0;
+		overflow: auto;
+		list-style: none;
+	}
+	.moved-list label {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+	}
+	.moved-list .far {
+		margin-left: auto;
+		color: var(--color-text-muted);
+		font-variant-numeric: tabular-nums;
 	}
 	.draft-note {
 		color: var(--color-warning-text);
@@ -1740,7 +1874,7 @@
 			grid-area: tabs;
 			margin-bottom: 0;
 		}
-		.drafts {
+		.notes {
 			grid-area: drafts;
 		}
 		.list {

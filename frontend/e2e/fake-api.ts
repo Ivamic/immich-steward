@@ -246,6 +246,8 @@ export async function fakeCore(
 			timeWrites?: { writes: object[]; undos: object[] };
 			/** The suggestions of a photo, as the card asks for them. */
 			suggestions?: Record<string, object[]>;
+			/** The locations written one photo at a time, as sent (with the photo's id). */
+			located?: object[];
 		};
 	} = {}
 ) {
@@ -439,6 +441,12 @@ export async function fakeCore(
 		if (thumbnail) return route.fulfill({ contentType: 'image/png', body: PIXEL });
 		if (/^\/api\/assets\/[^/]+\/mask\.png$/.test(path))
 			return route.fulfill({ contentType: 'image/png', body: PIXEL });
+		// A location of one photo, from the Day: kept as sent.
+		const locating = path.match(/^\/api\/assets\/([^/]+)\/location$/);
+		if (days?.located && locating && method === 'PUT') {
+			days.located.push({ id: locating[1], ...route.request().postDataJSON() });
+			return json(route, { can_undo: true });
+		}
 		// The word on the date (D-320): kept on the photo as sent.
 		const dated = path.match(/^\/api\/assets\/([^/]+)\/date-mark$/);
 		if (dated && method === 'PUT') {

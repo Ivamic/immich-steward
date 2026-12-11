@@ -286,6 +286,50 @@ test('the photos to place one after another by keys, and checked to go together'
 	await expect(second).toHaveCount(0);
 });
 
+test('a photo set on the way is set again once the clocks changed, when asked', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const [p1, c1, ...rest] = day.photos;
+	const shown = {
+		...day,
+		// Set on the way at 38.70 before the clock of the Canon was set: at 38.715 now.
+		photos: [
+			p1,
+			{
+				...c1,
+				latitude: 38.7,
+				longitude: -9.14,
+				place: 'steward',
+				place_source: 'day_way',
+				item: { ...c1.item, has_location: true }
+			},
+			...rest
+		],
+		suggestions: [],
+		moved: [{ asset_id: 'c1', latitude: 38.715, longitude: -9.14, radius_m: 400, distance_m: 1668 }]
+	};
+	const located: object[] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': shown }, located }
+	});
+	await page.goto('/day/2024-05-14');
+
+	const notice = page.getByText('Set on the way and off it now, the clocks changed: 1');
+	await expect(notice).toBeVisible();
+	await page.getByRole('button', { name: 'Review…' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Set again on the way: 1' });
+	await expect(dialog).toContainText('IMG_0050.JPG');
+	await expect(dialog).toContainText('1.7 km away');
+	await dialog.getByRole('button', { name: 'Set again: 1' }).click();
+	await expect(dialog).toHaveCount(0);
+	await expect(notice).toHaveCount(0);
+	// Written as set on the way, once the few seconds to cancel are over.
+	await expect
+		.poll(() => located, { timeout: 15_000 })
+		.toEqual([{ id: 'c1', latitude: 38.715, longitude: -9.14, via: 'day_way' }]);
+});
+
 test('every photo is listed first, the chosen one stays in view', async ({ page }) => {
 	await page.setViewportSize({ width: 1366, height: 768 });
 	await fakeCore(page, undefined, {

@@ -66,6 +66,14 @@ class SuggestionOut(BaseModel):
     gap_s: float
 
 
+class MovedOut(BaseModel):
+    asset_id: UUID
+    latitude: float
+    longitude: float
+    radius_m: float
+    distance_m: float
+
+
 class CarryOut(BaseModel):
     period: PeriodOut
     days: int
@@ -108,6 +116,8 @@ class DayOut(BaseModel):
     cameras: list[DayCameraOut]
     photos: list[DayPhotoOut]
     suggestions: list[SuggestionOut]
+    # Set on the way, the way elsewhere now (the clocks changed): to set again (D-328).
+    moved: list[MovedOut]
     cuts: list[CutOut]
     # Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
     # many more of the day have their date marked wrong or rough, left out.
@@ -245,6 +255,7 @@ async def get_day(
         rough=[photo_out(p) for p in found.rough],
         undated=found.undated,
         suggestions=[SuggestionOut(**s.__dict__) for s in found.suggestions],
+        moved=[MovedOut(**m.__dict__) for m in found.moved],
         cuts=[CutOut(**c.__dict__) for c in found.cuts],
         utc_offset_s=found.utc_offset_s,
         previous=found.previous,

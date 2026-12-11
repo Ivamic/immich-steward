@@ -1100,13 +1100,18 @@ export const setDateMark = (id: string, mark: DateMark | null, filter: GalleryFi
 	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, { mark });
 export const setPlaceMark = (id: string, mark: PlaceMark | null, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/place-mark${filterQuery(filter)}`, { mark });
+/** What put a location there, where it is not the user's hand alone (D-328). */
+export type LocationVia = 'day_way';
+
 export const setLocation = (
 	id: string,
 	point: { lat: number; lon: number },
 	filter: GalleryFilter | null = null,
 	keepalive = false,
 	direction: Direction | null = null,
-	placeMark: PlaceMark | null = null
+	placeMark: PlaceMark | null = null,
+	/** Set on the way of the Day: offered to set again once the clocks change (D-328). */
+	via: LocationVia | null = null
 ) =>
 	request<AssetDetail>(
 		'PUT',
@@ -1115,7 +1120,8 @@ export const setLocation = (
 			latitude: point.lat,
 			longitude: point.lon,
 			...(direction ? { direction } : {}),
-			...(placeMark ? { place_mark: placeMark } : {})
+			...(placeMark ? { place_mark: placeMark } : {}),
+			...(via ? { via } : {})
 		},
 		keepalive
 	);
@@ -1955,6 +1961,14 @@ export interface DayPhoto {
 	item: AssetItem;
 }
 
+export interface DayMoved {
+	asset_id: string;
+	latitude: number;
+	longitude: number;
+	radius_m: number;
+	distance_m: number;
+}
+
 export interface DaySuggestion {
 	asset_id: string;
 	latitude: number;
@@ -2000,6 +2014,8 @@ export interface Day {
 	cameras: DayCamera[];
 	photos: DayPhoto[];
 	suggestions: DaySuggestion[];
+	/** Set on the way, the way elsewhere now (the clocks changed): to set again (D-328). */
+	moved: DayMoved[];
 	cuts: DayCut[];
 	/** Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
 	 * many more of the day have their date marked wrong or rough, left out. */

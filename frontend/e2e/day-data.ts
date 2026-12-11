@@ -98,6 +98,7 @@ export const day = {
 			gap_s: 3600
 		}
 	],
+	moved: [],
 	cuts: [],
 	rough: [],
 	undated: 0,

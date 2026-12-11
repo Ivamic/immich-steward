@@ -23,7 +23,7 @@ import re
 import uuid
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Any
 
@@ -63,6 +63,11 @@ TRIP_MOST = 120
 # The file numbers go on, the time goes back more than this: the clock was set back.
 STEP_BACK = timedelta(minutes=2)
 SAME_STEP = timedelta(minutes=3)
+# What put a location set on the way of the day ("Set here" on the Day), in its history.
+WAY_SOURCE = "day_way"
+# A photo set on the way, its point on the way this far off now (the clocks changed since):
+# offered to set again.
+MOVED_M = 25.0
 
 DATED_NAME = re.compile(r"(19|20)\d{6}[_-]?\d{6}")
 NUMBERED = re.compile(r"^(\D*?)(\d{3,})")
@@ -129,6 +134,18 @@ class Suggestion:
     after: uuid.UUID | None
     # To the nearer of the two, in seconds.
     gap_s: float
+
+
+@dataclass
+class Moved:
+    """A photo set on the way of the day whose point on the way is elsewhere now: the clocks
+    changed since (D-328). Where it would go, and how far that is from where it is."""
+
+    asset_id: uuid.UUID
+    latitude: float
+    longitude: float
+    radius_m: float
+    distance_m: float
 
 
 @dataclass
@@ -199,6 +216,8 @@ class Day:
     # The first and the last day with photos at all: how far a calendar goes.
     first: date | None = None
     last: date | None = None
+    # The photos set on the way that the way has left behind (`left_behind`).
+    moved: list[Moved] = field(default_factory=list)
 
 
 def _has_day() -> ColumnElement[bool]:
@@ -315,6 +334,7 @@ async def load(
         utc_offset_s=offsets.get(day),
         rough=rough,
         undated=undated,
+        moved=left_behind(shown, account_id),
     )
     await _neighbor_days(db, account_id, with_partners, result, known, hidden)
     return result
@@ -433,6 +453,38 @@ def suggest(photos: list[DayPhoto]) -> list[Suggestion]:
         point = _between(photo, before, after)
         if point is not None:
             found.append(point)
+    return found
+
+
+def left_behind(photos: list[DayPhoto], account_id: uuid.UUID) -> list[Moved]:
+    """The account's own photos of the day set on its way, whose point on the way, found again
+    with the shifts of the clocks as they are now (or tried), is more than `MOVED_M` from where
+    they are. They are no reference for it themselves: a place they got from an older shift
+    would only pull the way back to it."""
+    on_way = {
+        p.asset_id
+        for p in photos
+        if p.located
+        and p.place_source == WAY_SOURCE
+        and p.account_id == account_id
+        and not p.overlap
+    }
+    if not on_way:
+        return []
+    by_id = {p.asset_id: p for p in photos}
+    unplaced = [
+        replace(p, latitude=None, longitude=None) if p.asset_id in on_way else p for p in photos
+    ]
+    found: list[Moved] = []
+    for point in suggest(unplaced):
+        photo = by_id[point.asset_id]
+        if point.asset_id not in on_way or photo.latitude is None or photo.longitude is None:
+            continue
+        far = distance_m(photo.latitude, photo.longitude, point.latitude, point.longitude)
+        if far > MOVED_M:
+            found.append(
+                Moved(point.asset_id, point.latitude, point.longitude, point.radius_m, far)
+            )
     return found
 
 

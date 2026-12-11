@@ -1534,5 +1534,7 @@
 	"day_track_place_hint": "Фото этой камеры без места встанут туда, где был трек в их время, неподтверждёнными пинами: проверьте и нажмите «Подтвердить все».",
 	"tracks_cameras_shot": "Снимали в этот день",
 	"tracks_cameras_other": "Другие камеры",
-	"tracks_camera_photos": "{camera} ({count})"
+	"tracks_camera_photos": "{camera} ({count})",
+	"day_clock_minus_ten": "−10 мин",
+	"day_clock_plus_ten": "+10 мин"
 }

@@ -1534,5 +1534,7 @@
 	"day_track_place_hint": "Les photos de cet appareil sans lieu vont là où était la trace à leur heure, en épingles non confirmées : vérifiez-les, puis Tout confirmer.",
 	"tracks_cameras_shot": "Avec des photos ce jour-là",
 	"tracks_cameras_other": "Autres appareils",
-	"tracks_camera_photos": "{camera} ({count})"
+	"tracks_camera_photos": "{camera} ({count})",
+	"day_clock_minus_ten": "−10 min",
+	"day_clock_plus_ten": "+10 min"
 }

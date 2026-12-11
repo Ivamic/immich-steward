@@ -132,7 +132,9 @@ test('the time of a camera is written to Immich after a preview, and undone', as
 
 	await page.locator('.timeline .name--button', { hasText: 'Canon EOS 600D' }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
-	const write = clock.getByRole('region', { name: 'Time in Immich' });
+	// Folded: opened when wanted.
+	const write = clock.getByRole('group', { name: 'Time in Immich' });
+	await write.getByText('Time in Immich').click();
 	await write.getByRole('button', { name: 'Write the time to Immich…' }).click();
 	await expect(write).toContainText('2 photos will show the time with the shift in Immich');
 	await expect(write).toContainText('IMG_0051.JPG');
@@ -630,9 +632,9 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 	await page.goto('/day/2024-05-14');
 	const joining = page.getByRole('group', { name: 'With the track OsmAnd~:' });
 	await joining.getByRole('button', { name: 'Place on the map (1)' }).click();
-	// A pin not confirmed yet; the button is gone, nothing more to place.
+	// A pin not confirmed yet; the button stays, with nothing more to place.
 	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
-	await expect(joining.getByRole('button', { name: /Place on the map/ })).toHaveCount(0);
+	await expect(joining.getByRole('button', { name: 'Place on the map (0)' })).toBeDisabled();
 	expect(located).toEqual([]);
 	await page.getByRole('button', { name: /Confirm all/ }).click();
 	await expect

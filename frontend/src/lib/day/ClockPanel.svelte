@@ -28,6 +28,7 @@
 		onwhole = null,
 		timed = false,
 		onclose,
+		tools,
 		children
 	}: {
 		label: string;
@@ -52,6 +53,8 @@
 		/** Its photos are laid by the moment they were taken: no shift is needed. */
 		timed?: boolean;
 		onclose: () => void;
+		/** Other ways to the shift, beside its buttons: by a track, by the time of a photo. */
+		tools?: Snippet;
 		/** More below it: the time written in Immich. */
 		children?: Snippet;
 	} = $props();
@@ -73,8 +76,10 @@
 
 	const steps: [number, string][] = [
 		[-3600, m.day_clock_minus_hour()],
+		[-600, m.day_clock_minus_ten()],
 		[-60, m.day_clock_minus_minute()],
 		[60, m.day_clock_plus_minute()],
+		[600, m.day_clock_plus_ten()],
 		[3600, m.day_clock_plus_hour()]
 	];
 </script>
@@ -94,8 +99,9 @@
 			<Icon name="x" size={14} />
 		</button>
 	</header>
+	<!-- The shift: its buttons and the other ways to it; then what it says; then to set it. -->
 	<div class="row">
-		{#each steps.slice(0, 2) as [by, name] (by)}
+		{#each steps.slice(0, 3) as [by, name] (by)}
 			<button
 				type="button"
 				class="st-btn st-btn--sm"
@@ -119,7 +125,7 @@
 				}
 			}}
 		/>
-		{#each steps.slice(2) as [by, name] (by)}
+		{#each steps.slice(3) as [by, name] (by)}
 			<button
 				type="button"
 				class="st-btn st-btn--sm"
@@ -127,22 +133,29 @@
 				onclick={() => onshift(shift + by)}>{name}</button
 			>
 		{/each}
+		{#if tools}
+			<span class="tools">{@render tools()}</span>
+		{/if}
 	</div>
-	{#if timed}
-		<p class="muted">{m.day_clock_timed()}</p>
-	{/if}
-	{#if from}
-		<p class="from">
-			<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}
-			{#if onwhole}
-				<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onwhole}>
-					{m.day_clock_from_whole()}
-				</button>
+	{#if timed || from || changed}
+		<div class="notes">
+			{#if timed}
+				<p class="muted">{m.day_clock_timed()}</p>
 			{/if}
-		</p>
-	{/if}
-	{#if changed}
-		<p class="muted">{m.day_clock_trying()}</p>
+			{#if from}
+				<p class="from">
+					<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}
+					{#if onwhole}
+						<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onwhole}>
+							{m.day_clock_from_whole()}
+						</button>
+					{/if}
+				</p>
+			{/if}
+			{#if changed}
+				<p class="muted">{m.day_clock_trying()}</p>
+			{/if}
+		</div>
 	{/if}
 	<div class="row">
 		<label class="scope">
@@ -217,6 +230,13 @@
 	}
 	.shift--bad {
 		border-color: var(--color-danger);
+	}
+	.tools {
+		display: contents;
+	}
+	.notes {
+		display: grid;
+		gap: var(--space-1);
 	}
 	.scope {
 		display: inline-flex;

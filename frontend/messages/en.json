@@ -1534,5 +1534,7 @@
 	"day_track_place_hint": "The photos of this camera without a location go where the track was at their time, as pins not confirmed yet: check them, then Confirm all.",
 	"tracks_cameras_shot": "With photos that day",
 	"tracks_cameras_other": "Other cameras",
-	"tracks_camera_photos": "{camera} ({count})"
+	"tracks_camera_photos": "{camera} ({count})",
+	"day_clock_minus_ten": "−10 min",
+	"day_clock_plus_ten": "+10 min"
 }

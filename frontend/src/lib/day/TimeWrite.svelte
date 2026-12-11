@@ -124,10 +124,13 @@
 	const undoable = $derived(latest !== null && !latest.working && latest.written > latest.undone);
 </script>
 
-<section class="write" aria-label={m.time_write_heading()}>
-	<header>
-		<Icon name="clock" size={14} /><strong>{m.time_write_heading()}</strong>
-	</header>
+<!-- Seldom wanted: folded, open while something of it goes on. -->
+<details class="write" aria-label={m.time_write_heading()} open={!!latest?.working || undoable}>
+	<summary>
+		<Icon name="chevron-right" size={14} /><Icon name="clock" size={14} /><strong
+			>{m.time_write_heading()}</strong
+		>
+	</summary>
 	{#if disabled}
 		<p class="muted">{m.time_write_set_first()}</p>
 	{:else}
@@ -246,23 +249,35 @@
 		</div>
 	{/if}
 	{#if error}<p class="error" role="alert">{error}</p>{/if}
-</section>
+</details>
 
 <style>
 	.write {
-		display: grid;
-		gap: var(--space-2);
 		padding-top: var(--space-2);
 		border-top: 1px solid var(--color-border);
 		font-size: var(--text-sm);
 	}
-	header {
+	.write > :global(* + *) {
+		margin-top: var(--space-2);
+	}
+	summary {
 		display: flex;
 		align-items: center;
 		gap: var(--space-1);
+		cursor: pointer;
+		list-style: none;
 	}
-	header :global(svg) {
+	summary::-webkit-details-marker {
+		display: none;
+	}
+	summary :global(svg) {
 		color: var(--color-text-muted);
+	}
+	summary > :global(svg:first-child) {
+		transition: transform var(--duration-fast, 0.15s);
+	}
+	.write[open] > summary > :global(svg:first-child) {
+		transform: rotate(90deg);
 	}
 	p {
 		margin: 0;

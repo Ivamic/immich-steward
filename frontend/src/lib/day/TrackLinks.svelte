@@ -72,12 +72,13 @@
 				>
 			{/if}
 		</label>
-		{#if track.cameras.includes(one.camera) && toPlace(one.camera)}
+		<!-- Always there for a camera joined: it comes and goes with no jump of the page. -->
+		{#if track.cameras.includes(one.camera)}
 			<button
 				type="button"
 				class="st-btn st-btn--sm"
 				title={m.day_track_place_hint()}
-				{disabled}
+				disabled={disabled || !toPlace(one.camera)}
 				onclick={() => onplace(one.camera)}
 			>
 				<Icon name="map-pin" size={14} />{m.day_track_place({

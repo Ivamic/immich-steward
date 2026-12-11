@@ -1512,15 +1512,17 @@
 						tuning = null;
 					}}
 				>
-					{#if day.tracks?.length && !tuned.hidden}
-						<TrackFit
-							day={day.day}
-							ownerId={tuned.owner_id}
-							camera={tuned.camera}
-							disabled={clockBusy}
-							ontry={tryShift}
-						/>
-					{/if}
+					{#snippet tools()}
+						{#if day.tracks?.length && !tuned.hidden}
+							<TrackFit
+								day={day.day}
+								ownerId={tuned.owner_id}
+								camera={tuned.camera}
+								disabled={clockBusy}
+								ontry={tryShift}
+							/>
+						{/if}
+					{/snippet}
 					{#if !partnerOf(tuned) && tunedDay}
 						<TimeWrite
 							camera={tuned.camera}

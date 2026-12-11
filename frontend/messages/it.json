@@ -1534,5 +1534,7 @@
 	"day_track_place_hint": "Le foto di questa fotocamera senza posizione vanno dove era la traccia alla loro ora, come spilli non ancora confermati: controllale, poi Conferma tutti.",
 	"tracks_cameras_shot": "Con foto quel giorno",
 	"tracks_cameras_other": "Altre fotocamere",
-	"tracks_camera_photos": "{camera} ({count})"
+	"tracks_camera_photos": "{camera} ({count})",
+	"day_clock_minus_ten": "−10 min",
+	"day_clock_plus_ten": "+10 min"
 }

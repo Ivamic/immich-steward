@@ -2004,21 +2004,32 @@
 	.spare {
 		display: none;
 	}
-	/* A wide screen: the map, the list (four tiles across, as its tabs), and the chosen photo in
-	   a column of its own, whole: its suggestions have room, the list keeps its rows. */
+	/* A wide screen: the map and the list (four tiles across, as its tabs), the scale and the
+	   clock under both; the chosen photo in a column of its own the whole height on the right, so
+	   the clock panel opening under the map leaves it whole (D-332). */
 	@media (min-width: 87.5rem) {
-		.main {
-			grid-template-columns: 1fr auto;
-		}
-		.side {
-			display: grid;
-			grid-template-columns: calc(4 * 72px + 3 * var(--space-1) + 14px) 22rem;
-			grid-template-rows: auto 1fr;
+		.day {
+			grid-template-columns: minmax(0, 1fr) calc(4 * 72px + 3 * var(--space-1) + 14px) 22rem;
+			grid-template-rows: auto auto minmax(0, 1fr) auto;
 			grid-template-areas:
-				'tabs drafts'
-				'list chosen';
-			column-gap: var(--space-3);
-			row-gap: var(--space-2);
+				'head head head'
+				'map tabs drafts'
+				'map list chosen'
+				'scale scale chosen';
+		}
+		.head {
+			grid-area: head;
+		}
+		.main,
+		.side {
+			display: contents;
+		}
+		.map {
+			grid-area: map;
+		}
+		.scale {
+			grid-area: scale;
+			min-width: 0;
 		}
 		.list-tabs {
 			grid-area: tabs;

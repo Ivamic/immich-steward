@@ -1529,5 +1529,7 @@
 	"day_track_likely": "seems so",
 	"day_track_likely_hint": "Its photos with a location already lie on this track at their times.",
 	"day_track_none_joined": "No camera joined: the track gives no point yet.",
-	"module_note_track_not_joined": "A track was recorded at that time, but this camera is not joined to it for that day: join it on the Day."
+	"module_note_track_not_joined": "A track was recorded at that time, but this camera is not joined to it for that day: join it on the Day.",
+	"day_track_place": "Place on the map ({count})",
+	"day_track_place_hint": "The photos of this camera without a location go where the track was at their time, as pins not confirmed yet: check them, then Confirm all."
 }

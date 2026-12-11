@@ -1529,5 +1529,7 @@
 	"day_track_likely": "sembra di sì",
 	"day_track_likely_hint": "Le sue foto con posizione stanno già su questa traccia alla loro ora.",
 	"day_track_none_joined": "Nessuna fotocamera collegata: la traccia non dà ancora nessun punto.",
-	"module_note_track_not_joined": "A quell’ora c’è una traccia, ma questa fotocamera non è collegata per quel giorno: collegala nella Giornata."
+	"module_note_track_not_joined": "A quell’ora c’è una traccia, ma questa fotocamera non è collegata per quel giorno: collegala nella Giornata.",
+	"day_track_place": "Colloca sulla mappa ({count})",
+	"day_track_place_hint": "Le foto di questa fotocamera senza posizione vanno dove era la traccia alla loro ora, come spilli non ancora confermati: controllale, poi Conferma tutti."
 }

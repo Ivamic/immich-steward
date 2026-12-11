@@ -17,6 +17,7 @@
 		type Day,
 		type DayCamera,
 		type DayPhoto,
+		type DaySuggestion,
 		type LocationVia,
 		type PlaceMark,
 		type MapConfig,
@@ -104,7 +105,11 @@
 	let mapView = $state<MapView>();
 	let chosen = $state<string | null>(null);
 	// Places set on the map and not confirmed yet, by photo: written only when confirmed.
-	const drafts = new SvelteMap<string, { point: LatLon; mark: PlaceMark | null }>();
+	// `via`: put there by a track (D-329), saved so; a draft moved by hand is the user's own.
+	const drafts = new SvelteMap<
+		string,
+		{ point: LatLon; mark: PlaceMark | null; via?: LocationVia }
+	>();
 	const draftPoints = $derived(new Map([...drafts].map(([id, d]) => [id, d.point])));
 	let fitted = $state(false);
 	// The camera whose clock is being set, and the shift tried on it (not set until applied).
@@ -395,7 +400,7 @@
 		try {
 			const kept = JSON.parse(sessionStorage.getItem(DRAFTS_KEY + of) ?? '[]') as [
 				string,
-				{ point: LatLon; mark: PlaceMark | null }
+				{ point: LatLon; mark: PlaceMark | null; via?: LocationVia }
 			][];
 			for (const [id, d] of kept) drafts.set(id, d);
 		} catch {
@@ -859,10 +864,32 @@
 		write(
 			ids.flatMap((id) => {
 				const d = drafts.get(id);
-				return d ? [{ id, point: d.point, mark: d.mark }] : [];
+				return d ? [{ id, point: d.point, mark: d.mark, via: d.via }] : [];
 			})
 		);
 		for (const id of ids) drafts.delete(id);
+	}
+
+	/** The points a track offers the photos of a camera joined to it, not placed yet: those of
+	 * each camera of each track (D-332). */
+	const byTrack = $derived(
+		(day?.suggestions ?? []).flatMap((s) => {
+			if (!s.track_id || drafts.has(s.asset_id) || placedHere.has(s.asset_id)) return [];
+			const of = byId.get(s.asset_id);
+			return of && of.partner === null ? [{ s, track: s.track_id, camera: of.camera }] : [];
+		})
+	);
+	const trackOffers = (trackId: string, camera: string): DaySuggestion[] =>
+		byTrack.filter((o) => o.track === trackId && o.camera === camera).map((o) => o.s);
+
+	/** The photos of the camera on the track: pins not confirmed yet, saved with "Confirm all". */
+	function placeByTrack(trackId: string, camera: string) {
+		for (const s of trackOffers(trackId, camera))
+			drafts.set(s.asset_id, {
+				point: { lat: s.latitude, lon: s.longitude },
+				mark: null,
+				via: 'day_track'
+			});
 	}
 
 	/** The point offered for the chosen photo, as it is; the next photo to place is chosen. */
@@ -1539,6 +1566,8 @@
 					color={colors.get(trackKey(track)) ?? 'currentColor'}
 					disabled={clockBusy}
 					onchange={load}
+					toPlace={(camera) => trackOffers(track.device_id, camera).length}
+					onplace={(camera) => placeByTrack(track.device_id, camera)}
 				/>
 			{/each}
 			{#if day.track_offset_rough && day.tracks?.length}

@@ -588,3 +588,54 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 			body: { camera: 'Canon\u001fCanon EOS 600D', day: '2024-05-14' }
 		});
 });
+
+test('the photos of a camera joined to a track are put on it as drafts, then confirmed', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const located: object[] = [];
+	const tracked = {
+		...day,
+		suggestions: [
+			{
+				asset_id: 'c1',
+				latitude: 38.714,
+				longitude: -9.141,
+				radius_m: 30,
+				before: null,
+				after: null,
+				gap_s: 20,
+				track_id: 'd1'
+			}
+		],
+		tracks: [
+			{
+				device_id: 'd1',
+				name: 'OsmAnd~',
+				cameras: ['Canon\u001fCanon EOS 600D'],
+				likely: [],
+				points: [
+					{ time: '2024-05-14T08:30:00', latitude: 38.705, longitude: -9.14, accuracy: 10 },
+					{ time: '2024-05-14T10:30:00', latitude: 38.72, longitude: -9.14, accuracy: 10 }
+				],
+				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']]
+			}
+		],
+		track_offset_s: 3600,
+		track_offset_rough: false
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': tracked }, located }
+	});
+	await page.goto('/day/2024-05-14');
+	const joining = page.getByRole('group', { name: 'With the track OsmAnd~:' });
+	await joining.getByRole('button', { name: 'Place on the map (1)' }).click();
+	// A pin not confirmed yet; the button is gone, nothing more to place.
+	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
+	await expect(joining.getByRole('button', { name: /Place on the map/ })).toHaveCount(0);
+	expect(located).toEqual([]);
+	await page.getByRole('button', { name: /Confirm all/ }).click();
+	await expect
+		.poll(() => located, { timeout: 15_000 })
+		.toEqual([{ id: 'c1', latitude: 38.714, longitude: -9.141, via: 'day_track' }]);
+});

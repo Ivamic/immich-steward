@@ -14,7 +14,9 @@
 		cameras,
 		color,
 		disabled = false,
-		onchange
+		onchange,
+		toPlace,
+		onplace
 	}: {
 		day: string;
 		track: DayTrack;
@@ -23,6 +25,10 @@
 		color: string;
 		disabled?: boolean;
 		onchange: () => void;
+		/** How many photos of the camera without a location the track gives a point. */
+		toPlace: (camera: string) => number;
+		/** Those points as pins not confirmed yet. */
+		onplace: (camera: string) => void;
 	} = $props();
 
 	let busy = $state(false);
@@ -66,6 +72,19 @@
 				>
 			{/if}
 		</label>
+		{#if track.cameras.includes(one.camera) && toPlace(one.camera)}
+			<button
+				type="button"
+				class="st-btn st-btn--sm"
+				title={m.day_track_place_hint()}
+				{disabled}
+				onclick={() => onplace(one.camera)}
+			>
+				<Icon name="map-pin" size={14} />{m.day_track_place({
+					count: String(toPlace(one.camera))
+				})}
+			</button>
+		{/if}
 	{/each}
 	{#if !track.cameras.length}
 		<span class="none">{m.day_track_none_joined()}</span>

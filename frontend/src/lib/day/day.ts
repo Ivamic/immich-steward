@@ -10,6 +10,7 @@ import type {
 	ModuleSuggestions,
 	TriedShift
 } from '#lib/api.js';
+import type { LatLon } from '#lib/coords.js';
 import { formatDelta } from '#lib/suggestions/format.js';
 import type { WayPoint } from '#lib/map/markers.js';
 import { timeMs, type Fix } from './sun.js';
@@ -506,6 +507,29 @@ export function trackWays(day: Day): { key: string; points: WayPoint[] }[] {
 		}
 		return runs.map((points, i) => ({ key: `${trackKey(track)}|${i}`, points }));
 	});
+}
+
+/** What the map of the day opens on: the located photos, the points offered and the tracks of
+ * the day; the hours of the days around count only when the day itself has nothing. */
+export function viewPoints(day: Day): LatLon[] {
+	const dayFrom = timeMs(`${day.day}T00:00:00`);
+	const dayTo = dayFrom + 86_400_000;
+	const photos = day.photos.filter(located);
+	const points = (day.tracks ?? []).flatMap((track) => track.points);
+	const inDay = points.filter((p) => {
+		const t = timeMs(p.time);
+		return t >= dayFrom && t < dayTo;
+	});
+	const own = [
+		...photos.filter((p) => !p.overlap).map((p) => ({ lat: p.latitude!, lon: p.longitude! })),
+		...day.suggestions.map((s) => ({ lat: s.latitude, lon: s.longitude })),
+		...inDay.map((p) => ({ lat: p.latitude, lon: p.longitude }))
+	];
+	if (own.length) return own;
+	return [
+		...photos.map((p) => ({ lat: p.latitude!, lon: p.longitude! })),
+		...points.map((p) => ({ lat: p.latitude, lon: p.longitude }))
+	];
 }
 
 /** The track a point offered for a photo lies on (D-329), if any. */

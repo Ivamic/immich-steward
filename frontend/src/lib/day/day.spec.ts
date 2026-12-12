@@ -18,6 +18,7 @@ import {
 	trackLanes,
 	trackOf,
 	trackWays,
+	viewPoints,
 	wayDistanceM,
 	ways
 } from './day.js';
@@ -242,6 +243,19 @@ describe('the GPS tracks of a day (D-329)', () => {
 		expect(lines.map((l) => l.key)).toEqual(['track|d1|0', 'track|d1|1']);
 		expect(lines[0].points.map((p) => p.overlap)).toEqual([true, undefined, undefined]);
 		expect(lines[1].points).toHaveLength(1);
+	});
+
+	it('are where the map of the day opens, with no photo located', () => {
+		const bare: Day = { ...tracked, photos: [], suggestions: [] };
+		// The point before midnight is of the day before: left out.
+		expect(viewPoints(bare).map((p) => p.lat)).toEqual([38.701, 38.702, 38.71]);
+		const before: Day = {
+			...bare,
+			tracks: [{ ...tracked.tracks![0], points: [point('2024-05-13T23:58:00', 38.7)] }]
+		};
+		// Nothing of the day itself: the hours around count.
+		expect(viewPoints(before).map((p) => p.lat)).toEqual([38.7]);
+		expect(viewPoints(tracked).length).toBeGreaterThan(3);
 	});
 
 	it('are found from a point offered on them', () => {

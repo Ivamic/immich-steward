@@ -61,6 +61,7 @@
 		trackLanes,
 		trackOf,
 		trackWays,
+		viewPoints,
 		wayDistanceM,
 		withHidden,
 		withTrial,
@@ -579,14 +580,7 @@
 
 	function fit() {
 		if (!day || fitted || !mapView) return;
-		const points = [
-			...day.photos.filter((p) => located(p) && !p.overlap),
-			...day.suggestions.map((s) => ({ latitude: s.latitude, longitude: s.longitude }))
-		].map((p) => ({ lat: p.latitude!, lon: p.longitude! }));
-		const all = points.length
-			? points
-			: day.photos.filter(located).map((p) => ({ lat: p.latitude!, lon: p.longitude! }));
-		mapView.fitTo(all);
+		mapView.fitTo(viewPoints(day));
 		fitted = true;
 	}
 

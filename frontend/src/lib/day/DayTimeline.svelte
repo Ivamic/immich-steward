@@ -316,6 +316,17 @@
 				<Icon name="eye" size={14} />{m.day_cameras_show_all()}
 			</button>
 		{/if}
+		<!-- Kept in its place while the whole day is shown: nothing above or below it moves. -->
+		<button
+			type="button"
+			class="st-btn st-btn--sm whole"
+			class:whole--off={!view}
+			tabindex={view ? undefined : -1}
+			aria-hidden={!view}
+			onclick={() => (view = null)}
+		>
+			{m.day_timeline_whole()}
+		</button>
 	</div>
 	{#if width > 0}
 		<!-- The hours, on top of the cameras however many there are. -->
@@ -608,11 +619,6 @@
 			{/each}
 		</div>
 	{/if}
-	{#if view}
-		<button type="button" class="st-btn st-btn--sm whole" onclick={() => (view = null)}>
-			{m.day_timeline_whole()}
-		</button>
-	{/if}
 </div>
 
 <style>
@@ -630,20 +636,29 @@
 		position: relative;
 		display: grid;
 		grid-template-columns: minmax(8rem, 17rem) 1fr;
-		grid-template-rows: auto auto;
+		grid-template-rows: auto auto auto;
 		column-gap: var(--space-2);
 		user-select: none;
 	}
+	/* One row over the whole scale, the same height whatever it holds: the map does not jump. */
 	.tools {
+		grid-column: 1 / -1;
 		display: flex;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		align-items: center;
-		align-self: end;
 		gap: var(--space-1);
 		min-width: 0;
+		margin-bottom: var(--space-1);
+	}
+	.tools > * {
+		flex: none;
+	}
+	.tools .order {
+		flex: 0 1 auto;
 	}
 	.axis,
 	.axis-room {
+		grid-column: 2;
 		display: block;
 		align-self: end;
 	}
@@ -953,8 +968,9 @@
 		}
 	}
 	.whole {
-		position: absolute;
-		right: 0;
-		bottom: calc(100% + var(--space-1));
+		margin-left: auto;
+	}
+	.whole--off {
+		visibility: hidden;
 	}
 </style>

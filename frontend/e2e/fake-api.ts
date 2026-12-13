@@ -253,6 +253,8 @@ export async function fakeCore(
 			fit?: object | null;
 			/** The cameras set to go along the way of another camera, or not (D-336), as sent. */
 			along?: object[];
+			/** Who was together (D-337): the changes sent; the day served follows them. */
+			grouped?: { action: string; members: object[] }[];
 		};
 		/** The GPS tracks (D-329): as listed, what a file loaded gives, and the changes sent. */
 		tracks?: {
@@ -302,6 +304,14 @@ export async function fakeCore(
 		if (days && path === '/api/day') return json(route, { day: days.latest });
 		if (days && method === 'PUT' && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/ways$/.test(path)) {
 			days.along?.push(JSON.parse(route.request().postData() ?? '{}'));
+			return route.fulfill({ status: 204 });
+		}
+		const grouping = path.match(/^\/api\/day\/(\d{4}-\d{2}-\d{2})\/groups$/);
+		if (days && method === 'PUT' && grouping) {
+			const sent = route.request().postDataJSON() as { action: string; members: Member[] };
+			days.grouped?.push(sent);
+			const of = days.by[grouping[1]] as { groups?: Member[][] } | undefined;
+			if (of) of.groups = regroup(of.groups ?? [], sent.action, sent.members);
 			return route.fulfill({ status: 204 });
 		}
 		if (days && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/fit$/.test(path))
@@ -552,4 +562,21 @@ export async function fakeCore(
 		}
 		return json(route, { code: 'not_found' }, 404);
 	});
+}
+
+/** A camera or a track of a day, in a group (D-337). */
+type Member = { owner_id?: string | null; camera?: string | null; device_id?: string | null };
+
+const memberKey = (m: Member) => m.device_id ?? `${m.owner_id}|${m.camera}`;
+
+/** The groups of a day after a change, as the core makes them: joined, the members with the
+ * groups they are in; left, each of them on its own. */
+function regroup(groups: Member[][], action: string, members: Member[]): Member[][] {
+	const keys = new Set(members.map(memberKey));
+	if (action === 'leave')
+		return groups.map((g) => g.filter((m) => !keys.has(memberKey(m)))).filter((g) => g.length > 1);
+	const touched = groups.filter((g) => g.some((m) => keys.has(memberKey(m))));
+	const whole = new Map(members.map((m) => [memberKey(m), m]));
+	for (const g of touched) for (const m of g) whole.set(memberKey(m), m);
+	return [...groups.filter((g) => !touched.includes(g)), [...whole.values()]];
 }

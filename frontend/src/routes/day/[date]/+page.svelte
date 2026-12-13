@@ -11,6 +11,7 @@
 		getTrip,
 		resetClock,
 		setClockPeriod,
+		setDayGroup,
 		thumbnailUrl,
 		type AssetItem,
 		type Candidate,
@@ -28,12 +29,12 @@
 	import type { LatLon } from '#lib/coords.js';
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
+	import DayLinks from '#lib/day/DayLinks.svelte';
+	import { laneGroups, members } from '#lib/day/links.js';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
 	import TrackFit from '#lib/day/TrackFit.svelte';
-	import TrackLinks from '#lib/day/TrackLinks.svelte';
-	import WayLinks from '#lib/day/WayLinks.svelte';
 	import PhotoTime from '#lib/day/PhotoTime.svelte';
 	import {
 		displayedModules,
@@ -58,7 +59,6 @@
 		suggest as suggestOn,
 		toPlace,
 		trackColors,
-		trackKey,
 		trackLanes,
 		trackOf,
 		trackWays,
@@ -490,13 +490,6 @@
 		);
 	}
 
-	/** The account's own cameras of the day: they may be joined to its tracks. */
-	const ownCameras = $derived(
-		(day?.cameras ?? [])
-			.filter((c) => !partnerOf(c))
-			.map((c) => ({ camera: c.camera, label: c.label || m.device_unknown() }))
-	);
-
 	function cameraLabel(camera: DayCamera): string {
 		const name = camera.label || m.device_unknown();
 		const partner = partnerOf(camera);
@@ -849,6 +842,23 @@
 	}
 
 	let reviewingMoved = $state(false);
+	/** The window of who was together on the day (D-337). */
+	let linking = $state(false);
+	/** The lanes of the scale, each on its own way again (D-337). */
+	async function unlink(keys: string[]) {
+		if (!day) return;
+		const all = members(day, cameraLabel);
+		try {
+			await setDayGroup(
+				day.day,
+				'leave',
+				all.filter((one) => keys.includes(one.key)).map((one) => one.member)
+			);
+			load();
+		} catch (e) {
+			error = errorMessage(e);
+		}
+	}
 	const keptMoved = new SvelteSet<string>();
 	function reviewMoved() {
 		keptMoved.clear();
@@ -1617,36 +1627,6 @@
 					>
 				</p>
 			{/each}
-			<!-- The ways of the cameras (D-336): which of the account's cameras went along each. -->
-			{#each day.ways ?? [] as way (cameraKey(way))}
-				{@const camera = camerasByKey.get(cameraKey(way))}
-				{@const along = camera
-					? ownCameras.filter((c) => partnerOf(camera) || c.camera !== way.camera)
-					: []}
-				{#if camera && along.length}
-					<WayLinks
-						day={day.day}
-						{way}
-						label={cameraLabel(camera)}
-						cameras={along}
-						color={colors.get(cameraKey(way)) ?? 'currentColor'}
-						disabled={clockBusy}
-						onchange={load}
-					/>
-				{/if}
-			{/each}
-			{#each day.tracks ?? [] as track (track.device_id)}
-				<TrackLinks
-					day={day.day}
-					{track}
-					cameras={ownCameras}
-					color={colors.get(trackKey(track)) ?? 'currentColor'}
-					disabled={clockBusy}
-					onchange={load}
-					toPlace={(camera) => trackOffers(track.device_id, camera).length}
-					onplace={(camera) => placeByTrack(track.device_id, camera)}
-				/>
-			{/each}
 			{#if day.track_offset_rough && day.tracks?.length}
 				<p class="muted track-offset">
 					{m.day_track_offset_rough({ offset: utcText(day.track_offset_s ?? 0) })}
@@ -1694,6 +1674,10 @@
 					ondrag={(key, seconds) => {
 						if (tuned && cameraKey(tuned) === key) tryShift(tunedShift + seconds);
 					}}
+					onlinks={() => (linking = true)}
+					linked={day.groups?.length ?? 0}
+					groups={laneGroups(day)}
+					onunlink={unlink}
 				/>
 			{:else}
 				<p class="muted">{m.day_empty()}</p>
@@ -1704,6 +1688,22 @@
 
 {#if peek}
 	<PhotoPeek item={peek} onclose={() => (peek = null)} />
+{/if}
+
+{#if linking && day}
+	<DayLinks
+		{day}
+		label={cameraLabel}
+		{colors}
+		disabled={clockBusy}
+		onchange={load}
+		onclose={() => (linking = false)}
+		toPlace={(trackId, camera) => trackOffers(trackId, camera).length}
+		onplace={(trackId, camera) => {
+			placeByTrack(trackId, camera);
+			linking = false;
+		}}
+	/>
 {/if}
 
 {#if leavingDrafts}

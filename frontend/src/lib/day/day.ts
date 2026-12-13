@@ -460,7 +460,7 @@ export function wayDistanceM(
 }
 
 /** The key of a GPS track (D-329) among the lanes and the ways of the day. */
-export const trackKey = (track: DayTrack) => `track|${track.device_id}`;
+export const trackKey = (track: { device_id: string }) => `track|${track.device_id}`;
 
 /** The colors of the tracks of the day: after those of its cameras. */
 export function trackColors(day: Day): Map<string, string> {

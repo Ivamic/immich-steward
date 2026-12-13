@@ -30,7 +30,11 @@
 		ontune = null,
 		tuning = null,
 		locked = null,
-		ondrag = null
+		ondrag = null,
+		onlinks = null,
+		linked = 0,
+		groups = new Map(),
+		onunlink = null
 	}: {
 		/** The whole scale, and the day itself in it (ms read as UTC). */
 		from: number;
@@ -53,6 +57,13 @@
 		locked?: string | null;
 		/** The lane of the camera being set dragged: its clock moved by so many seconds. */
 		ondrag?: ((key: string, seconds: number) => void) | null;
+		/** The window of who was together on the day (D-337), and how many groups there are. */
+		onlinks?: (() => void) | null;
+		linked?: number;
+		/** The group of each lane linked with others (D-337): its number and its lanes. */
+		groups?: Map<string, { index: number; keys: string[] }>;
+		/** These lanes go each on their own way. */
+		onunlink?: ((keys: string[]) => void) | null;
 	} = $props();
 
 	const LANE = 26;
@@ -92,12 +103,44 @@
 					order === 'name' ? a.label.localeCompare(b.label) : first(a) - first(b)
 				)
 	);
-	// The hidden cameras below the shown ones, in the same order.
-	const listed = $derived([
-		...tracks,
-		...sorted.filter((l) => !l.hidden),
-		...sorted.filter((l) => l.hidden)
-	]);
+	// The hidden cameras below the shown ones, in the same order; the lanes of a group together
+	// where its first one is (D-337), the tracks of a group after its cameras.
+	const listed = $derived.by(() => {
+		const plain = [
+			...tracks,
+			...sorted.filter((l) => !l.hidden),
+			...sorted.filter((l) => l.hidden)
+		];
+		const out: Lane[] = [];
+		const done: number[] = [];
+		for (const lane of plain) {
+			const group = groups.get(lane.key);
+			if (!group) out.push(lane);
+			else if (!done.includes(group.index)) {
+				done.push(group.index);
+				const of = plain.filter((l) => groups.get(l.key)?.index === group.index);
+				out.push(...of.filter((l) => !l.track), ...of.filter((l) => l.track));
+			}
+		}
+		return out;
+	});
+	/** Where the lane stands in its group: the bracket beside the lanes is drawn so. */
+	function place(i: number): 'first' | 'mid' | 'last' | null {
+		const group = groups.get(listed[i].key);
+		if (!group) return null;
+		const same = (j: number) => {
+			const other = listed[j];
+			return other !== undefined && groups.get(other.key)?.index === group.index;
+		};
+		return !same(i - 1) ? 'first' : same(i + 1) ? 'mid' : 'last';
+	}
+	// The menu of a group's bracket: where it opens (over the page, the lanes scroll).
+	let menu = $state<{ keys: string[]; x: number; y: number } | null>(null);
+	function openMenu(event: MouseEvent, keys: string[]) {
+		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+		menu = menu ? null : { keys, x: rect.left, y: rect.bottom + 2 };
+	}
+	const laneOf = (key: string) => lanes.find((l) => l.key === key);
 	const anyHidden = $derived(lanes.some((l) => l.hidden));
 	let view = $state<{ from: number; to: number } | null>(null);
 	const shown = $derived(view ?? { from, to });
@@ -233,8 +276,32 @@
 	}
 </script>
 
+<svelte:window
+	onpointerdown={(e) => {
+		if (menu && !(e.target as Element).closest?.('.menu, .link')) menu = null;
+	}}
+	onkeydown={(e) => {
+		if (menu && e.key === 'Escape') {
+			e.stopPropagation();
+			menu = null;
+		}
+	}}
+/>
+
 <div class="timeline" class:zoomed={view !== null}>
 	<div class="tools">
+		{#if onlinks}
+			<button
+				type="button"
+				class="st-btn st-btn--sm"
+				title={m.day_links_button_hint()}
+				onclick={onlinks}
+			>
+				<Icon name="link" size={14} />{m.day_links()}{#if linked}<span class="st-badge"
+						>{linked}</span
+					>{/if}
+			</button>
+		{/if}
 		<label class="order">
 			<span class="st-input st-input--sm st-input--select">
 				<select bind:value={order} aria-label={m.day_lanes_order()}>
@@ -279,79 +346,115 @@
 	{/if}
 	<div class="body">
 		<ul class="labels">
-			{#each listed as lane (lane.key)}
+			{#each listed as lane, i (lane.key)}
+				{@const at = place(i)}
+				{@const group = groups.get(lane.key)}
 				<li style:height="{LANE}px" style:--_c={lane.color} class:hidden={lane.hidden}>
-					{#if lane.track}
-						<!-- A GPS track: where it covers the day, nothing to set on it here. -->
-						<span class="swatch"></span>
-						<span class="name track-name" title={lane.countTitle ?? lane.label}
-							><Icon name="route" size={12} /><span class="name-text">{lane.label}</span></span
-						>
-					{:else}
-						{#if ontoggle}
+					<!-- The bracket of the lanes linked together (D-337); its link opens a menu. -->
+					<span class="bracket bracket--{at ?? 'none'}">
+						{#if at === 'first' && group}
 							<button
 								type="button"
-								class="swatch swatch--button"
-								class:swatch--off={lane.hidden}
-								aria-pressed={lane.hidden}
-								title={(lane.hidden ? m.day_camera_show() : m.day_camera_hide()) +
-									' · ' +
-									m.day_camera_only_keys()}
-								aria-label={lane.hidden
-									? m.day_camera_show_named({ camera: lane.label })
-									: m.day_camera_hide_named({ camera: lane.label })}
-								disabled={locked === lane.key}
-								onclick={(e) => ontoggle(lane.key, e.altKey)}
-							></button>
-						{:else}
-							<span class="swatch"></span>
-						{/if}
-						{#if ontune}
-							<button
-								type="button"
-								class="name name--button"
-								aria-pressed={tuning === lane.key}
-								title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
-								disabled={lane.hidden || (locked !== null && locked !== lane.key)}
-								onclick={() => ontune(lane.key)}
-								><span class="name-text">{lane.label}</span><Icon name="clock" size={11} /></button
+								class="link"
+								title={m.day_lane_linked()}
+								aria-label={m.day_lane_linked()}
+								aria-haspopup="menu"
+								aria-expanded={menu?.keys === group.keys}
+								disabled={!onunlink}
+								onclick={(e) => openMenu(e, group.keys)}
 							>
-						{:else}
-							<span class="name" title={lane.label}>{lane.label}</span>
-						{/if}
-						{#if lane.partner}
-							<span
-								class="partner"
-								title={m.day_lane_partner({ name: lane.partner })}
-								aria-label={m.day_lane_partner({ name: lane.partner })}
-							>
-								<Icon name="users" size={12} /><span class="partner-name">{lane.partner}</span>
-							</span>
-						{/if}
-						{#if lane.count}
-							<!-- Filled under as far as its photos have a location. -->
-							<span class="count" title={lane.countTitle} style:--_f="{(lane.share ?? 0) * 100}%"
-								>{lane.count}</span
-							>
-						{/if}
-						{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
-						{#if lane.differs}
-							<span class="differs" title={m.day_differs_hint()}>
-								<Icon name="triangle-alert" size={12} />
-							</span>
-						{/if}
-						{#if ontoggle && cameras.length > 1}
-							<button
-								type="button"
-								class="only"
-								title={m.day_camera_only()}
-								aria-label={m.day_camera_only_named({ camera: lane.label })}
-								disabled={locked !== null && locked !== lane.key}
-								onclick={() => ontoggle(lane.key, true)}
-							>
-								<Icon name="crosshair" size={12} />
+								<Icon name="link" size={11} />
 							</button>
 						{/if}
+					</span>
+					{#if lane.track}
+						<span class="icon mark-icon"><Icon name="route" size={13} /></span>
+					{:else if ontoggle && cameras.length > 1}
+						<!-- Only this camera on the day (all again, if it is so already). -->
+						<button
+							type="button"
+							class="icon only"
+							title={m.day_camera_only()}
+							aria-label={m.day_camera_only_named({ camera: lane.label })}
+							disabled={locked !== null && locked !== lane.key}
+							onclick={() => ontoggle(lane.key, true)}
+						>
+							<Icon name="crosshair" size={13} />
+						</button>
+					{:else}
+						<span class="icon mark-icon"><Icon name="crosshair" size={13} /></span>
+					{/if}
+					<!-- The name says only what it is: the buttons beside it act. -->
+					<span
+						class="name"
+						class:track-name={lane.track}
+						title={lane.track
+							? (lane.countTitle ?? lane.label)
+							: lane.hidden
+								? m.day_camera_hidden()
+								: lane.label}><span class="name-text">{lane.label}</span></span
+					>
+					{#if lane.partner}
+						<span
+							class="partner"
+							title={m.day_lane_partner({ name: lane.partner })}
+							aria-label={m.day_lane_partner({ name: lane.partner })}
+						>
+							<Icon name="users" size={12} /><span class="partner-name">{lane.partner}</span>
+						</span>
+					{/if}
+					{#if lane.count}
+						<!-- Filled under as far as its photos have a location. -->
+						<span class="count" title={lane.countTitle} style:--_f="{(lane.share ?? 0) * 100}%"
+							>{lane.count}</span
+						>
+					{/if}
+					{#if lane.track}
+						{#if onlinks}
+							<!-- The time of a track is shifted with its files, in the window of links. -->
+							<button
+								type="button"
+								class="icon"
+								title={m.day_track_clock()}
+								aria-label={m.day_track_clock_named({ track: lane.label })}
+								onclick={onlinks}
+							>
+								<Icon name="clock" size={13} />
+							</button>
+						{/if}
+					{:else if ontune}
+						<button
+							type="button"
+							class="icon"
+							aria-pressed={tuning === lane.key}
+							title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
+							aria-label={m.day_clock_tune_named({ camera: lane.label })}
+							disabled={lane.hidden || (locked !== null && locked !== lane.key)}
+							onclick={() => ontune(lane.key)}
+						>
+							<Icon name="clock" size={13} />
+						</button>
+					{/if}
+					{#if lane.badge}<span class="badge">{lane.badge}</span>{/if}
+					{#if lane.differs}
+						<span class="differs" title={m.day_differs_hint()}>
+							<Icon name="triangle-alert" size={12} />
+						</span>
+					{/if}
+					{#if !lane.track && ontoggle}
+						<button
+							type="button"
+							class="icon eye"
+							aria-pressed={lane.hidden}
+							title={lane.hidden ? m.day_camera_show() : m.day_camera_hide()}
+							aria-label={lane.hidden
+								? m.day_camera_show_named({ camera: lane.label })
+								: m.day_camera_hide_named({ camera: lane.label })}
+							disabled={locked === lane.key}
+							onclick={() => ontoggle(lane.key)}
+						>
+							<Icon name={lane.hidden ? 'eye-off' : 'eye'} size={13} />
+						</button>
 					{/if}
 				</li>
 			{/each}
@@ -479,6 +582,32 @@
 			{/if}
 		</div>
 	</div>
+	{#if menu && onunlink}
+		{@const keys = menu.keys}
+		<div class="menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
+			<button
+				type="button"
+				role="menuitem"
+				onclick={() => {
+					menu = null;
+					onunlink(keys);
+				}}><Icon name="unlink" size={14} />{m.day_links_split()}</button
+			>
+			{#each keys as key (key)}
+				{@const lane = laneOf(key)}
+				{#if lane}
+					<button
+						type="button"
+						role="menuitem"
+						onclick={() => {
+							menu = null;
+							onunlink([key]);
+						}}><Icon name="x" size={14} />{m.day_links_remove({ name: lane.label })}</button
+					>
+				{/if}
+			{/each}
+		</div>
+	{/if}
 	{#if view}
 		<button type="button" class="st-btn st-btn--sm whole" onclick={() => (view = null)}>
 			{m.day_timeline_whole()}
@@ -530,28 +659,121 @@
 	.zoomed svg {
 		cursor: grab;
 	}
-	.only {
+	/* The buttons of a lane: only this one, its clock, shown or not. */
+	.icon {
 		flex: none;
 		display: inline-flex;
-		margin-left: auto;
 		padding: 0.1rem;
-		border: none;
+		border: 1px solid transparent;
 		border-radius: var(--radius-sm, 4px);
 		background: none;
 		color: var(--color-text-muted);
 		cursor: pointer;
-		opacity: 0;
 	}
-	.labels li:hover .only,
-	.only:focus-visible {
-		opacity: 1;
-	}
-	.only:hover:not(:disabled) {
+	.icon:hover:not(:disabled) {
 		background: var(--color-surface-hover);
 		color: var(--color-text);
 	}
-	.only:disabled {
+	.icon:disabled {
 		cursor: default;
+		opacity: 0.5;
+	}
+	.icon[aria-pressed='true'] {
+		border-color: var(--_c);
+		color: var(--color-text);
+	}
+	.only,
+	.mark-icon,
+	.only:hover:not(:disabled) {
+		color: var(--_c);
+	}
+	.mark-icon {
+		cursor: default;
+	}
+	.eye {
+		margin-left: auto;
+	}
+	.eye[aria-pressed='true'] {
+		border-color: transparent;
+		color: var(--color-text-muted);
+	}
+	/* The bracket of a group: a line down its lanes, the link at its top. */
+	.bracket {
+		flex: none;
+		align-self: stretch;
+		position: relative;
+		width: 0.9rem;
+	}
+	.bracket--first::after,
+	.bracket--mid::after,
+	.bracket--last::after {
+		content: '';
+		position: absolute;
+		left: calc(50% - 1px);
+		width: 0.4rem;
+		border-left: 2px solid var(--color-text-muted);
+	}
+	.bracket--first::after {
+		top: 50%;
+		bottom: 0;
+	}
+	.bracket--mid::after {
+		top: 0;
+		bottom: 0;
+	}
+	.bracket--last::after {
+		top: 0;
+		bottom: 50%;
+		border-bottom: 2px solid var(--color-text-muted);
+		border-bottom-left-radius: 3px;
+	}
+	.link {
+		position: absolute;
+		top: 50%;
+		left: 50%;
+		z-index: 1;
+		display: inline-flex;
+		padding: 0.1rem;
+		border: none;
+		border-radius: 50%;
+		background: var(--color-surface);
+		color: var(--color-text);
+		transform: translate(-50%, -50%);
+		cursor: pointer;
+	}
+	.link:hover:not(:disabled) {
+		background: var(--color-surface-hover);
+	}
+	.link:disabled {
+		cursor: default;
+	}
+	.menu {
+		position: fixed;
+		z-index: 30;
+		display: grid;
+		min-width: 12rem;
+		padding: var(--space-1);
+		border: var(--border-width) solid var(--color-border);
+		border-radius: var(--radius-md, 6px);
+		background: var(--color-surface);
+		box-shadow: var(--shadow-md, 0 4px 12px rgb(0 0 0 / 0.15));
+		font-size: var(--text-sm);
+	}
+	.menu button {
+		display: flex;
+		align-items: center;
+		gap: var(--space-2);
+		padding: var(--space-1) var(--space-2);
+		border: none;
+		border-radius: var(--radius-sm, 4px);
+		background: none;
+		color: var(--color-text);
+		font: inherit;
+		text-align: left;
+		cursor: pointer;
+	}
+	.menu button:hover {
+		background: var(--color-surface-hover);
 	}
 	.labels {
 		margin: 0;
@@ -562,59 +784,16 @@
 	.labels li {
 		display: flex;
 		align-items: center;
-		gap: var(--space-1);
+		gap: 0.15rem;
 		min-width: 0;
-	}
-	.swatch {
-		flex: none;
-		width: 0.6rem;
-		height: 0.6rem;
-		border-radius: 50%;
-		background: var(--_c);
+		padding-right: var(--space-1);
 	}
 	.name {
+		min-width: 0;
+		padding: 0 0.15rem;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
-	}
-	/* Filled: the camera is shown; a ring: left out of the day. */
-	.swatch--button {
-		box-sizing: border-box;
-		width: 0.8rem;
-		height: 0.8rem;
-		min-width: 0;
-		min-height: 0;
-		padding: 0;
-		line-height: 0;
-		border: 2px solid var(--_c);
-		cursor: pointer;
-	}
-	.swatch--off {
-		background: transparent;
-	}
-	.swatch--button:disabled {
-		cursor: default;
-	}
-	.name--button {
-		display: inline-flex;
-		align-items: center;
-		justify-content: flex-start;
-		overflow: hidden;
-		gap: 0.2rem;
-		min-width: 0;
-		padding: 0.05rem 0.3rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm, 4px);
-		background: none;
-		color: inherit;
-		font: inherit;
-		cursor: pointer;
-	}
-	.name--button:hover:not(:disabled) {
-		background: var(--color-surface-hover);
-	}
-	.name--button[aria-pressed='true'] {
-		border-color: var(--_c);
 	}
 	.name-text {
 		min-width: 0;
@@ -629,13 +808,6 @@
 	.order select {
 		max-width: 100%;
 		text-overflow: ellipsis;
-	}
-	.name--button :global(svg) {
-		flex: none;
-		color: var(--color-text-muted);
-	}
-	.name--button:disabled {
-		cursor: default;
 	}
 	.hidden .name,
 	.hidden .count {
@@ -784,10 +956,5 @@
 		position: absolute;
 		right: 0;
 		bottom: calc(100% + var(--space-1));
-	}
-	@media (hover: none) {
-		.only {
-			opacity: 1;
-		}
 	}
 </style>

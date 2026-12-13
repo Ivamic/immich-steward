@@ -52,7 +52,7 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	});
 	await page.goto('/day/2024-05-14');
 
-	await page.getByRole('button', { name: /^Canon EOS 600D/ }).click();
+	await page.getByRole('button', { name: 'Clock of Canon EOS 600D' }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');
 
@@ -173,7 +173,7 @@ test('the time of a camera is written to Immich after a preview, and undone', as
 	});
 	await page.goto('/day/2024-05-14');
 
-	await page.locator('.timeline .name--button', { hasText: 'Canon EOS 600D' }).click();
+	await page.getByRole('button', { name: 'Clock of Canon EOS 600D' }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	// Folded: opened when wanted.
 	const write = clock.getByRole('group', { name: 'Time in Immich' });
@@ -585,6 +585,7 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 	const located: object[] = [];
 	const tried: string[][] = [];
 	const calls: { method: string; path: string; body?: unknown; query?: string }[] = [];
+	const grouped: { action: string; members: object[] }[] = [];
 	const tracked = {
 		...day,
 		suggestions: [
@@ -623,6 +624,7 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 			by: { '2024-05-14': tracked },
 			located,
 			tried,
+			grouped,
 			fit: {
 				device_id: 'd1',
 				device_name: 'OsmAnd~',
@@ -649,29 +651,34 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 		.toEqual([{ id: 'c1', latitude: 38.714, longitude: -9.141, via: 'day_track' }]);
 
 	// The clock of the Canon by the track: offered, tried when asked.
-	await page.getByRole('button', { name: /^Canon EOS 600D/ }).click();
+	await page.getByRole('button', { name: 'Clock of Canon EOS 600D' }).click();
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	await clock.getByRole('button', { name: 'By the track' }).click();
 	await expect(clock).toContainText('-1:08 by OsmAnd~: 3 photos, on average 10 m from the track');
 	await clock.getByRole('button', { name: 'Try' }).click();
 	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-4080|Canon\u001fCanon EOS 600D']);
 
-	// The Canon seems to have gone with the track this day: joined, for the day only.
-	const joining = page.getByRole('group', { name: 'With the track OsmAnd~:' });
-	await expect(joining).toContainText('No camera joined: the track gives no point yet.');
-	await expect(joining.getByText('seems so')).toHaveCount(1);
-	await joining.getByRole('checkbox', { name: /Canon EOS 600D/ }).check();
+	// The Canon went with the track this day: linked, for the day only (D-337).
+	await page.getByRole('button', { name: 'Time of the track OsmAnd~' }).click();
+	const links = page.getByRole('dialog', { name: 'Who was together today' });
+	await expect(links).toContainText('No camera joined: the track gives no point yet.');
+	await links.getByRole('checkbox', { name: 'Canon EOS 600D' }).check();
+	await links.getByRole('checkbox', { name: 'OsmAnd~' }).check();
+	await links.getByRole('button', { name: 'Link the checked (2)' }).click();
 	await expect
-		.poll(() => calls.find((c) => c.path.endsWith('/cameras')))
-		.toEqual({
-			method: 'POST',
-			path: '/api/tracks/devices/d1/cameras',
-			query: '',
-			body: { camera: 'Canon\u001fCanon EOS 600D', day: '2024-05-14' }
-		});
+		.poll(() => grouped)
+		.toEqual([
+			{
+				action: 'join',
+				members: [
+					{ owner_id: 'u-account', camera: 'Canon\u001fCanon EOS 600D' },
+					{ device_id: 'd1' }
+				]
+			}
+		]);
 
 	// The time of the track is off by an hour: its file shifted, as a clock.
-	const shift = joining.getByRole('textbox', { name: 'Time shift of walk.gpx' });
+	const shift = links.getByRole('textbox', { name: 'Time shift of walk.gpx' });
 	await expect(shift).toHaveValue('+0:00');
 	await shift.fill('+1:00');
 	await shift.press('Enter');
@@ -725,11 +732,16 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 		days: { latest: '2024-05-14', by: { '2024-05-14': tracked }, located }
 	});
 	await page.goto('/day/2024-05-14');
-	const joining = page.getByRole('group', { name: 'With the track OsmAnd~:' });
-	await joining.getByRole('button', { name: 'Place on the map (1)' }).click();
+	await page.getByRole('button', { name: 'Links', exact: true }).click();
+	const links = page.getByRole('dialog', { name: 'Who was together today' });
+	await links.getByRole('button', { name: 'Canon EOS 600D: Place on the map (1)' }).click();
 	// A pin not confirmed yet; the button stays, with nothing more to place.
 	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
-	await expect(joining.getByRole('button', { name: 'Place on the map (0)' })).toBeDisabled();
+	await page.getByRole('button', { name: 'Links', exact: true }).click();
+	await expect(
+		links.getByRole('button', { name: 'Canon EOS 600D: Place on the map (0)' })
+	).toBeDisabled();
+	await links.getByRole('button', { name: 'Close' }).first().click();
 	expect(located).toEqual([]);
 	await page.getByRole('button', { name: /Confirm all/ }).click();
 	await expect
@@ -786,33 +798,61 @@ test('own photos near the pin of the chosen photo are on the Day too, one picked
 	await expect(chosen).toContainText('Put on the map, not confirmed yet.');
 });
 
-test('a camera goes along the way of another camera only when checked', async ({ page }) => {
+test('cameras and a track together for a part of the day, then apart', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
-	const along: object[] = [];
-	const phoneWay = {
-		owner_id: 'u-account',
-		camera: 'Apple\u001fiPhone 15 Pro',
-		cameras: [],
-		likely: ['Canon\u001fCanon EOS 600D']
+	const grouped: { action: string; members: object[] }[] = [];
+	const phone = { owner_id: 'u-account', camera: 'Apple\u001fiPhone 15 Pro' };
+	const canon = { owner_id: 'u-account', camera: 'Canon\u001fCanon EOS 600D' };
+	const linked = {
+		...day,
+		groups: [],
+		together: [{ camera: canon.camera, other: { ...phone, device_id: null } }],
+		tracks: [
+			{
+				device_id: 'd1',
+				name: 'OsmAnd~',
+				cameras: [],
+				likely: [],
+				points: [
+					{ time: '2024-05-14T08:30:00', latitude: 38.705, longitude: -9.14, accuracy: 10 },
+					{ time: '2024-05-14T10:30:00', latitude: 38.72, longitude: -9.14, accuracy: 10 }
+				],
+				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']],
+				files: [{ id: 'f1', name: 'walk.gpx', shift_s: 0 }]
+			}
+		]
 	};
 	await fakeCore(page, undefined, {
-		days: { latest: '2024-05-14', by: { '2024-05-14': { ...day, ways: [phoneWay] } }, along }
+		days: { latest: '2024-05-14', by: { '2024-05-14': linked }, grouped }
 	});
 	await page.goto('/day/2024-05-14');
 
-	// D-336: people walk apart; a camera keeps to its own way unless it went along another.
-	const joining = page.getByRole('group', { name: 'Along the way of Apple iPhone 15 Pro:' });
-	await expect(joining.getByText('seems so')).toHaveCount(1);
-	await expect(joining.getByRole('checkbox')).toHaveCount(1);
-	await joining.getByRole('checkbox', { name: /Canon EOS 600D/ }).check();
+	// D-337: nothing linked, each camera on its own way; the two seem to have been together.
+	await page.getByRole('button', { name: 'Links', exact: true }).click();
+	const links = page.getByRole('dialog', { name: 'Who was together today' });
+	await expect(links).toContainText('Nothing is linked today');
+	const likely = links.getByRole('region', { name: 'Seem to have been together' });
+	await likely.getByRole('button', { name: 'Link' }).click();
+	await expect.poll(() => grouped).toEqual([{ action: 'join', members: [canon, phone] }]);
+
+	// The track joins the group: the group checked with it.
+	const group = links.getByRole('region', { name: 'Linked' }).getByRole('listitem').first();
+	await expect(group).toContainText('Canon EOS 600D');
+	await expect(group).toContainText('Apple iPhone 15 Pro');
+	await group.getByRole('checkbox', { name: 'Add this group to those checked' }).check();
+	await links.getByRole('checkbox', { name: 'OsmAnd~' }).check();
+	await links.getByRole('button', { name: 'Link the checked (3)' }).click();
 	await expect
-		.poll(() => along)
-		.toEqual([
-			{
-				owner_id: 'u-account',
-				way_camera: 'Apple\u001fiPhone 15 Pro',
-				camera: 'Canon\u001fCanon EOS 600D',
-				on: true
-			}
-		]);
+		.poll(() => grouped.at(-1))
+		.toEqual({ action: 'join', members: [{ device_id: 'd1' }, canon, phone] });
+	await expect(links.getByRole('region', { name: 'Linked' })).toContainText('OsmAnd~');
+
+	// Later apart: the phone out, then the rest.
+	await links.getByRole('button', { name: 'Take Apple iPhone 15 Pro out of the group' }).click();
+	await expect.poll(() => grouped.at(-1)).toEqual({ action: 'leave', members: [phone] });
+	await links.getByRole('button', { name: 'Unlink all' }).click();
+	await expect
+		.poll(() => grouped.at(-1))
+		.toEqual({ action: 'leave', members: [{ device_id: 'd1' }, canon] });
+	await expect(links).toContainText('Nothing is linked today');
 });

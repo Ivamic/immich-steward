@@ -2016,7 +2016,6 @@ export interface DayTrackPoint {
 	accuracy: number | null;
 }
 
-/** The way of a track device over the day (D-329). */
 /** The way of a camera over the day, through its photos with a location of their own (D-336). */
 export interface DayWay {
 	owner_id: string;
@@ -2027,6 +2026,22 @@ export interface DayWay {
 	likely: string[];
 }
 
+/** Who was somewhere on the day (D-337): a camera (the account's or a partner's), or a track
+ * device of the account. */
+export interface DayMember {
+	owner_id?: string | null;
+	camera?: string | null;
+	device_id?: string | null;
+}
+
+/** A camera of the account whose photos with a location lie on the way or the track of another,
+ * the two not in one group yet. */
+export interface DayTogether {
+	camera: string;
+	other: DayMember;
+}
+
+/** The way of a track device over the day (D-329). */
 export interface DayTrack {
 	device_id: string;
 	name: string;
@@ -2099,6 +2114,10 @@ export interface Day {
 	 * without a location is set on the way of its own camera and of those only. An older core:
 	 * absent. */
 	ways?: DayWay[];
+	/** Those that were together that day (D-337): a photo of a camera of a group is set on the
+	 * ways and tracks of the group; and the pairs that seem to have been. An older core: absent. */
+	groups?: DayMember[][];
+	together?: DayTogether[];
 	track_offset_s?: number | null;
 	track_offset_rough?: boolean;
 }
@@ -2344,19 +2363,10 @@ export const unlinkTrackCamera = (id: string, camera: string, day: string) =>
 		'DELETE',
 		`/api/tracks/devices/${id}/cameras?${new URLSearchParams({ camera, day })}`
 	);
-/** A camera of the account went along the way of another camera that day, or not (D-336). */
-export const setWayAlong = (
-	day: string,
-	way: { owner_id: string; camera: string },
-	camera: string,
-	on: boolean
-) =>
-	request<void>('PUT', `/api/day/${day}/ways`, {
-		owner_id: way.owner_id,
-		way_camera: way.camera,
-		camera,
-		on
-	});
+/** They were together that day, in one group with the groups they are in; or each goes on its
+ * own (D-337). */
+export const setDayGroup = (day: string, action: 'join' | 'leave', members: DayMember[]) =>
+	request<void>('PUT', `/api/day/${day}/groups`, { action, members });
 /** A file goes to another device (or a new one of this name) with its points. */
 export const moveTrackFile = (id: string, to: { device_id?: string; name?: string }) =>
 	request<{ device_id: string }>('POST', `/api/tracks/files/${id}/move`, to);

@@ -384,7 +384,7 @@
 						<!-- Only this camera on the day (all again, if it is so already). -->
 						<button
 							type="button"
-							class="icon only"
+							class="st-iconbtn icon only"
 							title={m.day_camera_only()}
 							aria-label={m.day_camera_only_named({ camera: lane.label })}
 							disabled={locked !== null && locked !== lane.key}
@@ -425,7 +425,7 @@
 							<!-- The time of a track is shifted with its files, in the window of links. -->
 							<button
 								type="button"
-								class="icon"
+								class="st-iconbtn icon"
 								title={m.day_track_clock()}
 								aria-label={m.day_track_clock_named({ track: lane.label })}
 								onclick={onlinks}
@@ -436,7 +436,7 @@
 					{:else if ontune}
 						<button
 							type="button"
-							class="icon"
+							class="st-iconbtn icon"
 							aria-pressed={tuning === lane.key}
 							title={lane.hidden ? m.day_camera_hidden() : m.day_clock_tune()}
 							aria-label={m.day_clock_tune_named({ camera: lane.label })}
@@ -455,7 +455,7 @@
 					{#if !lane.track && ontoggle}
 						<button
 							type="button"
-							class="icon eye"
+							class="st-iconbtn icon eye"
 							aria-pressed={lane.hidden}
 							title={lane.hidden ? m.day_camera_show() : m.day_camera_hide()}
 							aria-label={lane.hidden
@@ -674,28 +674,23 @@
 	.zoomed svg {
 		cursor: grab;
 	}
-	/* The buttons of a lane: only this one, its clock, shown or not. */
+	/* The buttons of a lane (the shared icon button, small): only this one, its clock, shown or
+	   not; the clock being set is pressed, filled as every pressed button. */
 	.icon {
 		flex: none;
-		display: inline-flex;
-		padding: 0.1rem;
-		border: 1px solid transparent;
-		border-radius: var(--radius-sm, 4px);
-		background: none;
-		color: var(--color-text-muted);
-		cursor: pointer;
+		box-sizing: border-box;
+		width: 1.3rem;
+		height: 1.3rem;
+		min-width: 0;
+		min-height: 0;
+		line-height: 0;
 	}
-	.icon:hover:not(:disabled) {
-		background: var(--color-surface-hover);
-		color: var(--color-text);
+	span.icon {
+		display: inline-grid;
+		place-items: center;
 	}
 	.icon:disabled {
-		cursor: default;
 		opacity: 0.5;
-	}
-	.icon[aria-pressed='true'] {
-		border-color: var(--_c);
-		color: var(--color-text);
 	}
 	.only,
 	.mark-icon,
@@ -708,8 +703,9 @@
 	.eye {
 		margin-left: auto;
 	}
+	/* Hidden: the eye crossed out says it, no fill. */
 	.eye[aria-pressed='true'] {
-		border-color: transparent;
+		background: transparent;
 		color: var(--color-text-muted);
 	}
 	/* The bracket of a group: a line down its lanes, the link at its top. */

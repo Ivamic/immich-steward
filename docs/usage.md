@@ -511,14 +511,15 @@ the time with the shift can then be [written to Immich](#the-time-in-immich). Th
 photo says the shift and can undo it alone.
 
 **The date of a photo** can be marked: the calendar button beside the date opens **Date of the
-photo**, with **As recorded**, **Wrong**, or **Approximate** to the day, the month or the year. A
-photo with such a date is no neighbor in time of others (its time would lead them astray), and
-the Day shows it apart. **Set right** gives the date it was really taken (a scan, a camera whose
-clock was reset), **Exact** or to the hour, the day, the month or the year: the photo then lies on
-that date in the gallery and on the Day, without the shift of its camera's clock, and the sync
-keeps it whatever Immich has; set to the day, month or year, it keeps its time of day. Set exactly,
-it is a neighbor in time again. The card says the date was set right and what the clock showed;
-set back to **As recorded**, it has its clock again. Set to the day or better, **Write the date to
+photo**. On top is the date, with where it comes from (the clock of the camera, or set right and
+what the clock showed; the time Immich shows when it is another). Below, **How right** it is:
+**Exact**, to the hour, the day, the month, the year, or **Unknown**. A photo whose date is not
+exact is no neighbor in time of others (its time would lead them astray), and the Day shows it
+apart or leaves it out. The pencil beside the date sets it right (a scan, a camera whose clock was
+reset), in a field as exact as chosen below: the photo then lies on that date in the gallery and on
+the Day, without the shift of its camera's clock, and the sync keeps it whatever Immich has; set to
+the day, month or year, it keeps its time of day. Set exactly, it is a neighbor in time again. The
+card marks a date set right with a pencil; **Back to the camera's date** gives it its clock again. Set to the day or better, **Write the date to
 Immich** in the card writes it there as the time of the place (nothing goes by itself), and
 **Undo** puts back what Immich had; Steward keeps the date set right either way. **The precision of the place** is chosen beside **Save location** (**Exact**,
 **To the district**, **To the city**, **To the region**, **To the country**), and changed later under

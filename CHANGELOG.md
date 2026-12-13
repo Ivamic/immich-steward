@@ -85,8 +85,9 @@ give a place at the time of a photo. Your own photos near a point join the match
 - **The date of a photo** can be marked wrong, or approximate to the day, the month or the year
   (the calendar button beside the date in the card; **Mark the date** for the chosen photos; a
   filter of the gallery). Such a photo is no neighbor in time of another; on the Day, one right
-  to the day is shown apart, at no time of it. Kept in Steward only. **Set right** gives the date
-  it was really taken, exactly, to the hour, the day, the month or the year: the gallery, the Day
+  to the day is shown apart, at no time of it. Kept in Steward only. The window shows the date and
+  where it comes from, and below how right it is; the pencil beside the date sets it right,
+  exactly, to the hour, the day, the month or the year: the gallery, the Day
   and Nearby in time take it, without the shift of its camera's clock, and the sync keeps it. Set
   to the day or better, **Write the date to Immich** in the card writes it there too, and undoes it.
 - **Place precision:** a place can be marked right only to the district, the city, the region

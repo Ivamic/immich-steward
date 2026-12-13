@@ -31,7 +31,7 @@ EXACT: DateMark = "exact"
 # Of its day, at no time of it: shown apart on the Day.
 OF_THE_DAY: tuple[DateMark, ...] = ("hour", "day")
 # Only with a date set right.
-FIXED_ONLY: tuple[DateMark, ...] = ("exact", "hour")
+FIXED_ONLY: tuple[DateMark, ...] = ("exact",)
 
 
 def date_mark_of(asset: Asset) -> DateMark | None:

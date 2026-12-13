@@ -935,12 +935,17 @@
 				<span
 					>{takenAt}{#if immichShows}<Tooltip text={m.photo_clock_moved_hint()} below
 							><em class="date-mark">&nbsp;· {immichShows}</em></Tooltip
-						>{:else if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_mark}<em
-							class="date-mark">&nbsp;· {dateMarkText(asset.date_mark)}</em
-						>{/if}{#if asset.date_fixed_from}<em class="date-mark"
-							>&nbsp;· {m.photo_date_fixed_from({
+						>{:else if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_fixed_from}<Tooltip
+							text={m.photo_date_fixed_from({
 								time: clockFormat.format(new Date(asset.date_fixed_from + 'Z'))
-							})}</em
+							})}
+							below
+							><em class="date-mark"
+								>&nbsp;<Icon name="pencil" size={12} />
+								{dateMarkText(asset.date_mark)}</em
+							></Tooltip
+						>{:else if asset.date_mark}<em class="date-mark"
+							>&nbsp;· {dateMarkText(asset.date_mark)}</em
 						>{/if}</span
 				>
 				{#if asset.date_fixed_from && !asset.partner && !mode.viewing}
@@ -1806,7 +1811,9 @@
 	<DateMarkDialog
 		mark={asset.date_mark ?? null}
 		taken={asset.local_taken_at}
-		fixed={asset.date_fixed_from != null}
+		fixedFrom={asset.date_fixed_from ?? null}
+		camera={cameraName(asset.camera_make, asset.camera_model)}
+		immichShows={asset.immich_local_at ?? null}
 		{busy}
 		error={datingError}
 		onsave={saveDateMark}

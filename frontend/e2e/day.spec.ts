@@ -489,7 +489,12 @@ test('the date of a photo is marked rough in the card', async ({ page }) => {
 
 	await page.getByRole('button', { name: 'Mark the date' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Date of the photo' });
-	await dialog.getByRole('radio', { name: 'Approximate' }).click();
+	// The date is always there, with where it comes from.
+	await expect(dialog.getByText(/by the clock of|as recorded/)).toBeVisible();
+	await expect(dialog.getByRole('radio', { name: 'Exact' })).toHaveAttribute(
+		'aria-checked',
+		'true'
+	);
 	await dialog.getByRole('radio', { name: 'To the month' }).click();
 	await dialog.getByRole('button', { name: 'Save' }).click();
 
@@ -513,15 +518,16 @@ test('the date of a photo is set right in the card, to the hour', async ({ page 
 
 	await page.getByRole('button', { name: 'Mark the date' }).click();
 	const dialog = page.getByRole('dialog', { name: 'Date of the photo' });
-	await dialog.getByRole('radio', { name: 'Set right' }).click();
 	await dialog.getByRole('radio', { name: 'To the hour' }).click();
-	await dialog.getByLabel('Taken').fill('2023-03-20T09:45');
+	// The pencil beside the date sets it right in place.
+	await dialog.getByRole('button', { name: 'Set the date' }).click();
+	await dialog.getByRole('textbox', { name: 'Set the date' }).fill('2023-03-20T09:45');
+	await expect(dialog).toContainText('set right · was');
 	await dialog.getByRole('button', { name: 'Save' }).click();
 
 	await expect(dialog).toBeHidden();
 	expect(sent).toEqual({ mark: 'hour', fixed_at: '2023-03-20T09:00:00' });
 	await expect(page.locator('.toolbar .title')).toContainText('date to the hour');
-	await expect(page.locator('.toolbar .title')).toContainText('was ');
 
 	// Into Immich only by its button.
 	const writing = page.waitForRequest(

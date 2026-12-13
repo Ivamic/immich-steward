@@ -17,6 +17,7 @@ from typing import Literal
 from sqlalchemy import and_, func, or_, select
 
 from steward import camera_clock, clocks, partners, place_marks
+from steward.dates import is_timed, timed
 from steward.gallery import CAMERA_SEPARATOR, SCANNER
 from steward.models import Asset, LocationChange
 from steward.modules.base import (
@@ -53,14 +54,14 @@ class TimeNeighbors:
         asset = ctx.asset
         if is_scanner(asset.camera_make, asset.camera_model):
             return ModuleResult(note="scanner")
-        if asset.date_mark is not None:
+        if not is_timed(asset.date_mark):
             # Its date is wrong or rough (D-320): no time to look around.
             return ModuleResult(note="date_marked")
 
         window = timedelta(hours=ctx.settings.time_neighbors_window_hours)
         known = await clocks.load(ctx.db, ctx.account.id, ctx.with_partners)
         own = camera_value(asset.camera_make, asset.camera_model)
-        shift_s = known.shift(asset.account_id, own, asset.local_taken_at).shift_s
+        shift_s = known.shift(asset.account_id, own, asset.local_taken_at, asset.clock_zone).shift_s
         taken = asset.local_taken_at + timedelta(seconds=shift_s)
         own_moment = camera_clock.moment(asset.clock_zone, asset.taken_at)
 
@@ -70,9 +71,11 @@ class TimeNeighbors:
             camera = camera_value(n.camera_make, n.camera_model)
             moment = camera_clock.moment(n.clock_zone, n.taken_at)
             if own_moment is not None and moment is not None:
-                other_s = known.shift(n.account_id, camera, n.local_taken_at).shift_s
+                other_s = known.shift(n.account_id, camera, n.local_taken_at, n.clock_zone).shift_s
                 return (moment - own_moment).total_seconds() + other_s - shift_s
-            return (known.time(n.account_id, camera, n.local_taken_at) - taken).total_seconds()
+            return (
+                known.time(n.account_id, camera, n.local_taken_at, n.clock_zone) - taken
+            ).total_seconds()
 
         rows = (
             await ctx.db.scalars(
@@ -87,7 +90,7 @@ class TimeNeighbors:
                     ),
                     Asset.id != asset.id,
                     # A photo with a wrong or rough date is no neighbor (D-320).
-                    Asset.date_mark.is_(None),
+                    timed(),
                     # By its clock, a photo with a moment known may lie hours from it.
                     clocks.reaching(
                         known,
@@ -166,7 +169,10 @@ class TimeNeighbors:
                     version=n.thumbhash,
                     partner=partner_names.get(n.account_id),
                     shift_s=known.shift(
-                        n.account_id, camera_value(n.camera_make, n.camera_model), n.local_taken_at
+                        n.account_id,
+                        camera_value(n.camera_make, n.camera_model),
+                        n.local_taken_at,
+                        n.clock_zone,
                     ).shift_s,
                     # Saved a moment ago: as exact as the point the user set.
                     place_mark=None if n.id in ctx.pending else n.place_mark,

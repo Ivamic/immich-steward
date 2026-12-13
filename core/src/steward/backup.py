@@ -37,7 +37,7 @@ from typing import Any
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import __version__, embeddings, tracks
+from steward import __version__, camera_clock, embeddings, tracks
 from steward.models import (
     Account,
     AccountSetting,
@@ -251,12 +251,27 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
             )
         ],
         # The word on the dates (D-320).
+        # With the date set right (D-335): the date, and the clock and zone before.
         "date_marks": [
             {"photo": str(immich_id), "mark": mark}
-            for immich_id, mark in await db.execute(
-                select(Asset.immich_id, Asset.date_mark).where(
-                    Asset.account_id == aid, Asset.date_mark.is_not(None)
-                )
+            | (
+                {
+                    "fixed_at": local.isoformat(),
+                    "fixed_from": was.isoformat() if was else None,
+                    "fixed_zone": was_zone,
+                }
+                if zone == camera_clock.FIXED
+                else {}
+            )
+            for immich_id, mark, zone, local, was, was_zone in await db.execute(
+                select(
+                    Asset.immich_id,
+                    Asset.date_mark,
+                    Asset.clock_zone,
+                    Asset.local_taken_at,
+                    Asset.date_fixed_from,
+                    Asset.date_fixed_zone,
+                ).where(Asset.account_id == aid, Asset.date_mark.is_not(None))
             )
         ],
         # How precise the locations are (D-321).
@@ -711,6 +726,16 @@ async def _restore_account(
         assert asset is not None
         if asset.date_mark is None:
             asset.date_mark = r["mark"]
+            if r.get("fixed_at"):
+                # The clock and zone it had then: the sync has told them anew since.
+                asset.date_fixed_from = (
+                    datetime.fromisoformat(r["fixed_from"])
+                    if r.get("fixed_from")
+                    else asset.local_taken_at
+                )
+                asset.date_fixed_zone = r.get("fixed_zone", asset.clock_zone)
+                asset.clock_zone = camera_clock.FIXED
+                asset.local_taken_at = datetime.fromisoformat(r["fixed_at"])
             report.count("date marks", "added")
         else:
             report.count("date marks", "present")

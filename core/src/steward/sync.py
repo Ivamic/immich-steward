@@ -249,14 +249,15 @@ async def _upsert_assets(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     updated["clock_zone"] = zone
     # The clock Steward wrote the date of stays, whatever zone Immich shows it in now.
     updated["local_taken_at"] = case(
-        (zone == camera_clock.WRITTEN, table.c.local_taken_at),
+        (zone.in_((camera_clock.WRITTEN, camera_clock.FIXED)), table.c.local_taken_at),
         else_=camera_clock.clock_column(
             zone, statement.excluded.immich_local_at, statement.excluded.taken_at
         ),
     )
     # So does the shift it wrote with it (D-322, 3b); a date changed in Immich since drops it.
     updated["written_shift_s"] = case(
-        (zone == camera_clock.WRITTEN, table.c.written_shift_s), else_=null()
+        (zone.in_((camera_clock.WRITTEN, camera_clock.FIXED)), table.c.written_shift_s),
+        else_=null(),
     )
     await db.execute(
         statement.on_conflict_do_update(index_elements=["account_id", "immich_id"], set_=updated)

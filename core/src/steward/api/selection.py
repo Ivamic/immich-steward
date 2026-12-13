@@ -2,6 +2,7 @@
 """Actions on several photos chosen in the gallery (D-149): suggestions for them, one location
 for all (undone together), skip / not applicable, and turning them in Immich in the background."""
 
+from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -31,7 +32,7 @@ from steward.api.assets import (
     _tier,
 )
 from steward.api.library import JobOut
-from steward.dates import DateMark
+from steward.dates import DateMark, is_fixed, set_mark
 from steward.deps import (
     CurrentAccount,
     DbDep,
@@ -109,6 +110,8 @@ class SelectionDateMark(BaseModel):
     ids: AssetIds
     # None: the dates are as recorded.
     mark: DateMark | None
+    # The date set right for all of them (D-335); a date only keeps the time of day of each.
+    fixed_at: datetime | None = None
 
 
 class SelectionRotate(BaseModel):
@@ -282,9 +285,11 @@ async def set_date_mark(
     """Marks the dates of the chosen photos wrong or rough (D-320), or as recorded again; the
     photos of partners are left as they are."""
     assets = await _own_assets(db, account, body.ids)
-    changed = [a for a in assets if a.date_mark != body.mark]
+    changed = [
+        a for a in assets if a.date_mark != body.mark or body.fixed_at is not None or is_fixed(a)
+    ]
     for asset in changed:
-        asset.date_mark = body.mark
+        set_mark(asset, body.mark, body.fixed_at)
     await db.commit()
     return ReviewChanged(changed=len(changed))
 

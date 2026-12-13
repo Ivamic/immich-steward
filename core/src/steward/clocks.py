@@ -29,7 +29,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import ColumnElement, and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import partners
+from steward import camera_clock, partners
 from steward.gallery import CAMERA_SEPARATOR
 from steward.models import Asset, CameraClock
 
@@ -158,7 +158,13 @@ class Clocks:
             source="manual",
         )
 
-    def shift(self, owner_id: uuid.UUID, camera: str, clock: datetime) -> Shift:
+    def shift(
+        self, owner_id: uuid.UUID, camera: str, clock: datetime, zone: str | None = None
+    ) -> Shift:
+        """The shift of the clock of a photo of the camera; none for a photo whose date the
+        user set right (`zone` FIXED, D-335): its time is no clock."""
+        if zone == camera_clock.FIXED:
+            return NO_SHIFT
         key = (owner_id, camera)
         tried = self._trying.get(key)
         if tried is not None and tried.covers(clock):
@@ -173,9 +179,11 @@ class Clocks:
         owner_shift_s = theirs.shift_at(clock) if theirs else 0
         return Shift(mine, shift_s, owner_shift_s if owner_shift_s != shift_s else None)
 
-    def time(self, owner_id: uuid.UUID, camera: str, clock: datetime) -> datetime:
+    def time(
+        self, owner_id: uuid.UUID, camera: str, clock: datetime, zone: str | None = None
+    ) -> datetime:
         """The time of the day a photo is laid on: its clock plus the shift of its period."""
-        return clock + timedelta(seconds=self.shift(owner_id, camera, clock).shift_s)
+        return clock + timedelta(seconds=self.shift(owner_id, camera, clock, zone).shift_s)
 
     def periods(self, owner_id: uuid.UUID, camera: str) -> list[Period]:
         """The periods of the camera the account set."""

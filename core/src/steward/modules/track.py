@@ -14,6 +14,7 @@ from typing import Literal
 from sqlalchemy import select
 
 from steward import camera_clock, clocks, tracks
+from steward.dates import is_timed
 from steward.models import Asset
 from steward.modules.base import Candidate, MarkerShape, ModuleContext, ModuleResult
 from steward.modules.time_neighbors import camera_value, is_scanner
@@ -39,13 +40,15 @@ class TrackModule:
         if (
             asset.account_id != ctx.account.id
             or asset.local_taken_at is None
-            or asset.date_mark is not None
+            or not is_timed(asset.date_mark)
             or is_scanner(asset.camera_make, asset.camera_model)
         ):
             return ModuleResult()
         camera = camera_value(asset.camera_make, asset.camera_model)
         known = await clocks.load(ctx.db, ctx.account.id, False)
-        shift_s = known.shift(asset.account_id, camera, asset.local_taken_at).shift_s
+        shift_s = known.shift(
+            asset.account_id, camera, asset.local_taken_at, asset.clock_zone
+        ).shift_s
         shift = timedelta(seconds=shift_s)
         moment = camera_clock.moment(asset.clock_zone, asset.taken_at)
         local = asset.local_taken_at

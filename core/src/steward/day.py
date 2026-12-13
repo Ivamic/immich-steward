@@ -33,7 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import camera_clock, clocks, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
-from steward.dates import DAY_MARK
+from steward.dates import OF_THE_DAY, is_fixed, is_timed, timed
 from steward.models import Asset, LocationChange
 from steward.modules.time_neighbors import (
     BASE_RADIUS_M,
@@ -123,6 +123,8 @@ class DayPhoto:
     place_mark: str | None = None
     # Laid by its moment (`camera_clock.moment`), not by its clock.
     timed: bool = False
+    # Its date set right by the user (D-335): no clock, no shift.
+    fixed: bool = False
 
     @property
     def located(self) -> bool:
@@ -249,7 +251,7 @@ class Day:
 
 
 def _has_day() -> ColumnElement[bool]:
-    return or_(Asset.date_mark.is_(None), Asset.date_mark == DAY_MARK)
+    return or_(timed(), Asset.date_mark.in_(OF_THE_DAY))
 
 
 def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[bool]]:
@@ -308,19 +310,19 @@ async def load(
     undated = 0
     for asset in assets:
         camera = camera_value(asset.camera_make, asset.camera_model)
-        shift = known.shift(asset.account_id, camera, asset.local_taken_at)
+        shift = known.shift(asset.account_id, camera, asset.local_taken_at, asset.clock_zone)
         when = camera_clock.moment(asset.clock_zone, asset.taken_at)
         laid = camera_clock.lay(asset.local_taken_at, when, shift.shift_s, offsets)
         if not start <= laid < end:
             continue
-        if asset.date_mark is not None and not day_start <= laid < day_end:
+        if not is_timed(asset.date_mark) and not day_start <= laid < day_end:
             continue
-        if asset.date_mark not in (None, DAY_MARK):
+        if not is_timed(asset.date_mark) and asset.date_mark not in OF_THE_DAY:
             undated += 1
             continue
         located = asset.latitude is not None and asset.longitude is not None
         source = places.get(asset.id)
-        (photos if asset.date_mark is None else rough).append(
+        (photos if is_timed(asset.date_mark) else rough).append(
             DayPhoto(
                 asset_id=asset.id,
                 account_id=asset.account_id,
@@ -341,6 +343,7 @@ async def load(
                 overlap=not day_start <= laid < day_end,
                 asset=asset,
                 timed=when is not None,
+                fixed=is_fixed(asset),
             )
         )
     photos = merge_copies(photos)
@@ -871,7 +874,7 @@ class _Layer:
             camera = camera_value(make, model)
             if (owner, camera) in self.hidden:
                 continue
-            shift_s = self.known.shift(owner, camera, taken).shift_s
+            shift_s = self.known.shift(owner, camera, taken, zone).shift_s
             laid = camera_clock.lay(taken, camera_clock.moment(zone, moment_at), shift_s, offsets)
             if not start <= laid < end:
                 continue
@@ -975,6 +978,8 @@ def fit_camera(
         and p.latitude is not None
         and p.longitude is not None
         and p.place_source not in FROM_SHIFTS
+        # Its time is no clock of the camera (D-335).
+        and not p.fixed
     ]
     ways = [t.way for t in found.tracks]
     joined = [w for w in ways if owner_id == account_id and w.went_with(camera, found.day)]

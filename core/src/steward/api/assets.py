@@ -35,7 +35,7 @@ from steward import (
 )
 from steward.albums import WRITE_ROLES
 from steward.config import Settings
-from steward.dates import DateMark, date_mark_of
+from steward.dates import DateMark, date_mark_of, is_fixed, set_mark
 from steward.deps import (
     CurrentAccount,
     DbDep,
@@ -434,6 +434,9 @@ class AssetDetail(BaseModel):
     review_status: str
     # The owner's word on its date (D-320): wrong, or right only to the day, month or year.
     date_mark: DateMark | None = None
+    # The date set right by the owner (D-335): the clock it had before (the date is
+    # `local_taken_at`, `date_mark` how exact). None: not set.
+    date_fixed_from: datetime | None = None
     # How exact its location is, as the owner said (D-321); None: exact.
     place_mark: PlaceMark | None = None
     albums: list[AlbumRef]
@@ -976,6 +979,7 @@ async def _detail(
         country=asset.country,
         review_status=asset.review_status,
         date_mark=date_mark_of(asset),
+        date_fixed_from=asset.date_fixed_from if is_fixed(asset) else None,
         place_mark=place_mark_of(asset),
         albums=[
             AlbumRef(id=a.id, name=a.name, can_change_photos=a.role in WRITE_ROLES) for a in albums
@@ -1073,6 +1077,7 @@ async def _partner_detail(db: DbDep, asset: Asset, settings: Settings) -> AssetD
         # How far the partner got with it is theirs; the word on its date is of the photo.
         review_status="new",
         date_mark=date_mark_of(asset),
+        date_fixed_from=asset.date_fixed_from if is_fixed(asset) else None,
         place_mark=place_mark_of(asset),
         albums=[],
         location_history=[],
@@ -1133,6 +1138,8 @@ async def set_place_mark(
 class DateMarkUpdate(BaseModel):
     # None: the date is as recorded.
     mark: DateMark | None
+    # The date set right (D-335), as exact as `mark` says; None: the date as Immich has it.
+    fixed_at: datetime | None = None
 
 
 @router.put("/{asset_id}/date-mark")
@@ -1147,7 +1154,7 @@ async def set_date_mark(
     """Marks the date of the photo wrong or rough (D-320), or as recorded again: a photo with a
     mark is no neighbor in time of another."""
     asset = await _own_asset(db, account, asset_id)
-    asset.date_mark = body.mark
+    set_mark(asset, body.mark, body.fixed_at)
     await db.commit()
     return await _detail(db, account, asset, filters, settings)
 

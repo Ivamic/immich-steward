@@ -210,6 +210,10 @@ class Asset(Base):
     # right only to the "day", "month" or "year"; None: as recorded. A photo with one is no
     # neighbor in time of another (`steward.dates`).
     date_mark: Mapped[str | None] = mapped_column(String(8))
+    # The date set right by the user (D-335; `clock_zone` is then "fixed" and `local_taken_at`
+    # the date set): the clock and its zone before, to put back.
+    date_fixed_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=False))
+    date_fixed_zone: Mapped[str | None] = mapped_column(String(16))
     # The user's word on how exact its location is (D-321): known only to the "country",
     # "region", "city" or "district"; None: exact. A photo with one is no reference for the
     # place of another, but for the time: with the circle of its level (`steward.place_marks`).

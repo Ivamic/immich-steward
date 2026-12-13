@@ -52,6 +52,9 @@ SAME = "same"
 # Steward wrote the date with the offset of the zone of the location (`steward.time_fix`): the
 # time Immich shows is the clock again, the moment only taken for it, not known.
 WRITTEN = "written"
+# The user set the date right (D-335): `local_taken_at` is the time of the day it was taken,
+# no clock to shift; the sync keeps it whatever Immich shows.
+FIXED = "fixed"
 # Nothing tells, the file read too: the time Immich shows is kept. (None: not told yet, kept
 # as Immich shows it until the sync can read the file.)
 UNKNOWN = "unknown"
@@ -160,6 +163,8 @@ def on_resync(old_zone: Any, old_taken: Any, new_zone: Any, new_taken: Any) -> C
     known of it, while `dateTimeOriginal` stays."""
     same = old_taken.is_not_distinct_from(new_taken)
     return case(
+        # The date set right stays, whatever Immich does with its own.
+        (old_zone == FIXED, FIXED),
         # The offset Steward wrote reads as a zone of the file: it is only taken for one.
         (and_(same, old_zone == WRITTEN), WRITTEN),
         (new_zone.is_not(None), new_zone),

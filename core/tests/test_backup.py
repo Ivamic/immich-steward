@@ -14,7 +14,7 @@ from conftest import FAKE_IMMICH_URL, FakeImmich, make_settings, sync
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, func, select, update
 
-from steward import backup
+from steward import backup, dates
 from steward.app import create_app
 from steward.models import (
     Account,
@@ -84,6 +84,8 @@ def decide(client: TestClient, photos: dict[str, uuid.UUID]) -> None:
         a, b, c, d = (photos[n] for n in ("a.jpg", "b.jpg", "c.jpg", "d.jpg"))
         (await db.get(Asset, d)).review_status = "not_applicable"
         (await db.get(Asset, c)).date_mark = "month"
+        # The date of one set right (D-335), to the day: the time of day of its clock kept.
+        dates.set_mark(await db.get(Asset, a), "day", datetime(2023, 3, 20))
         (await db.get(Asset, b)).place_mark = "city"
         db.add(
             CameraClock(
@@ -149,7 +151,17 @@ def forget(client: TestClient) -> None:
             CameraClock,
         ):
             await db.execute(delete(model))
-        await db.execute(update(Asset).values(review_status="new", date_mark=None, place_mark=None))
+        await db.execute(
+            update(Asset).values(
+                review_status="new",
+                date_mark=None,
+                place_mark=None,
+                local_taken_at=Asset.immich_local_at,
+                clock_zone=None,
+                date_fixed_from=None,
+                date_fixed_zone=None,
+            )
+        )
         await db.commit()
 
     db_call(client, work)
@@ -172,6 +184,15 @@ def counts(client: TestClient) -> dict[str, int]:
             result[model.__tablename__] = await db.scalar(select(func.count()).select_from(model))
         result["dates_marked"] = await db.scalar(
             select(func.count()).select_from(Asset).where(Asset.date_mark == "month")
+        )
+        result["dates_fixed"] = await db.scalar(
+            select(func.count())
+            .select_from(Asset)
+            .where(
+                Asset.clock_zone == "fixed",
+                Asset.local_taken_at == datetime(2023, 3, 20, 10),
+                Asset.date_fixed_from == datetime(2024, 5, 1, 10),
+            )
         )
         result["places_marked"] = await db.scalar(
             select(func.count()).select_from(Asset).where(Asset.place_mark == "city")
@@ -211,8 +232,9 @@ def test_a_backup_brings_back_what_the_user_decided(
     assert counts(app_client) == before
     assert report.added["location history"] == 2
     assert report.added["groups"] == 1
-    assert (report.added["date marks"], report.added["camera clocks"]) == (1, 1)
+    assert (report.added["date marks"], report.added["camera clocks"]) == (2, 1)
     assert before["camera_clock"] == before["dates_marked"] == before["places_marked"] == 1
+    assert before["dates_fixed"] == 1
 
     async def group_of(db: Any) -> tuple[str | None, str | None]:
         group = await db.scalar(select(ViewGroup))

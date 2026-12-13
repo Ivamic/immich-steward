@@ -52,6 +52,8 @@ class DayPhotoOut(BaseModel):
     overlap: bool
     # Other copies of the same file (the same time, or whole hours off), shown as this one.
     copies: list[UUID]
+    # Its date was set right by the user (D-335): its time is no clock, no shift for it.
+    fixed: bool
     # For its tile, as the gallery shows it (the hints of a photo without a location too).
     item: AssetItem
 
@@ -404,6 +406,7 @@ def _photo_out(
         partner=found.partner_names.get(p.account_id) if p.account_id != account_id else None,
         overlap=p.overlap,
         copies=p.copies,
+        fixed=p.fixed,
         item=items[p.asset_id],
     )
 

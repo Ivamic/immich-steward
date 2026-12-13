@@ -883,6 +883,30 @@ class TrackDeviceCamera(Base):
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 
+class DayWayCamera(Base):
+    """A camera of the account that went along the way of another camera on a day (D-336): the
+    way of the photos with a location of that camera, the account's own or a partner's. Its
+    photos of that day without a location are set on that way; without a link, only on the way
+    of their own camera (and on a track joined to it)."""
+
+    __tablename__ = "day_way_camera"
+
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The day as the Day has it: the local date of the photos.
+    day: Mapped[date] = mapped_column(primary_key=True)
+    # Whose camera the way is of (the account or a partner), and the camera, as
+    # `CameraClock.camera`.
+    way_owner_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), primary_key=True
+    )
+    way_camera: Mapped[str] = mapped_column(String(512), primary_key=True)
+    # The account's own camera that went along it.
+    camera: Mapped[str] = mapped_column(String(512), primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+
+
 class TrackFile(Base):
     """A file of a track as it was loaded: the points it added to its device go with it."""
 

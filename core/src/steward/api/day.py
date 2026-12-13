@@ -6,7 +6,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from steward import account_settings, clocks
 from steward import day as days
@@ -99,6 +99,17 @@ class DayTrackOut(BaseModel):
     files: list[TrackFileShiftOut]
 
 
+class DayWayOut(BaseModel):
+    """The way of a camera over the day, through its photos with a location of their own."""
+
+    owner_id: UUID
+    camera: str
+    # The account's own cameras that went along it that day: their photos are set on it.
+    cameras: list[str]
+    # Of the others, those whose photos with a location lie on it already.
+    likely: list[str]
+
+
 class MovedOut(BaseModel):
     asset_id: UUID
     latitude: float
@@ -170,6 +181,9 @@ class DayOut(BaseModel):
     # The tracks of the account over the day (D-329), and the offset from UTC they are laid with
     # (`track_offset_rough`: told only by their longitude).
     tracks: list[DayTrackOut] = []
+    # The ways of the cameras, and the account's cameras that went along each (D-336): a photo
+    # without a location is set on the way of its own camera and of those only.
+    ways: list[DayWayOut] = []
     track_offset_s: int | None = None
     track_offset_rough: bool = False
 
@@ -305,6 +319,7 @@ async def get_day(
         first=found.first,
         last=found.last,
         tracks=[_track_out(t, found.track_offset_s or 0) for t in found.tracks],
+        ways=[DayWayOut(**w.__dict__) for w in found.ways],
         track_offset_s=found.track_offset_s,
         track_offset_rough=found.track_offset_rough,
     )
@@ -352,6 +367,24 @@ class FitOut(BaseModel):
 class FitsOut(BaseModel):
     # None: no track of the day takes two of its photos with a location.
     fit: FitOut | None
+
+
+class AlongIn(BaseModel):
+    # The way: whose camera (the account, or a partner), and which.
+    owner_id: UUID
+    way_camera: str = Field(max_length=512)
+    # The account's own camera that went along it, or not.
+    camera: str = Field(max_length=512)
+    on: bool
+
+
+@router.put("/{day}/ways", status_code=204)
+async def go_along(day: date, body: AlongIn, account: CurrentAccount, db: DbDep) -> None:
+    """A camera of the account went along the way of another camera that day, or not (D-336)."""
+    owner_id = await owner_of(db, account.id, body.owner_id)
+    if owner_id == account.id and body.way_camera == body.camera:
+        raise ApiError(422, "day_way_own")
+    await days.go_along(db, account.id, day, (owner_id, body.way_camera), body.camera, body.on)
 
 
 @router.get("/{day}/fit")

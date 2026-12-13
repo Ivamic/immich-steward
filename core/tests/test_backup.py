@@ -5,7 +5,7 @@ import gzip
 import json
 import uuid
 from collections.abc import Iterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +23,7 @@ from steward.models import (
     AssetDirection,
     AssetOrientation,
     CameraClock,
+    DayWayCamera,
     LocationChange,
     ModuleRun,
     ViewFolder,
@@ -99,6 +100,16 @@ def decide(client: TestClient, photos: dict[str, uuid.UUID]) -> None:
                 source="manual",
             )
         )
+        # The Canon went along the way of the phone that day (D-336).
+        db.add(
+            DayWayCamera(
+                account_id=account.id,
+                day=date(2024, 5, 14),
+                way_owner_id=account.id,
+                way_camera="Apple\x1fiPhone",
+                camera="Canon\x1fEOS",
+            )
+        )
         batch = uuid.uuid4()
         db.add(LocationChange(asset_id=a, latitude=1.0, longitude=2.0, source="manual"))
         db.add(
@@ -149,6 +160,7 @@ def forget(client: TestClient) -> None:
             ViewGroup,
             ViewFolder,
             CameraClock,
+            DayWayCamera,
         ):
             await db.execute(delete(model))
         await db.execute(
@@ -180,6 +192,7 @@ def counts(client: TestClient) -> dict[str, int]:
             ViewGroupMember,
             ViewFolder,
             CameraClock,
+            DayWayCamera,
         ):
             result[model.__tablename__] = await db.scalar(select(func.count()).select_from(model))
         result["dates_marked"] = await db.scalar(
@@ -233,6 +246,7 @@ def test_a_backup_brings_back_what_the_user_decided(
     assert report.added["location history"] == 2
     assert report.added["groups"] == 1
     assert (report.added["date marks"], report.added["camera clocks"]) == (2, 1)
+    assert report.added["ways gone along"] == 1
     assert before["camera_clock"] == before["dates_marked"] == before["places_marked"] == 1
     assert before["dates_fixed"] == 1
 

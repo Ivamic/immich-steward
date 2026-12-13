@@ -6,7 +6,7 @@ the similar ones."""
 from typing import Any
 
 from fastapi.testclient import TestClient
-from test_day import Library, _nearby_in_time, day, library, suggestion  # noqa: F401
+from test_day import Library, _nearby_in_time, day, go_along, library, suggestion  # noqa: F401
 from test_similar_search import evidence_files, similar
 from test_similar_search import library as similar_library  # noqa: F401
 
@@ -27,6 +27,8 @@ def test_a_rough_place_widens_the_circle_of_its_neighbors(
     library: Library,  # noqa: F811
 ) -> None:
     photo = library["IMG_0050.JPG"]
+    # The Canon went along the way of the phone that day (D-336).
+    go_along(signed_in)
     assert all(c["radius_m"] < 10_000 for c in _nearby_in_time(signed_in, photo)["candidates"])
     assert suggestion(day(signed_in), photo)["radius_m"] < 10_000
 

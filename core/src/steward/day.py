@@ -28,13 +28,13 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
-from sqlalchemy import ColumnElement, func, or_, select
+from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import camera_clock, clocks, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
 from steward.dates import OF_THE_DAY, is_fixed, is_timed, timed
-from steward.models import Asset, LocationChange
+from steward.models import Asset, DayWayCamera, LocationChange
 from steward.modules.time_neighbors import (
     BASE_RADIUS_M,
     MAX_RADIUS_M,
@@ -159,6 +159,25 @@ class DayTrack:
 
 
 @dataclass
+class DayWay:
+    """The way of a camera over the day (D-336): through its photos with a location of their own
+    (the account's camera, or a partner's)."""
+
+    owner_id: uuid.UUID
+    camera: str
+    # The account's own cameras that went along it that day: their photos without a location
+    # are set on it.
+    cameras: list[str]
+    # Of the others, those whose photos with a location lie on it already: they seem to have.
+    likely: list[str] = field(default_factory=list)
+
+
+# The ways each camera of the account went along on the day besides its own (D-336):
+# (owner, camera) -> the (owner, camera) of the ways.
+Along = dict[clocks.Key, set[clocks.Key]]
+
+
+@dataclass
 class Moved:
     """A photo set on the way of the day whose point on the way is elsewhere now: the clocks
     changed since (D-328). Where it would go, and how far that is from where it is."""
@@ -246,6 +265,8 @@ class Day:
     # the time of the day with: `utc_offset_s`, else what the tracks tell (`tracks.offset_of`;
     # `track_offset_rough`: only by the longitude).
     tracks: list[DayTrack] = field(default_factory=list)
+    # The ways of the cameras over the day, with the cameras that went along them (D-336).
+    ways: list[DayWay] = field(default_factory=list)
     track_offset_s: int | None = None
     track_offset_rough: bool = False
 
@@ -363,25 +384,27 @@ async def load(
     if offset_s is None and ways:
         offset_s, rough_offset = tracks.offset_of(ways)
     on_track = _on_track(ways, offset_s, account_id)
+    along = await went_along(db, account_id, day)
     result = Day(
         day=day,
         start=start,
         end=end,
         photos=shown,
         cameras=cameras,
-        suggestions=suggest(shown, on_track),
+        suggestions=suggest(shown, on_track, along),
         cuts=cuts(shown),
         partner_names=names,
         utc_offset_s=offsets.get(day),
         rough=rough,
         undated=undated,
-        moved=left_behind(shown, account_id, on_track),
+        moved=left_behind(shown, account_id, on_track, along),
         tracks=[
             DayTrack(w, w.cameras_on(day), _likely(w, offset_s, shown, account_id, day))
             for w in ways
         ]
         if offset_s is not None
         else [],
+        ways=camera_ways(shown, account_id, day, along),
         track_offset_s=offset_s if ways else None,
         track_offset_rough=rough_offset,
     )
@@ -556,11 +579,93 @@ def _likely(
     )
 
 
-def suggest(photos: list[DayPhoto], on_track: OnTrack | None = None) -> list[Suggestion]:
+def camera_ways(
+    photos: list[DayPhoto], account_id: uuid.UUID, day: date, along: Along
+) -> list[DayWay]:
+    """The ways of the day: of each camera with photos of the day with a location of their own
+    (not set on a way or a track), with the account's cameras that went along it, and those of
+    the others whose own photos with a location lie on it at their times (`LIKELY_M`)."""
+    own = [p for p in photos if p.located and p.place_source not in FROM_SHIFTS]
+    keys = sorted(
+        {(p.account_id, p.camera) for p in own if not p.overlap},
+        key=lambda k: (k[0] != account_id, k[1]),
+    )
+    found: list[DayWay] = []
+    for key in keys:
+        on_way = [p for p in own if (p.account_id, p.camera) == key]
+        apart: dict[str, list[float]] = defaultdict(list)
+        for p in own:
+            if p.account_id != account_id or (p.account_id, p.camera) == key or p.overlap:
+                continue
+            point = _on_way(p, on_way)
+            if point is not None and point.before is not None and point.after is not None:
+                assert p.latitude is not None and p.longitude is not None
+                apart[p.camera].append(
+                    distance_m(p.latitude, p.longitude, point.latitude, point.longitude)
+                )
+        cameras = sorted(c for (owner, c), ways in along.items() if key in ways)
+        found.append(
+            DayWay(
+                owner_id=key[0],
+                camera=key[1],
+                cameras=cameras,
+                likely=sorted(
+                    camera
+                    for camera, distances in apart.items()
+                    if camera not in cameras
+                    and len(distances) >= 2
+                    and statistics.median(distances) <= LIKELY_M
+                ),
+            )
+        )
+    return found
+
+
+async def went_along(db: AsyncSession, account_id: uuid.UUID, day: date) -> Along:
+    """The ways the cameras of the account went along on the day (D-336)."""
+    found: Along = defaultdict(set)
+    for link in await db.scalars(
+        select(DayWayCamera).where(DayWayCamera.account_id == account_id, DayWayCamera.day == day)
+    ):
+        found[(account_id, link.camera)].add((link.way_owner_id, link.way_camera))
+    return found
+
+
+async def go_along(
+    db: AsyncSession, account_id: uuid.UUID, day: date, way: clocks.Key, camera: str, on: bool
+) -> None:
+    """The camera of the account went along the way of another camera on the day, or not."""
+    where = (
+        DayWayCamera.account_id == account_id,
+        DayWayCamera.day == day,
+        DayWayCamera.way_owner_id == way[0],
+        DayWayCamera.way_camera == way[1],
+        DayWayCamera.camera == camera,
+    )
+    if on:
+        exists = await db.scalar(select(DayWayCamera.camera).where(*where))
+        if exists is None:
+            db.add(
+                DayWayCamera(
+                    account_id=account_id,
+                    day=day,
+                    way_owner_id=way[0],
+                    way_camera=way[1],
+                    camera=camera,
+                )
+            )
+    else:
+        await db.execute(delete(DayWayCamera).where(*where))
+    await db.commit()
+
+
+def suggest(
+    photos: list[DayPhoto], on_track: OnTrack | None = None, along: Along | None = None
+) -> list[Suggestion]:
     """A point for each photo without a location: on a track at its time (`on_track`, D-329);
-    else between the photos with one just before and after it in time (of any camera, lined up),
-    as long as the way between them can be walked or driven; else at the nearer one. Nothing past
-    `MOST_GAP`."""
+    else between the photos with one just before and after it in time, on the way of its own
+    camera or of a camera it went along that day (`along`, D-336; lined up), as long as the way
+    between them can be walked or driven; else at the nearer one. Nothing past `MOST_GAP`."""
     located = [p for p in photos if p.located]
     found: list[Suggestion] = []
     for photo in photos:
@@ -570,22 +675,31 @@ def suggest(photos: list[DayPhoto], on_track: OnTrack | None = None) -> list[Sug
         if tracked is not None:
             found.append(tracked)
             continue
-        before = max(
-            (p for p in located if p.time <= photo.time), key=lambda p: p.time, default=None
-        )
-        after = min((p for p in located if p.time > photo.time), key=lambda p: p.time, default=None)
-        if before is not None and photo.time - before.time > MOST_GAP:
-            before = None
-        if after is not None and after.time - photo.time > MOST_GAP:
-            after = None
-        point = _between(photo, before, after)
+        own = (photo.account_id, photo.camera)
+        ways = {own} | (along or {}).get(own, set())
+        on_ways = [p for p in located if (p.account_id, p.camera) in ways]
+        point = _on_way(photo, on_ways)
         if point is not None:
             found.append(point)
     return found
 
 
+def _on_way(photo: DayPhoto, located: list[DayPhoto]) -> Suggestion | None:
+    """The point for a photo between the photos with a location just before and after it."""
+    before = max((p for p in located if p.time <= photo.time), key=lambda p: p.time, default=None)
+    after = min((p for p in located if p.time > photo.time), key=lambda p: p.time, default=None)
+    if before is not None and photo.time - before.time > MOST_GAP:
+        before = None
+    if after is not None and after.time - photo.time > MOST_GAP:
+        after = None
+    return _between(photo, before, after)
+
+
 def left_behind(
-    photos: list[DayPhoto], account_id: uuid.UUID, on_track: OnTrack | None = None
+    photos: list[DayPhoto],
+    account_id: uuid.UUID,
+    on_track: OnTrack | None = None,
+    along: Along | None = None,
 ) -> list[Moved]:
     """The account's own photos of the day set on its way or on a track, whose point, found again
     with the shifts of the clocks as they are now (or tried), is more than `MOVED_M` from where
@@ -606,7 +720,7 @@ def left_behind(
         replace(p, latitude=None, longitude=None) if p.asset_id in on_way else p for p in photos
     ]
     found: list[Moved] = []
-    for point in suggest(unplaced, on_track):
+    for point in suggest(unplaced, on_track, along):
         photo = by_id[point.asset_id]
         if point.asset_id not in on_way or photo.latitude is None or photo.longitude is None:
             continue

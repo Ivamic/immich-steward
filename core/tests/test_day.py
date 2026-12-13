@@ -75,6 +75,21 @@ def suggestion(found: dict[str, Any], asset_id: str) -> dict[str, Any]:
     return next(s for s in found["suggestions"] if s["asset_id"] == asset_id)
 
 
+PHONE_ID = "Apple\x1fiPhone 15 Pro Max"
+
+
+def go_along(
+    client: TestClient, on: bool = True, way: str = PHONE_ID, owner: str | None = None
+) -> None:
+    """The Canon went along the way of the phone that day (D-336)."""
+    owner = owner or day(client)["cameras"][0]["owner_id"]
+    response = client.put(
+        "/api/day/2024-05-14/ways",
+        json={"owner_id": owner, "way_camera": way, "camera": CANON_ID, "on": on},
+    )
+    assert response.status_code == 204, response.text
+
+
 def shift(
     client: TestClient,
     valid_from: str | None,
@@ -132,6 +147,7 @@ def test_a_shift_lays_the_camera_on_the_time_of_the_day(
     signed_in: TestClient, library: Library
 ) -> None:
     photo = library["IMG_0050.JPG"]
+    go_along(signed_in)
     # By its clock, 7 minutes after the phone was at B.
     before = suggestion(day(signed_in), photo)
     assert before["before"] == library["PHONE_2.HEIC"]
@@ -620,6 +636,7 @@ def test_a_phone_that_changed_its_zone_lies_by_the_moment(
 
 def test_a_shift_is_tried_before_it_is_set(signed_in: TestClient, library: Library) -> None:
     owner = day(signed_in)["cameras"][0]["owner_id"]
+    go_along(signed_in)
     tried = f"{owner}|{-FAST_S}|{CANON_ID}"
 
     found = signed_in.get("/api/day/2024-05-14", params={"trying": tried}).json()
@@ -771,6 +788,7 @@ def test_a_photo_set_on_the_way_is_offered_again_once_the_clock_changes(
     signed_in: TestClient, library: Library
 ) -> None:
     photo = library["IMG_0050.JPG"]
+    go_along(signed_in)
     # By its clock, 7 minutes after the phone at B: set there on the way.
     offered = suggestion(day(signed_in), photo)
     point = {"latitude": offered["latitude"], "longitude": offered["longitude"]}
@@ -802,3 +820,104 @@ def test_a_photo_set_on_the_way_is_offered_again_once_the_clock_changes(
     assert day(signed_in)["moved"] == []
     assert signed_in.put(f"/api/assets/{photo}/location", json=point).is_success
     assert day(signed_in)["moved"] == []
+
+
+def test_a_photo_follows_the_way_of_its_own_camera_unless_it_went_along_another(
+    signed_in: TestClient, library: Library
+) -> None:
+    # D-336: the phone was at B at 11:00, the Canon's own photo with a location at 12:07.
+    photo = library["IMG_0050.JPG"]
+    found = day(signed_in)
+    alone = suggestion(found, photo)
+    assert alone["after"] == library["IMG_0100.JPG"]
+    assert alone["before"] is None
+    ways = {w["camera"]: w for w in found["ways"]}
+    assert set(ways) == {PHONE_ID, CANON_ID}
+    assert ways[PHONE_ID]["cameras"] == []
+
+    go_along(signed_in)
+    found = day(signed_in)
+    assert suggestion(found, photo)["before"] == library["PHONE_2.HEIC"]
+    assert {w["camera"]: w["cameras"] for w in found["ways"]}[PHONE_ID] == [CANON_ID]
+
+    go_along(signed_in, on=False)
+    assert suggestion(day(signed_in), photo)["after"] == library["IMG_0100.JPG"]
+
+
+def test_a_camera_without_a_way_of_its_own_gets_no_point(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    fake_immich.add_asset(taken="2024-05-14T09:00:00", originalFileName="P1.HEIC", exif=PHONE | A)
+    fake_immich.add_asset(taken="2024-05-14T11:00:00", originalFileName="P2.HEIC", exif=PHONE | B)
+    fake_immich.add_asset(taken="2024-05-14T10:00:00", originalFileName="IMG_1.JPG", exif=CANON)
+    sync(signed_in)
+
+    found = day(signed_in)
+    assert found["suggestions"] == []
+    assert [w["camera"] for w in found["ways"]] == [PHONE_ID]
+
+    go_along(signed_in)
+    assert len(day(signed_in)["suggestions"]) == 1
+
+
+def test_a_camera_does_not_go_along_its_own_way(signed_in: TestClient, library: Library) -> None:
+    owner = day(signed_in)["cameras"][0]["owner_id"]
+    response = signed_in.put(
+        "/api/day/2024-05-14/ways",
+        json={"owner_id": owner, "way_camera": CANON_ID, "camera": CANON_ID, "on": True},
+    )
+    assert response.status_code == 422
+    assert response.json()["code"] == "day_way_own"
+
+
+def test_a_camera_whose_photos_lie_on_a_way_seems_to_have_gone_along(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    for name, at, place in (
+        ("P1.HEIC", "09:00", A),
+        ("P2.HEIC", "11:00", C),
+    ):
+        fake_immich.add_asset(
+            taken=f"2024-05-14T{at}:00", originalFileName=name, exif=PHONE | place
+        )
+    # Half way from A to C at 10:00, and at B again a minute later: on the way of the phone.
+    for name, at in (("IMG_1.JPG", "10:00"), ("IMG_2.JPG", "10:01")):
+        fake_immich.add_asset(taken=f"2024-05-14T{at}:00", originalFileName=name, exif=CANON | B)
+    sync(signed_in)
+
+    ways = {w["camera"]: w for w in day(signed_in)["ways"]}
+
+    assert ways[PHONE_ID]["likely"] == [CANON_ID]
+    assert ways[CANON_ID]["likely"] == []
+    go_along(signed_in)
+    ways = {w["camera"]: w for w in day(signed_in)["ways"]}
+    assert ways[PHONE_ID]["likely"] == []
+
+
+def test_a_camera_may_go_along_the_way_of_a_partners_camera(
+    signed_in: TestClient,
+    fake_immich: FakeImmich,
+    library: Library,
+    partner: UUID,  # noqa: F811
+) -> None:
+    theirs = _partner_canon(signed_in, fake_immich, partner, "IMG_7000.JPG", "2024-05-14T11:05:00")
+    partners_list(signed_in)
+    photo = library["IMG_0050.JPG"]
+    assert suggestion(day(signed_in), photo)["before"] is None
+    owner_id = photos(day(signed_in))["IMG_7000.JPG"]["owner_id"]
+    assert any(w["owner_id"] == owner_id for w in day(signed_in)["ways"])
+
+    go_along(signed_in, way=CANON_ID, owner=owner_id)
+
+    assert suggestion(day(signed_in), photo)["before"] == theirs
+    # Only the way of a partner.
+    stranger = signed_in.put(
+        "/api/day/2024-05-14/ways",
+        json={
+            "owner_id": str(uuid.uuid4()),
+            "way_camera": CANON_ID,
+            "camera": CANON_ID,
+            "on": True,
+        },
+    )
+    assert stranger.status_code == 404

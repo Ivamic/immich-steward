@@ -46,6 +46,7 @@ from steward.models import (
     AssetDirection,
     AssetOrientation,
     CameraClock,
+    DayWayCamera,
     LocationChange,
     MapAuto,
     MapSourceSetting,
@@ -302,6 +303,22 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
                 .join(Account, Account.id == CameraClock.owner_id)
                 .where(CameraClock.account_id == aid)
                 .order_by(CameraClock.created_at)
+            )
+        ],
+        # The cameras that went along the way of another camera on a day (D-336).
+        "ways_along": [
+            {
+                "day": w.day.isoformat(),
+                "owner": str(owner),
+                "way_camera": w.way_camera,
+                "camera": w.camera,
+                "created_at": _iso(w.created_at),
+            }
+            for w, owner in await db.execute(
+                select(DayWayCamera, Account.immich_user_id)
+                .join(Account, Account.id == DayWayCamera.way_owner_id)
+                .where(DayWayCamera.account_id == aid)
+                .order_by(DayWayCamera.created_at)
             )
         ],
         "location_changes": [
@@ -759,6 +776,7 @@ async def _restore_account(
         await embeddings.refresh_located(db, account_id=aid)
 
     await _restore_clocks(db, aid, saved.get("camera_clocks", []), report)
+    await _restore_ways_along(db, aid, saved.get("ways_along", []), report)
     # The GPS tracks (D-329): the files not there yet, with their devices.
     await tracks.restore(db, aid, saved.get("tracks", []), report.count)
 
@@ -857,6 +875,34 @@ async def _restore_account(
         )
     await db.flush()
     await _restore_groups(db, aid, saved.get("groups", []), find, report)
+
+
+async def _restore_ways_along(
+    db: AsyncSession, account_id: uuid.UUID, links: list[dict[str, Any]], report: Report
+) -> None:
+    """The cameras that went along the way of another camera on a day (D-336)."""
+    owners: dict[str, uuid.UUID] = {
+        str(immich_user_id): owner_id
+        for owner_id, immich_user_id in await db.execute(select(Account.id, Account.immich_user_id))
+    }
+    for r in links:
+        owner_id = owners.get(r["owner"])
+        if owner_id is None:
+            if r["owner"] not in report.accounts_missing:
+                report.accounts_missing.append(r["owner"])
+            continue
+        key = {
+            "account_id": account_id,
+            "day": date.fromisoformat(r["day"]),
+            "way_owner_id": owner_id,
+            "way_camera": r["way_camera"],
+            "camera": r["camera"],
+        }
+        if await db.get(DayWayCamera, key) is not None:
+            report.count("ways gone along", "present")
+            continue
+        db.add(DayWayCamera(**key, created_at=_dt(r["created_at"])))
+        report.count("ways gone along", "added")
 
 
 async def _restore_clocks(

@@ -49,8 +49,8 @@ give a place at the time of a photo. Your own photos near a point join the match
   you name it or join it to one you have; a file can be moved to another device or deleted with
   the points it added. The same file twice is refused, and a device keeps one point a second, so
   a newer export of the same history adds only what is new. The cameras that went with a device
-  on a day are joined to it for that day (any number, and taken off again), on the page or in a
-  row over the time scale of the Day, which marks a camera whose photos already lie on the track;
+  on a day are joined to it for that day (any number, and taken off again), on the page or in
+  **Links** on the Day, which offers a camera whose photos already lie on the track;
   a track gives a point only to the photos of the cameras joined to it that day, and **Place on the
   map** beside such a camera puts all its photos without a location on the track as pins to
   confirm. The days of a
@@ -63,7 +63,7 @@ give a place at the time of a photo. Your own photos near a point join the match
   location on a track, and tries it when asked. The card suggests the point of a track as a
   module of its own (**GPS track**). The tracks go into the backups. A track whose time is off (a
   zone taken wrong, a clock off) is shifted as the clock of a camera: **Time shift** in the row of
-  a file and in the row of the track on the Day moves its points at once.
+  a file and beside the track in **Links** on the Day moves its points at once.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; set by buttons (by the hour,
   ten minutes or a minute), typed, by the real time of a photo typed in (the shift follows, and
@@ -114,10 +114,15 @@ give a place at the time of a photo. Your own photos near a point join the match
   own, or whose date was changed in Immich, are left as they are. Photos Immich moved before are
   listed under **Status → Times moved by Immich**, with **Fix in Immich** to put their clocks back
   the same way.
-- **Each camera on its own way on the Day:** a photo without a location follows the way of its
-  own camera; checked under the time scale (**Along the way of …**, for the day), also the way of
-  another camera of yours or of a partner. People with cameras walk apart and meet again; a camera
-  whose photos already lie on a way is marked **seems so**.
+- **Each camera on its own way on the Day, and who was together:** a photo without a location
+  follows the way of its own camera. **Links** over the time scale joins cameras (yours and a
+  partner's) and tracks that went together into groups for the day: a photo of a camera in a
+  group is set on the ways and tracks of the whole group. Pairs whose photos already lie on each
+  other's way are offered; a member is taken out or a group undone in the window or from the
+  bracket beside the lanes of the group, which stand together on the scale. Places already set
+  stay when a group is undone (they are offered again only when the clock changes), so a day
+  partly together and partly apart is placed in two steps. Each lane has buttons for only this
+  camera, its clock and hiding it.
 - **Street-level images and your photos nearby on the Day:** the column of the chosen photo has
   the strips of the card, around its pin; one picked puts the photo there as a draft. The map of a
   day opens on its tracks too, so a day without a photo with a location shows where it went.

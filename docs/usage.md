@@ -585,12 +585,25 @@ camera without GPS, a partner's phone) did not. It opens from the menu **Day** (
 with a photo without a location), from the route icon beside a day of the gallery, and from the
 card of a photo.
 
-**Whose way.** A photo without a location follows the way of its own camera. To set it on the
-way of another camera (your phone, a partner's phone, a camera with GPS), check its camera in the
-row **Along the way of …** under the time scale: for that day only, as people with cameras often
-walk apart and meet again. A camera whose photos with a location already lie on a way is marked
-**seems so** there. A camera without photos with a location of its own, joined to no way and no
-track, gets no point offered: check whom it went with, or click on the map.
+**Who was together.** A photo without a location follows the way of its own camera. People with
+cameras often walk apart and meet again, so the cameras and tracks that went together are linked
+by hand, for that day only: **Links** over the time scale opens a window with
+
+- **Seem to have been together**: pairs whose photos with a location already lie on each other's
+  way (or on a track); **Link** joins them;
+- **Linked**: the groups of the day. A photo of a camera in a group is set on the ways and tracks
+  of the whole group; the × beside a member takes it out, **Unlink all** undoes the group;
+- **On their own**: check two or more (a group too, with the box in front of it) and **Link the
+  checked**; one of them has to be a camera of yours;
+- **Tracks**: for each camera linked with a track, **Place on the map** puts its photos without a
+  location on the track as pins to confirm, and **Time shift** moves the time of a track file.
+
+To place a day that was partly together and partly apart, link the cameras, place the photos of
+the part together, then unlink them and place the rest on their own ways. Places already set stay
+when a link is undone: a photo set on a way or a track is offered to be set again only when the
+clock of its camera changes. Links do not get in the way of setting clocks. A camera without photos
+with a location of its own, linked to nothing, gets no point offered: link it with whom it went, or
+click on the map.
 
 The arrows beside the date go to the day before and after with photos; with **Shift** (or the
 double arrows), to the days with photos without a location. The calendar beside the date shows
@@ -609,10 +622,13 @@ lays them: with the shifts of the clocks, without the cameras you hid.
   just now). Press and hold a photo to see it large. A partner's photo is marked with their
   name: it is only to look at.
 - **The time scale** below has a lane per camera, night and twilight behind it as the sun was
-  where the photos were. The wheel zooms it; a zoomed scale moves by dragging. The circle of a
-  camera hides it on the Day (its photos are left out of the ways and the points offered) or
-  shows it again; the crosshair (or **Alt** with a click on the circle) shows only that camera;
-  **Show all** brings back the hidden ones. "10/100" says how many of its photos have a location.
+  where the photos were. The wheel zooms it; a zoomed scale moves by dragging. Each lane has
+  buttons: the crosshair shows only that camera (again: all of them), the clock opens the clock
+  of the camera (of a track: its time shift, in **Links**), and the eye hides the camera on the
+  Day (its photos are left out of the ways and the points offered) or shows it again; **Show all**
+  brings back the hidden ones. "10/100" says how many of its photos have a location. The lanes of
+  linked cameras and tracks stand together, with a bracket on the left; its link opens a menu to
+  unlink all of them or take one out.
 
 A chosen photo shows its time by the clock of its camera and on the time of the day, the point
 offered on the way ("On the way between … and …"), and its suggestions, as the card has them but
@@ -748,12 +764,12 @@ A track belongs to your account (partners do not see it) and goes into the backu
 
 ### Tracks on the Day
 
-Over the time scale, a row for each track of the day (**With the track …**) lists your cameras of
-the day to check those that went with it that day; until one is checked the track gives no point.
-A camera whose photos with a location already lie on the track at their times is marked **seems
-so**. Beside a camera joined to it, **Place on the map** puts each of its photos without a location
-where the track was at its time, as pins not confirmed yet: look them over, move one if need be,
-then **Confirm all**.
+A track gives points only to the photos of the cameras linked with it that day, in **Links** over
+the time scale (see *Who was together* above). A camera whose photos with a location already lie
+on the track at their times is offered there under **Seem to have been together**. For a camera
+linked with a track, **Place on the map** puts each of its photos without a location where the
+track was at its time, as pins not confirmed yet: look them over, move one if need be, then
+**Confirm all**.
 
 A track of the day has a lane of its own on the time scale, filled where it has points, and a
 thin line on the map, broken where it has none for more than five minutes. A photo without a
@@ -761,7 +777,7 @@ location of a camera joined to it is offered the point of the track at its time:
 in the time zone of the day. The chosen photo then says "On the track …", and **Set here** saves
 that point; once the clock of the camera changes, the photo is offered to be set again, as one
 set on the way. A photo that is outside every track is offered a point on the way of its camera,
-or of a camera it went along, as before. When no photo of the day knows its time zone, the Day guesses the zone of the tracks
+or of the cameras linked with it, as before. When no photo of the day knows its time zone, the Day guesses the zone of the tracks
 from their longitude and says so: set the clock of a camera by the track, then the guess no longer
 matters.
 

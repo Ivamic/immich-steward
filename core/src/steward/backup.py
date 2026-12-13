@@ -335,6 +335,7 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
                 "created_at": _iso(c.created_at),
                 "undone_at": _iso(c.undone_at),
                 "batch_id": str(c.batch_id) if c.batch_id else None,
+                "clock_shift_s": c.clock_shift_s,
             }
             for c in await db.scalars(
                 select(LocationChange)
@@ -801,6 +802,7 @@ async def _restore_account(
                 created_at=_dt(r["created_at"]),
                 undone_at=_dt(r["undone_at"]),
                 batch_id=uuid.UUID(r["batch_id"]) if r["batch_id"] else None,
+                clock_shift_s=r.get("clock_shift_s"),
             ),
         )
 

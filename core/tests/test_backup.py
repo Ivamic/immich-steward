@@ -111,7 +111,11 @@ def decide(client: TestClient, photos: dict[str, uuid.UUID]) -> None:
             )
         )
         batch = uuid.uuid4()
-        db.add(LocationChange(asset_id=a, latitude=1.0, longitude=2.0, source="manual"))
+        db.add(
+            LocationChange(
+                asset_id=a, latitude=1.0, longitude=2.0, source="day_way", clock_shift_s=-4020
+            )
+        )
         db.add(
             LocationChange(
                 asset_id=b,
@@ -232,6 +236,7 @@ def test_a_backup_brings_back_what_the_user_decided(
     account = data["accounts"][0]
     assert {"embeddings", "module_runs", "detail_matches"}.isdisjoint(account)
     assert len(account["location_changes"]) == 2
+    assert {c["clock_shift_s"] for c in account["location_changes"]} == {-4020, None}
 
     forget(app_client)
     assert counts(app_client)["location_change"] == 0
@@ -256,6 +261,11 @@ def test_a_backup_brings_back_what_the_user_decided(
         return group.name, folder.name
 
     assert db_call(app_client, group_of) == ("Garden", "Home")
+
+    async def shifts(db: Any) -> set[int | None]:
+        return set(await db.scalars(select(LocationChange.clock_shift_s)))
+
+    assert db_call(app_client, shifts) == {-4020, None}
 
     # Again: nothing added twice.
     report = db_call(app_client, restore)

@@ -2,13 +2,13 @@
 """The Day on the map: the photos of all the cameras of a day on one time (`steward.day`, D-319)."""
 
 from datetime import date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Path, Query
 from pydantic import BaseModel, Field
 
-from steward import account_settings, clocks
+from steward import account_settings, clocks, tracks
 from steward import day as days
 from steward.api.assets import AssetItem
 from steward.api.clocks import PeriodOut, owner_of, period_out
@@ -110,6 +110,22 @@ class DayWayOut(BaseModel):
     likely: list[str]
 
 
+class MemberOut(BaseModel):
+    """A camera (of the account or of a partner) or a track device of the account (D-337)."""
+
+    owner_id: UUID | None = None
+    camera: str | None = None
+    device_id: UUID | None = None
+
+
+class TogetherOut(BaseModel):
+    """A camera of the account whose photos with a location lie on the way or the track of
+    another, the two not in one group yet."""
+
+    camera: str
+    other: MemberOut
+
+
 class MovedOut(BaseModel):
     asset_id: UUID
     latitude: float
@@ -184,6 +200,9 @@ class DayOut(BaseModel):
     # The ways of the cameras, and the account's cameras that went along each (D-336): a photo
     # without a location is set on the way of its own camera and of those only.
     ways: list[DayWayOut] = []
+    # Those that were together that day (D-337), and the pairs that seem to have been.
+    groups: list[list[MemberOut]] = []
+    together: list[TogetherOut] = []
     track_offset_s: int | None = None
     track_offset_rough: bool = False
 
@@ -320,6 +339,11 @@ async def get_day(
         last=found.last,
         tracks=[_track_out(t, found.track_offset_s or 0) for t in found.tracks],
         ways=[DayWayOut(**w.__dict__) for w in found.ways],
+        groups=[[MemberOut(**m.__dict__) for m in g] for g in found.groups],
+        together=[
+            TogetherOut(camera=t.camera, other=MemberOut(**t.other.__dict__))
+            for t in found.together
+        ],
         track_offset_s=found.track_offset_s,
         track_offset_rough=found.track_offset_rough,
     )
@@ -385,6 +409,40 @@ async def go_along(day: date, body: AlongIn, account: CurrentAccount, db: DbDep)
     if owner_id == account.id and body.way_camera == body.camera:
         raise ApiError(422, "day_way_own")
     await days.go_along(db, account.id, day, (owner_id, body.way_camera), body.camera, body.on)
+
+
+class MemberIn(BaseModel):
+    # A camera: whose (the account, or a partner), and which; or a track device of the account.
+    owner_id: UUID | None = None
+    camera: str | None = Field(default=None, max_length=512)
+    device_id: UUID | None = None
+
+
+class GroupIn(BaseModel):
+    # join: they were together, one group of them and of the groups they are in;
+    # leave: each goes on its own.
+    action: Literal["join", "leave"]
+    members: list[MemberIn] = Field(min_length=1, max_length=200)
+
+
+@router.put("/{day}/groups", status_code=204)
+async def set_group(day: date, body: GroupIn, account: CurrentAccount, db: DbDep) -> None:
+    """Who was together on the day (D-337)."""
+    members: list[days.Member] = []
+    for m in body.members:
+        if (m.device_id is None) == (m.camera is None):
+            raise ApiError(422, "invalid_request")
+        if m.device_id is not None:
+            await tracks._device(db, account.id, m.device_id)
+            members.append(days.Member.of_track(m.device_id))
+        else:
+            assert m.camera is not None
+            owner_id = await owner_of(db, account.id, m.owner_id)
+            members.append(days.Member.of_camera(owner_id, m.camera))
+    if body.action == "join":
+        await days.join(db, account.id, day, members)
+    else:
+        await days.leave(db, account.id, day, members)
 
 
 @router.get("/{day}/fit")

@@ -20,6 +20,7 @@ from starlette.background import BackgroundTask
 
 from steward import (
     account_settings,
+    clocks,
     details,
     directions,
     embeddings,
@@ -107,6 +108,7 @@ from steward.modules import (
     RemoteModule,
     similar,
 )
+from steward.modules.time_neighbors import camera_value
 from steward.place_marks import PlaceMark, place_mark_of
 
 router = APIRouter(prefix="/assets")
@@ -1501,6 +1503,19 @@ async def set_location(
 ) -> AssetDetail:
     """Writes the location the user picked to Immich (FR-50)."""
     asset = await _own_asset(db, account, asset_id)
+    # Set on the way of the Day: with the shift of the clock it was set by (D-337).
+    shift_s = (
+        (await clocks.load(db, account.id))
+        .shift(
+            asset.account_id,
+            camera_value(asset.camera_make, asset.camera_model),
+            asset.local_taken_at,
+            asset.clock_zone,
+        )
+        .shift_s
+        if body.via is not None
+        else None
+    )
     async with _immich(settings, factory, box, account, db, [asset]) as client:
         await locations.write_location(
             db,
@@ -1511,6 +1526,7 @@ async def set_location(
             source=body.via or "manual",
             tag=settings.estimated_tag,
             place_mark=body.place_mark,
+            clock_shift_s=shift_s,
         )
     if body.direction is not None:
         d = body.direction

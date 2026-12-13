@@ -51,9 +51,11 @@ async def write_location(
     source: str,
     tag: str,
     place_mark: str | None = None,
+    clock_shift_s: int | None = None,
 ) -> LocationChange:
     """Writes the location to Immich and records the change; `tag` may be empty;
-    `place_mark`: how exact the point is (D-321), kept in Steward only."""
+    `place_mark`: how exact the point is (D-321), kept in Steward only; `clock_shift_s`: the
+    shift of the clock of its camera it was set on the way of the Day with (D-337)."""
     if is_null_island(latitude, longitude):
         # Immich would take it for "no location" and clear it.
         raise ApiError(422, "location_null_island")
@@ -73,6 +75,7 @@ async def write_location(
         source=source,
         tag_added=tag_added,
         status="applied",
+        clock_shift_s=clock_shift_s,
     )
     db.add(change)
     if _set_local_location(asset, latitude, longitude):

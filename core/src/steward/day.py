@@ -29,12 +29,14 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 
 from sqlalchemy import ColumnElement, delete, func, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import camera_clock, clocks, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
 from steward.dates import OF_THE_DAY, is_fixed, is_timed, timed
-from steward.models import Asset, DayWayCamera, LocationChange
+from steward.errors import ApiError
+from steward.models import Asset, DayWayCamera, LocationChange, TrackDevice, TrackDeviceCamera
 from steward.modules.time_neighbors import (
     BASE_RADIUS_M,
     MAX_RADIUS_M,
@@ -125,6 +127,9 @@ class DayPhoto:
     timed: bool = False
     # Its date set right by the user (D-335): no clock, no shift.
     fixed: bool = False
+    # Set on the way or a track of the Day: the shift of its clock then (D-337); None when not
+    # known (set before it was kept, or not on the Day).
+    set_shift_s: int | None = None
 
     @property
     def located(self) -> bool:
@@ -175,6 +180,33 @@ class DayWay:
 # The ways each camera of the account went along on the day besides its own (D-336):
 # (owner, camera) -> the (owner, camera) of the ways.
 Along = dict[clocks.Key, set[clocks.Key]]
+
+
+@dataclass(frozen=True)
+class Member:
+    """Who was somewhere on the day (D-337): a camera (the account's or a partner's) or a track
+    device of the account."""
+
+    owner_id: uuid.UUID | None = None
+    camera: str | None = None
+    device_id: uuid.UUID | None = None
+
+    @staticmethod
+    def of_camera(owner_id: uuid.UUID, camera: str) -> "Member":
+        return Member(owner_id=owner_id, camera=camera)
+
+    @staticmethod
+    def of_track(device_id: uuid.UUID) -> "Member":
+        return Member(device_id=device_id)
+
+
+@dataclass
+class Together:
+    """Two that seem to have been together: the photos with a location of the camera lie on the
+    way (or the track) of the other."""
+
+    camera: str
+    other: Member
 
 
 @dataclass
@@ -267,6 +299,10 @@ class Day:
     tracks: list[DayTrack] = field(default_factory=list)
     # The ways of the cameras over the day, with the cameras that went along them (D-336).
     ways: list[DayWay] = field(default_factory=list)
+    # Those that were together that day (D-337): a photo of a camera of a group is set on the
+    # ways and tracks of the group; and the pairs that seem to have been, not in one group yet.
+    groups: list[list[Member]] = field(default_factory=list)
+    together: list[Together] = field(default_factory=list)
     track_offset_s: int | None = None
     track_offset_rough: bool = False
 
@@ -358,7 +394,8 @@ async def load(
                 latitude=asset.latitude if located else None,
                 longitude=asset.longitude if located else None,
                 place=None if not located else "steward" if source else "camera",
-                place_source=source,
+                place_source=source[0] if source else None,
+                set_shift_s=source[1] if source else None,
                 version=asset.thumbhash,
                 place_mark=asset.place_mark if located else None,
                 overlap=not day_start <= laid < day_end,
@@ -408,6 +445,8 @@ async def load(
         track_offset_s=offset_s if ways else None,
         track_offset_rough=rough_offset,
     )
+    result.groups = await groups(db, account_id, day)
+    result.together = _together(result, account_id)
     await _neighbor_days(db, account_id, with_partners, result, known, hidden)
     return result
 
@@ -462,16 +501,19 @@ async def latest_unlocated(db: AsyncSession, account_id: uuid.UUID) -> date | No
     return await lay.nearest(highest + margin, forward=False, unlocated=True)
 
 
-async def _places(db: AsyncSession, located: list[uuid.UUID]) -> dict[uuid.UUID, str]:
-    """Of the photos with a location, those whose location this app wrote: what put it there."""
+async def _places(
+    db: AsyncSession, located: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[str, int | None]]:
+    """Of the photos with a location, those whose location this app wrote: what put it there,
+    and the shift of the clock it was set on the way of the Day with (D-337)."""
     if not located:
         return {}
     rows = await db.execute(
-        select(LocationChange.asset_id, LocationChange.source)
+        select(LocationChange.asset_id, LocationChange.source, LocationChange.clock_shift_s)
         .where(LocationChange.asset_id.in_(located), LocationChange.status == "applied")
         .order_by(LocationChange.created_at)
     )
-    return {asset_id: source for asset_id, source in rows}
+    return {asset_id: (source, shift_s) for asset_id, source, shift_s in rows}
 
 
 def merge_copies(photos: list[DayPhoto]) -> list[DayPhoto]:
@@ -621,6 +663,143 @@ def camera_ways(
     return found
 
 
+def _together(found: "Day", account_id: uuid.UUID) -> list[Together]:
+    """The pairs that seem to have been together, not in one group yet."""
+    grouped: dict[Member, int] = {m: i for i, g in enumerate(found.groups) for m in g}
+
+    def apart(a: Member, b: Member) -> bool:
+        return a not in grouped or grouped.get(a) != grouped.get(b)
+
+    pairs: list[Together] = []
+    seen: set[frozenset[Member]] = set()
+    for way in found.ways:
+        other = Member.of_camera(way.owner_id, way.camera)
+        for camera in way.likely:
+            mine = Member.of_camera(account_id, camera)
+            key = frozenset((mine, other))
+            if key not in seen and apart(mine, other):
+                seen.add(key)
+                pairs.append(Together(camera, other))
+    for track in found.tracks:
+        other = Member.of_track(track.way.device_id)
+        for camera in track.likely:
+            mine = Member.of_camera(account_id, camera)
+            if apart(mine, other):
+                pairs.append(Together(camera, other))
+    return pairs
+
+
+async def groups(db: AsyncSession, account_id: uuid.UUID, day: date) -> list[list[Member]]:
+    """Those that were together on the day (D-337): the links of the cameras to the ways of
+    others (D-336) and to the tracks (D-330), taken both ways, joined into groups."""
+    edges: list[tuple[Member, Member]] = [
+        (
+            Member.of_camera(account_id, link.camera),
+            Member.of_camera(link.way_owner_id, link.way_camera),
+        )
+        for link in await db.scalars(
+            select(DayWayCamera).where(
+                DayWayCamera.account_id == account_id, DayWayCamera.day == day
+            )
+        )
+    ]
+    edges += [
+        (Member.of_camera(account_id, camera), Member.of_track(device_id))
+        for device_id, camera in await db.execute(
+            select(TrackDeviceCamera.device_id, TrackDeviceCamera.camera)
+            .join(TrackDevice, TrackDevice.id == TrackDeviceCamera.device_id)
+            .where(TrackDevice.account_id == account_id, TrackDeviceCamera.day == day)
+        )
+    ]
+    parent: dict[Member, Member] = {}
+
+    def root(m: Member) -> Member:
+        while parent.setdefault(m, m) != m:
+            m = parent[m]
+        return m
+
+    for a, b in edges:
+        parent[root(a)] = root(b)
+    found: dict[Member, list[Member]] = defaultdict(list)
+    for m in list(parent):
+        found[root(m)].append(m)
+
+    def order(m: Member) -> tuple[int, str]:
+        if m.device_id is not None:
+            return (2, str(m.device_id))
+        return (0 if m.owner_id == account_id else 1, m.camera or "")
+
+    return sorted(
+        (sorted(g, key=order) for g in found.values() if len(g) > 1),
+        key=lambda g: order(g[0]),
+    )
+
+
+async def join(db: AsyncSession, account_id: uuid.UUID, day: date, members: list[Member]) -> None:
+    """They were together on the day (D-337): one group of them and of the groups any of them is
+    in; every camera of the account in it goes along the ways and the tracks of the others."""
+    whole = set(members)
+    for group in await groups(db, account_id, day):
+        if whole & set(group):
+            whole |= set(group)
+    own = [m for m in whole if m.owner_id == account_id and m.camera is not None]
+    if not own or len(whole) < 2:
+        raise ApiError(422, "day_group_no_camera")
+    for mine in own:
+        assert mine.camera is not None
+        for other in whole - {mine}:
+            if other.device_id is not None:
+                await db.execute(
+                    pg_insert(TrackDeviceCamera)
+                    .values(device_id=other.device_id, camera=mine.camera, day=day)
+                    .on_conflict_do_nothing()
+                )
+            else:
+                assert other.owner_id is not None and other.camera is not None
+                await db.execute(
+                    pg_insert(DayWayCamera)
+                    .values(
+                        account_id=account_id,
+                        day=day,
+                        way_owner_id=other.owner_id,
+                        way_camera=other.camera,
+                        camera=mine.camera,
+                    )
+                    .on_conflict_do_nothing()
+                )
+    await db.commit()
+
+
+async def leave(db: AsyncSession, account_id: uuid.UUID, day: date, members: list[Member]) -> None:
+    """They went on their own on the day: every link of each of them is gone (D-337)."""
+    for m in members:
+        if m.device_id is not None:
+            await db.execute(
+                delete(TrackDeviceCamera).where(
+                    TrackDeviceCamera.device_id == m.device_id, TrackDeviceCamera.day == day
+                )
+            )
+            continue
+        mine = DayWayCamera.account_id == account_id, DayWayCamera.day == day
+        await db.execute(
+            delete(DayWayCamera).where(
+                *mine, DayWayCamera.way_owner_id == m.owner_id, DayWayCamera.way_camera == m.camera
+            )
+        )
+        if m.owner_id == account_id:
+            await db.execute(delete(DayWayCamera).where(*mine, DayWayCamera.camera == m.camera))
+            await db.execute(
+                delete(TrackDeviceCamera).where(
+                    TrackDeviceCamera.camera == m.camera,
+                    TrackDeviceCamera.day == day,
+                    TrackDeviceCamera.device_id.in_(
+                        select(TrackDevice.id).where(TrackDevice.account_id == account_id)
+                    ),
+                )
+            )
+    await db.commit()
+
+
 async def went_along(db: AsyncSession, account_id: uuid.UUID, day: date) -> Along:
     """The ways the cameras of the account went along on the day (D-336)."""
     found: Along = defaultdict(set)
@@ -712,6 +891,10 @@ def left_behind(
         and p.place_source in FROM_SHIFTS
         and p.account_id == account_id
         and not p.overlap
+        # Only once the clock changed since (D-337): the ways joined may have changed too, and
+        # those photos stay where the ways of then put them. Set before the shift was kept: as
+        # before, by the way of now.
+        and (p.set_shift_s is None or p.set_shift_s != p.shift_s)
     }
     if not on_way:
         return []

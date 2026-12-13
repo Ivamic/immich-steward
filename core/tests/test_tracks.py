@@ -723,3 +723,46 @@ def test_the_card_suggests_the_point_of_a_track_at_the_time_of_the_photo(
     late = signed_in.get(f"/api/assets/{library['IMG_0201.JPG']}/suggestions").json()
     late_block = next(b for b in late if b["module"] == "track")
     assert (late_block["candidates"], late_block["note"]) == ([], "no_track_then")
+
+
+def test_a_track_in_a_group_of_the_day(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    # D-337: a track goes into a group as a camera does; out of it, the link to it is gone.
+    [loaded] = load(signed_in, gpx())
+    load(signed_in, gpx(start=DAY + timedelta(hours=14, minutes=30), minutes=60), name="late.gpx")
+    device = loaded["device_id"]
+    owner = day(signed_in)["cameras"][0]["owner_id"]
+    canon = {"owner_id": owner, "camera": CANON_ID}
+
+    def group(action: str, *members: dict[str, Any], expect: int = 204) -> None:
+        response = signed_in.put(
+            "/api/day/2024-05-14/groups", json={"action": action, "members": members}
+        )
+        assert response.status_code == expect, response.text
+
+    group("join", {"device_id": str(uuid.uuid4())}, canon, expect=404)
+    group("join", {"device_id": device}, expect=422)
+    group("join", {"device_id": device}, canon)
+    found = day(signed_in)
+    assert found["tracks"][0]["cameras"] == [CANON_ID]
+    assert found["groups"] == [
+        [canon | {"device_id": None}, {"owner_id": None, "camera": None, "device_id": device}]
+    ]
+    photo = library["IMG_0050.JPG"]
+    assert next(s for s in found["suggestions"] if s["asset_id"] == photo)["track_id"] == device
+
+    group("leave", {"device_id": device})
+    found = day(signed_in)
+    assert found["tracks"][0]["cameras"] == []
+    assert found["groups"] == []
+    # The link of another day stays.
+    join(signed_in, device, on="2024-05-15")
+    group("join", {"device_id": device}, canon)
+    group("leave", canon)
+    days = signed_in.get(f"/api/tracks/devices/{device}/days").json()["days"]
+    assert [(d["day"], d["cameras"]) for d in days] == [
+        ("2024-05-15", [CANON_ID]),
+        ("2024-05-14", []),
+    ]

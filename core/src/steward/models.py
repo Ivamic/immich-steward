@@ -252,6 +252,9 @@ class LocationChange(Base):
     status: Mapped[str] = mapped_column(String(16), default="applied")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     undone_at: Mapped[datetime | None]
+    # Set on the way or a track of the Day: the shift of the clock of its camera then (D-337).
+    # The Day offers to set it again only once that shift changed, not when the ways joined did.
+    clock_shift_s: Mapped[int | None]
     # The changes of one write to several photos, undone together.
     batch_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
 

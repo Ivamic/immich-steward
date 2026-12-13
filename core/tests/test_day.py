@@ -921,3 +921,111 @@ def test_a_camera_may_go_along_the_way_of_a_partners_camera(
         },
     )
     assert stranger.status_code == 404
+
+
+def group(client: TestClient, action: str, *members: dict[str, Any], expect: int = 204) -> None:
+    response = client.put("/api/day/2024-05-14/groups", json={"action": action, "members": members})
+    assert response.status_code == expect, response.text
+
+
+def camera(client: TestClient, which: str, owner: str | None = None) -> dict[str, Any]:
+    return {"owner_id": owner or day(client)["cameras"][0]["owner_id"], "camera": which}
+
+
+def test_cameras_together_go_along_the_ways_of_each_other(
+    signed_in: TestClient, library: Library
+) -> None:
+    # D-337: a group is both ways; the links of D-336 are what it is made of.
+    phone, canon = camera(signed_in, PHONE_ID), camera(signed_in, CANON_ID)
+    group(signed_in, "join", phone, canon)
+    found = day(signed_in)
+    assert found["groups"] == [[phone | {"device_id": None}, canon | {"device_id": None}]]
+    ways = {w["camera"]: w["cameras"] for w in found["ways"]}
+    assert ways == {PHONE_ID: [CANON_ID], CANON_ID: [PHONE_ID]}
+    assert suggestion(found, library["IMG_0050.JPG"])["before"] == library["PHONE_2.HEIC"]
+
+    # Joined again with one of them: the same group, nothing twice.
+    group(signed_in, "join", canon, phone)
+    assert len(day(signed_in)["groups"]) == 1
+
+    group(signed_in, "leave", canon)
+    found = day(signed_in)
+    assert found["groups"] == []
+    assert {w["camera"]: w["cameras"] for w in found["ways"]} == {PHONE_ID: [], CANON_ID: []}
+    assert suggestion(found, library["IMG_0050.JPG"])["after"] == library["IMG_0100.JPG"]
+
+
+def test_a_photo_set_while_together_stays_when_they_part(
+    signed_in: TestClient, library: Library
+) -> None:
+    # Part of the day together, part apart: each step of setting holds (D-337).
+    photo = library["IMG_0050.JPG"]
+    phone, canon = camera(signed_in, PHONE_ID), camera(signed_in, CANON_ID)
+    group(signed_in, "join", phone, canon)
+    offered = suggestion(day(signed_in), photo)
+    point = {"latitude": offered["latitude"], "longitude": offered["longitude"]}
+    assert signed_in.put(
+        f"/api/assets/{photo}/location", json=point | {"via": "day_way"}
+    ).is_success
+
+    group(signed_in, "leave", phone, canon)
+    # Apart, the photo is not offered anew: its clock is as it was when it was set.
+    found = day(signed_in)
+    assert found["moved"] == []
+    assert photos(found)["IMG_0050.JPG"]["place_source"] == "day_way"
+    # The others of the Canon go on its own way.
+    other = suggestion(found, library["IMG_0201.JPG"])
+    assert other["after"] == library["IMG_0100.JPG"] or other["before"] == library["IMG_0100.JPG"]
+
+    # A clock changed: offered again where the ways of the day put it now, half way from A to B
+    # on the way of the phone once the two are together again.
+    shift(signed_in, "2024-05-14T00:00:00", "2024-05-15T00:00:00", -FAST_S)
+    group(signed_in, "join", phone, canon)
+    [moved] = day(signed_in)["moved"]
+    assert moved["asset_id"] == photo
+    assert moved["latitude"] == pytest.approx(35.005, abs=1e-6)
+
+
+def test_a_group_has_a_camera_of_the_account(
+    signed_in: TestClient,
+    fake_immich: FakeImmich,
+    library: Library,
+    partner: UUID,  # noqa: F811
+) -> None:
+    _partner_canon(signed_in, fake_immich, partner, "IMG_7000.JPG", "2024-05-14T11:05:00")
+    partners_list(signed_in)
+    owner_id = photos(day(signed_in))["IMG_7000.JPG"]["owner_id"]
+    theirs = camera(signed_in, CANON_ID, owner=owner_id)
+    group(signed_in, "join", theirs, expect=422)
+    group(signed_in, "join", camera(signed_in, CANON_ID), expect=422)
+    stranger = camera(signed_in, CANON_ID, owner=str(uuid.uuid4()))
+    group(signed_in, "join", stranger, camera(signed_in, CANON_ID), expect=404)
+    group(signed_in, "join", {"camera": CANON_ID, "device_id": str(uuid.uuid4())}, expect=422)
+
+    # With a partner's camera: the Canon goes along its way; theirs is not the account's to move.
+    group(signed_in, "join", theirs, camera(signed_in, CANON_ID))
+    found = day(signed_in)
+    assert [len(g) for g in found["groups"]] == [2]
+    assert suggestion(found, library["IMG_0050.JPG"])["before"] is not None
+    group(signed_in, "leave", theirs)
+    assert day(signed_in)["groups"] == []
+
+
+def test_a_camera_that_seems_to_have_been_together_is_offered(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    for name, at, place in (("P1.HEIC", "09:00", A), ("P2.HEIC", "11:00", C)):
+        fake_immich.add_asset(
+            taken=f"2024-05-14T{at}:00", originalFileName=name, exif=PHONE | place
+        )
+    for name, at in (("IMG_1.JPG", "10:00"), ("IMG_2.JPG", "10:01")):
+        fake_immich.add_asset(taken=f"2024-05-14T{at}:00", originalFileName=name, exif=CANON | B)
+    sync(signed_in)
+
+    found = day(signed_in)
+    owner = found["cameras"][0]["owner_id"]
+    assert found["together"] == [
+        {"camera": CANON_ID, "other": {"owner_id": owner, "camera": PHONE_ID, "device_id": None}}
+    ]
+    group(signed_in, "join", camera(signed_in, PHONE_ID), camera(signed_in, CANON_ID))
+    assert day(signed_in)["together"] == []

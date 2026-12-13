@@ -28,6 +28,8 @@ class TrackFileOut(BaseModel):
     start_at: datetime | None
     end_at: datetime | None
     created_at: datetime
+    # The shift of the time of its points (D-334).
+    shift_s: int
     # The local dates of its points, as the Day has them.
     first_day: date | None
     last_day: date | None
@@ -251,6 +253,24 @@ async def move_file(file_id: UUID, body: MoveIn, account: CurrentAccount, db: Db
     return MovedOut(
         device_id=await tracks.move_file(db, account.id, file_id, body.device_id, body.name)
     )
+
+
+class ShiftIn(BaseModel):
+    # From the time the file came with.
+    shift_s: int
+
+
+class ShiftedOut(BaseModel):
+    # The points the file has now (one landing on a second another file had is dropped).
+    added: int
+
+
+@router.put("/files/{file_id}/shift")
+async def shift_file(
+    file_id: UUID, body: ShiftIn, account: CurrentAccount, db: DbDep
+) -> ShiftedOut:
+    """The time of a file's points shifted, as the clock of a camera (D-334)."""
+    return ShiftedOut(added=await tracks.shift_file(db, account.id, file_id, body.shift_s))
 
 
 @router.delete("/files/{file_id}", status_code=204)

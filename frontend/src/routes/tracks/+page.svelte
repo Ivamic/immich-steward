@@ -485,6 +485,7 @@
 							ask(m.tracks_file_delete_confirm({ name: file.name }), () =>
 								deleteTrackFile(file.id)
 							)}
+						onshift={refresh}
 					/>
 				{/if}
 			{/if}

@@ -7,6 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import TrackShift from './TrackShift.svelte';
 	import { byMonth, FILE_ORDERS, monthOf, sortFiles, type FileOrder } from './tracks.js';
 
 	let {
@@ -16,7 +17,8 @@
 		period,
 		onshowdays,
 		onmove,
-		ondelete
+		ondelete,
+		onshift
 	}: {
 		files: TrackFile[];
 		/** The other devices, to move a file to. */
@@ -26,6 +28,8 @@
 		onshowdays: (file: TrackFile) => void;
 		onmove: (file: TrackFile, deviceId: string) => void;
 		ondelete: (file: TrackFile) => void;
+		/** The time of a file was shifted: its points moved. */
+		onshift: () => void;
 	} = $props();
 
 	let order = $state<FileOrder>('new');
@@ -104,6 +108,7 @@
 								})}
 							</td>
 							<td class="file-actions">
+								<TrackShift {file} disabled={busy} onchange={onshift} />
 								{#if file.days === 1 && file.first_day}
 									<a
 										class="st-btn st-btn--ghost st-btn--sm"

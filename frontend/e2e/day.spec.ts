@@ -574,7 +574,8 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 					{ time: '2024-05-14T09:30:00', latitude: 38.71, longitude: -9.141, accuracy: 10 },
 					{ time: '2024-05-14T10:30:00', latitude: 38.72, longitude: -9.14, accuracy: 10 }
 				],
-				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']]
+				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']],
+				files: [{ id: 'f1', name: 'walk.gpx', shift_s: 0 }]
 			}
 		],
 		track_offset_s: 3600,
@@ -632,6 +633,20 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 			query: '',
 			body: { camera: 'Canon\u001fCanon EOS 600D', day: '2024-05-14' }
 		});
+
+	// The time of the track is off by an hour: its file shifted, as a clock.
+	const shift = joining.getByRole('textbox', { name: 'Time shift of walk.gpx' });
+	await expect(shift).toHaveValue('+0:00');
+	await shift.fill('+1:00');
+	await shift.press('Enter');
+	await expect
+		.poll(() => calls.find((c) => c.path.endsWith('/shift')))
+		.toEqual({
+			method: 'PUT',
+			path: '/api/tracks/files/f1/shift',
+			query: '',
+			body: { shift_s: 3600 }
+		});
 });
 
 test('the photos of a camera joined to a track are put on it as drafts, then confirmed', async ({
@@ -663,7 +678,8 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 					{ time: '2024-05-14T08:30:00', latitude: 38.705, longitude: -9.14, accuracy: 10 },
 					{ time: '2024-05-14T10:30:00', latitude: 38.72, longitude: -9.14, accuracy: 10 }
 				],
-				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']]
+				runs: [['2024-05-14T08:30:00', '2024-05-14T10:30:00']],
+				files: [{ id: 'f1', name: 'walk.gpx', shift_s: 0 }]
 			}
 		],
 		track_offset_s: 3600,

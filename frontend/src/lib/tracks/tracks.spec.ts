@@ -13,6 +13,7 @@ function file(name: string, start: string | null, created: string): TrackFile {
 		start_at: start,
 		end_at: start,
 		created_at: created,
+		shift_s: 0,
 		first_day: start?.slice(0, 10) ?? null,
 		last_day: start?.slice(0, 10) ?? null,
 		days: start ? 1 : 0

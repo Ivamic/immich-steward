@@ -7,6 +7,7 @@
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import TrackShift from '#lib/tracks/TrackShift.svelte';
 
 	let {
 		day,
@@ -91,6 +92,12 @@
 		<span class="none">{m.day_track_none_joined()}</span>
 	{/if}
 	{#if error}<span class="error" role="alert">{error}</span>{/if}
+	<!-- Its time, if it is off (D-334): the shift of each file it comes from that day. -->
+	<span class="shifts">
+		{#each track.files as file (file.id)}
+			<TrackShift {file} named={track.files.length > 1} {disabled} {onchange} />
+		{/each}
+	</span>
 </div>
 
 <style>
@@ -107,6 +114,12 @@
 		gap: var(--space-1);
 		font-weight: 600;
 		color: var(--_c);
+	}
+	.shifts {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: var(--space-2);
+		margin-left: auto;
 	}
 	.none {
 		color: var(--color-text-muted);

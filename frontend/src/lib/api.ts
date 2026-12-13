@@ -2008,6 +2008,8 @@ export interface DayTrack {
 	points: DayTrackPoint[];
 	/** The spans it covers, on the time of the day. */
 	runs: [string, string][];
+	/** The files its points of the day come from, with the shift of their time (D-334). */
+	files: { id: string; name: string; shift_s: number }[];
 }
 
 export interface DayCamera {
@@ -2216,6 +2218,8 @@ export interface TrackFile {
 	start_at: string | null;
 	end_at: string | null;
 	created_at: string;
+	/** The shift of the time of its points (D-334), seconds. */
+	shift_s: number;
 	/** The local dates of its points, as the Day has them (YYYY-MM-DD). */
 	first_day: string | null;
 	last_day: string | null;
@@ -2308,3 +2312,6 @@ export const unlinkTrackCamera = (id: string, camera: string, day: string) =>
 export const moveTrackFile = (id: string, to: { device_id?: string; name?: string }) =>
 	request<{ device_id: string }>('POST', `/api/tracks/files/${id}/move`, to);
 export const deleteTrackFile = (id: string) => request<void>('DELETE', `/api/tracks/files/${id}`);
+/** The time of a file's points shifted (D-334); the points it has now. */
+export const shiftTrackFile = (id: string, shift_s: number) =>
+	request<{ added: number }>('PUT', `/api/tracks/files/${id}/shift`, { shift_s });

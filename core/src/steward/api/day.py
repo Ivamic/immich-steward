@@ -76,6 +76,12 @@ class TrackPointOut(BaseModel):
     accuracy: float | None
 
 
+class TrackFileShiftOut(BaseModel):
+    id: UUID
+    name: str
+    shift_s: int
+
+
 class DayTrackOut(BaseModel):
     device_id: UUID
     name: str
@@ -87,6 +93,8 @@ class DayTrackOut(BaseModel):
     points: list[TrackPointOut]
     # The spans it covers, on the time of the day.
     runs: list[tuple[datetime, datetime]]
+    # The files its points of the day come from, with the shift of their time (D-334).
+    files: list[TrackFileShiftOut]
 
 
 class MovedOut(BaseModel):
@@ -322,6 +330,7 @@ def _track_out(found: days.DayTrack, offset_s: int) -> DayTrackOut:
             for p in way.drawn()
         ],
         runs=[(_local(a, offset_s), _local(b, offset_s)) for a, b in way.runs()],
+        files=[TrackFileShiftOut(**f.__dict__) for f in way.files],
     )
 
 

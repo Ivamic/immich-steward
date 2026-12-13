@@ -604,8 +604,53 @@ def test_a_spot_between_the_points_and_where_the_track_breaks_off() -> None:
     assert tracks.spot(points, DAY + timedelta(minutes=20)) is None
 
 
+def test_the_time_of_a_file_is_shifted(signed_in: TestClient) -> None:
+    [first] = load(signed_in, gpx(minutes=60), name="first.gpx")
+    [second] = load(signed_in, gpx(start=DAY + timedelta(hours=1), minutes=60), name="second.gpx")
+    url = f"/api/tracks/files/{first['file_id']}/shift"
+
+    # Half an hour later: its last half hour lands on the seconds of the second file (kept there).
+    response = signed_in.put(url, json={"shift_s": 1800})
+    assert response.status_code == 200, response.text
+    assert response.json() == {"added": 30}
+    [device] = devices(signed_in)
+    assert device["points"] == 90
+    shifted = next(f for f in device["files"] if f["id"] == first["file_id"])
+    assert (shifted["shift_s"], shifted["added"]) == (1800, 30)
+    assert shifted["start_at"].startswith("2024-05-14T00:30:00")
+
+    # Back: the points it kept go back; those dropped stay dropped.
+    assert signed_in.put(url, json={"shift_s": 0}).json() == {"added": 30}
+    [device] = devices(signed_in)
+    back = next(f for f in device["files"] if f["id"] == first["file_id"])
+    assert (back["shift_s"], back["start_at"][:19]) == (0, "2024-05-14T00:00:00")
+    assert device["points"] == 90
+
+    assert signed_in.put(url, json={"shift_s": 10**10}).status_code == 422
+    gone = f"/api/tracks/files/{uuid.uuid4()}/shift"
+    assert signed_in.put(gone, json={"shift_s": 60}).status_code == 404
+    assert second["added"] == 60
+
+
+def test_the_day_shows_the_files_of_a_track_with_their_shift(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    [loaded] = load(signed_in, gpx())
+    assert signed_in.put(
+        f"/api/tracks/files/{loaded['file_id']}/shift", json={"shift_s": 3600}
+    ).is_success
+    [track] = day(signed_in)["tracks"]
+    assert track["files"] == [{"id": loaded["file_id"], "name": "walk.gpx", "shift_s": 3600}]
+    assert track["points"][0]["time"] == "2024-05-14T10:00:00"
+
+
 def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
     [loaded] = load(signed_in, gpx(minutes=10))
+    # Shifted: its points are saved so, and the shift with them.
+    assert signed_in.put(
+        f"/api/tracks/files/{loaded['file_id']}/shift", json={"shift_s": 60}
+    ).is_success
     assert signed_in.post(
         f"/api/tracks/devices/{loaded['device_id']}/cameras",
         json={"camera": CANON_ID, "day": "2024-05-14"},
@@ -619,6 +664,7 @@ def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
     [device] = saved
     assert device["cameras"] == [{"camera": CANON_ID, "day": "2024-05-14"}]
     assert len(device["files"][0]["rows"]) == 10
+    assert device["files"][0]["shift_s"] == 60
 
     signed_in.delete(f"/api/tracks/devices/{loaded['device_id']}")
     counted: dict[str, int] = {}
@@ -637,6 +683,7 @@ def test_tracks_go_into_a_backup_and_back(signed_in: TestClient) -> None:
     assert counted == {"added": 1, "present": 1}
     [back] = devices(signed_in)
     assert (back["points"], back["cameras"]) == (10, [CANON_ID])
+    assert (back["files"][0]["shift_s"], back["start_at"][:19]) == (60, "2024-05-14T00:01:00")
 
 
 def test_the_card_suggests_the_point_of_a_track_at_the_time_of_the_photo(

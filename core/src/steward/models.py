@@ -903,6 +903,8 @@ class TrackFile(Base):
     added: Mapped[int] = mapped_column(Integer)
     start_at: Mapped[datetime | None]
     end_at: Mapped[datetime | None]
+    # The time of its points was shifted by this much (D-334): they are stored shifted.
+    shift_s: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
 
 

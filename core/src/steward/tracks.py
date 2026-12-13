@@ -267,6 +267,7 @@ class FileInfo:
     start_at: datetime | None
     end_at: datetime | None
     created_at: datetime
+    shift_s: int
     # The local dates of its points (`local_day`) that are still its own (a point the device had
     # at the same second stays with the file that brought it).
     first_day: date | None = None
@@ -343,6 +344,7 @@ async def devices(db: AsyncSession, account_id: uuid.UUID) -> list[DeviceInfo]:
                 f.start_at,
                 f.end_at,
                 f.created_at,
+                f.shift_s,
                 *spans.get(f.id, (None, None, 0)),
             )
         )
@@ -482,6 +484,50 @@ async def _drop_if_empty(db: AsyncSession, device_id: uuid.UUID) -> None:
         await db.execute(delete(TrackDevice).where(TrackDevice.id == device_id))
 
 
+# A shift beyond the GPS week rollover (1024 weeks, ≈ 19.6 years) is no mistake of a clock.
+SHIFT_MOST = timedelta(weeks=1100)
+
+
+async def shift_file(
+    db: AsyncSession, account_id: uuid.UUID, file_id: uuid.UUID, shift_s: int
+) -> int:
+    """The time of a file's points shifted to `shift_s` from the time it came with (D-334): its
+    points are moved by the change. A point landing on a second the device has from another file
+    is dropped (that one stays). The points the file has now."""
+    if abs(shift_s) > SHIFT_MOST.total_seconds():
+        raise ApiError(422, "track_shift_too_far")
+    stored = await db.get(TrackFile, file_id)
+    if stored is None or stored.account_id != account_id:
+        raise ApiError(404, "track_file_not_found")
+    by = timedelta(seconds=shift_s - stored.shift_s)
+    if not by:
+        return stored.added
+    rows = list(
+        await db.execute(
+            select(
+                TrackPoint.at,
+                TrackPoint.latitude,
+                TrackPoint.longitude,
+                TrackPoint.altitude,
+                TrackPoint.accuracy,
+                TrackPoint.utc_offset_min,
+            )
+            .where(TrackPoint.file_id == stored.id)
+            .order_by(TrackPoint.at)
+        )
+    )
+    await db.execute(delete(TrackPoint).where(TrackPoint.file_id == stored.id))
+    points = [
+        track_files.Point(at + by, lat, lon, alt, acc, off) for at, lat, lon, alt, acc, off in rows
+    ]
+    stored.added = await _insert(db, stored.device_id, stored.id, points)
+    stored.shift_s = shift_s
+    stored.start_at = stored.start_at + by if stored.start_at else None
+    stored.end_at = stored.end_at + by if stored.end_at else None
+    await db.commit()
+    return stored.added
+
+
 async def delete_file(db: AsyncSession, account_id: uuid.UUID, file_id: uuid.UUID) -> None:
     """The file and the points it added (those it came with that another file had already stay
     with that one); its device too, when it was the last."""
@@ -585,6 +631,15 @@ class WayPoint:
 
 
 @dataclass
+class WayFile:
+    """A file the points of a way come from, with the shift of its time (D-334)."""
+
+    id: uuid.UUID
+    name: str
+    shift_s: int
+
+
+@dataclass
 class Way:
     """The points of a device over a time, in order, and the cameras that went with it, by
     the day (local date)."""
@@ -593,6 +648,7 @@ class Way:
     name: str
     links: dict[date, list[str]]
     points: list[WayPoint]
+    files: list[WayFile] = field(default_factory=list)
 
     def cameras_on(self, day: date) -> list[str]:
         return self.links.get(day, [])
@@ -639,7 +695,8 @@ async def ways(
         return []
     by_id = {d.id: d for d in rows}
     points: dict[uuid.UUID, list[WayPoint]] = defaultdict(list)
-    for device_id, at, lat, lon, accuracy, offset in await db.execute(
+    file_ids: dict[uuid.UUID, set[uuid.UUID]] = defaultdict(set)
+    for device_id, at, lat, lon, accuracy, offset, file_id in await db.execute(
         select(
             TrackPoint.device_id,
             TrackPoint.at,
@@ -647,6 +704,7 @@ async def ways(
             TrackPoint.longitude,
             TrackPoint.accuracy,
             TrackPoint.utc_offset_min,
+            TrackPoint.file_id,
         )
         .where(
             TrackPoint.device_id.in_(by_id),
@@ -656,8 +714,16 @@ async def ways(
         .order_by(TrackPoint.device_id, TrackPoint.at)
     ):
         points[device_id].append(WayPoint(at, lat, lon, accuracy, offset))
+        file_ids[device_id].add(file_id)
     if not points:
         return []
+    files: dict[uuid.UUID, list[WayFile]] = defaultdict(list)
+    for stored in await db.scalars(
+        select(TrackFile)
+        .where(TrackFile.id.in_(set().union(*file_ids.values())))
+        .order_by(TrackFile.start_at, TrackFile.name)
+    ):
+        files[stored.device_id].append(WayFile(stored.id, stored.name, stored.shift_s))
     links: dict[uuid.UUID, dict[date, list[str]]] = defaultdict(lambda: defaultdict(list))
     for link in await db.scalars(
         select(TrackDeviceCamera)
@@ -670,7 +736,11 @@ async def ways(
         .order_by(TrackDeviceCamera.camera)
     ):
         links[link.device_id][link.day].append(link.camera)
-    return [Way(d.id, d.name, dict(links[d.id]), points[d.id]) for d in rows if d.id in points]
+    return [
+        Way(d.id, d.name, dict(links[d.id]), points[d.id], files[d.id])
+        for d in rows
+        if d.id in points
+    ]
 
 
 @dataclass
@@ -856,6 +926,7 @@ async def export(db: AsyncSession, account_id: uuid.UUID) -> list[dict[str, obje
                     "sha256": stored.sha256,
                     "size": stored.size,
                     "points": stored.points,
+                    "shift_s": stored.shift_s,
                     "created_at": stored.created_at.isoformat(),
                     "rows": [
                         [int(at.timestamp()), lat, lon, alt, acc, off]
@@ -943,6 +1014,8 @@ async def restore(
                 size=f.get("size", 0),
                 points=f.get("points", len(points)),
                 added=0,
+                # Its points are saved shifted already.
+                shift_s=f.get("shift_s", 0),
                 start_at=points[0].at if points else None,
                 end_at=points[-1].at if points else None,
                 created_at=datetime.fromisoformat(f["created_at"]),

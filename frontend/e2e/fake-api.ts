@@ -320,6 +320,7 @@ export async function fakeCore(
 			if (path === '/api/tracks/files') return json(route, { files: tracks.loaded });
 			if (method === 'DELETE') return route.fulfill({ status: 204 });
 			if (path.endsWith('/move')) return json(route, { device_id: 'd-new' });
+			if (path.endsWith('/shift')) return json(route, { added: 1200 });
 			return route.fulfill({ status: 204 });
 		}
 		// The calendar: the days known, each with its photos of the day itself.

@@ -26,6 +26,8 @@ export function errorMessage(error: unknown): string {
 		case 'track_device_not_found':
 		case 'track_file_not_found':
 			return m.error_track_gone();
+		case 'track_shift_too_far':
+			return m.error_track_shift_too_far();
 		case 'track_device_same':
 			return m.error_track_device_same();
 		case 'server_not_configured':

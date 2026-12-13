@@ -24,6 +24,7 @@ const device = (id: string, name: string, more: object = {}) => ({
 			start_at: '2024-05-14T07:00:00Z',
 			end_at: '2024-05-14T12:00:00Z',
 			created_at: '2024-05-20T10:00:00Z',
+			shift_s: 0,
 			first_day: '2024-05-14',
 			last_day: '2024-05-14',
 			days: 1
@@ -184,6 +185,7 @@ test('the files of a device are found, sorted, and files dropped on a device go 
 		start_at: start,
 		end_at: start,
 		created_at: created,
+		shift_s: 0,
 		first_day: start.slice(0, 10),
 		last_day: start.slice(0, 10),
 		days

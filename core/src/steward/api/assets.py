@@ -30,6 +30,7 @@ from steward import (
     partners,
     rotation,
     time_fix,
+    time_write,
     view_groups,
     worker_queue,
 )
@@ -42,6 +43,7 @@ from steward.deps import (
     ImmichFactoryDep,
     SecretBoxDep,
     SettingsDep,
+    get_secret_box,
 )
 from steward.errors import ApiError
 from steward.gallery import (
@@ -437,6 +439,8 @@ class AssetDetail(BaseModel):
     # The date set right by the owner (D-335): the clock it had before (the date is
     # `local_taken_at`, `date_mark` how exact). None: not set.
     date_fixed_from: datetime | None = None
+    # It can be written in Immich (to the day or better, a photo, not there yet).
+    date_fixed_writable: bool = False
     # How exact its location is, as the owner said (D-321); None: exact.
     place_mark: PlaceMark | None = None
     albums: list[AlbumRef]
@@ -952,7 +956,7 @@ async def _detail(
             .order_by(TimeWrite.created_at.desc())
             .limit(1)
         )
-        if asset.written_shift_s is not None
+        if asset.written_shift_s is not None or is_fixed(asset)
         else None
     )
     return AssetDetail(
@@ -980,6 +984,7 @@ async def _detail(
         review_status=asset.review_status,
         date_mark=date_mark_of(asset),
         date_fixed_from=asset.date_fixed_from if is_fixed(asset) else None,
+        date_fixed_writable=time_write.fixed_writable(asset),
         place_mark=place_mark_of(asset),
         albums=[
             AlbumRef(id=a.id, name=a.name, can_change_photos=a.role in WRITE_ROLES) for a in albums
@@ -1047,6 +1052,9 @@ async def get_asset(
 
 
 def _moved(asset: Asset) -> datetime | None:
+    # A date set right (D-335) is not where Immich has it: told apart, as a date set.
+    if is_fixed(asset):
+        return None
     return asset.immich_local_at if asset.immich_local_at != asset.local_taken_at else None
 
 
@@ -1157,6 +1165,20 @@ async def set_date_mark(
     set_mark(asset, body.mark, body.fixed_at)
     await db.commit()
     return await _detail(db, account, asset, filters, settings)
+
+
+class DateWriteOut(BaseModel):
+    batch_id: UUID
+
+
+@router.post("/{asset_id}/date-fixed/write", dependencies=[Depends(get_secret_box)])
+async def write_fixed_date(asset_id: UUID, account: CurrentAccount, db: DbDep) -> DateWriteOut:
+    """Queues writing the date set right of the photo in Immich (D-335), by a button of its
+    card; undone as a time written (`/api/time-writes/undo`)."""
+    asset = await _own_asset(db, account, asset_id)
+    if not time_write.fixed_writable(asset):
+        raise ApiError(409, "date_fixed_not_writable")
+    return DateWriteOut(batch_id=await time_write.queue_write_fixed(db, account.id, asset.id))
 
 
 @router.get("/{asset_id}/suggestions")

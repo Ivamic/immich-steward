@@ -522,6 +522,13 @@ test('the date of a photo is set right in the card, to the hour', async ({ page 
 	expect(sent).toEqual({ mark: 'hour', fixed_at: '2023-03-20T09:00:00' });
 	await expect(page.locator('.toolbar .title')).toContainText('date to the hour');
 	await expect(page.locator('.toolbar .title')).toContainText('was ');
+
+	// Into Immich only by its button.
+	const writing = page.waitForRequest(
+		(r) => r.method() === 'POST' && r.url().endsWith('/date-fixed/write')
+	);
+	await page.getByRole('button', { name: 'Write the date to Immich' }).click();
+	await writing;
 });
 
 test('the place of a photo is marked approximate in the card', async ({ page }) => {

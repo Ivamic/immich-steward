@@ -148,3 +148,50 @@ def test_videos_and_dates_changed_in_immich_are_left_alone(
     assert len(fake_immich.date_writes) == 1
     last = signed_in.get("/api/time-writes/latest", params={"camera": CAMERA}).json()
     assert last["result"]["changed"] == 1
+
+
+def test_a_date_set_right_is_written_by_its_button_and_undone(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    photo = fake_immich.add_asset(taken=CLOCK)
+    sync(signed_in)
+    asset_id = local_id(signed_in, fake_immich, photo)
+    # A date to the month is not written: no day to write.
+    signed_in.put(
+        f"/api/assets/{asset_id}/date-mark",
+        json={"mark": "month", "fixed_at": "2021-07-01T00:00:00"},
+    )
+    detail = signed_in.get(f"/api/assets/{asset_id}").json()
+    assert detail["date_fixed_writable"] is False
+    assert signed_in.post(f"/api/assets/{asset_id}/date-fixed/write").status_code == 409
+
+    signed_in.put(
+        f"/api/assets/{asset_id}/date-mark",
+        json={"mark": "exact", "fixed_at": "2021-07-03T08:15:00"},
+    )
+    assert signed_in.get(f"/api/assets/{asset_id}").json()["date_fixed_writable"] is True
+    response = signed_in.post(f"/api/assets/{asset_id}/date-fixed/write")
+    assert response.status_code == 200, response.text
+    run_jobs(signed_in)
+    assert fake_immich.date_writes == [(photo, "2021-07-03T08:15:00.000")]
+    asset = stored(signed_in)[photo]
+    # Set right still, now in Immich too; no shift of a clock written.
+    assert (asset.clock_zone, asset.written_shift_s) == (camera_clock.FIXED, None)
+    detail = signed_in.get(f"/api/assets/{asset_id}").json()
+    assert detail["date_fixed_writable"] is False
+    assert detail["time_write_id"] is not None
+    # Not a write of the camera on the Day.
+    assert signed_in.get("/api/time-writes/latest", params={"camera": CAMERA}).json() is None
+    sync(signed_in, full=True)
+    assert stored(signed_in)[photo].local_taken_at == datetime(2021, 7, 3, 8, 15)
+
+    # Undone: Immich has its date back; Steward keeps the date set right.
+    signed_in.post("/api/time-writes/undo", json={"write_id": detail["time_write_id"]})
+    run_jobs(signed_in)
+    assert shown(fake_immich, photo) == CLOCK
+    asset = stored(signed_in)[photo]
+    assert (asset.clock_zone, asset.local_taken_at) == (
+        camera_clock.FIXED,
+        datetime(2021, 7, 3, 8, 15),
+    )
+    assert signed_in.get(f"/api/assets/{asset_id}").json()["date_fixed_writable"] is True

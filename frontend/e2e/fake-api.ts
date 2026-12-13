@@ -502,11 +502,15 @@ export async function fakeCore(
 							...shown,
 							date_mark: mark,
 							local_taken_at: fixed_at,
-							date_fixed_from: shown.local_taken_at
+							date_fixed_from: shown.local_taken_at,
+							date_fixed_writable: ['exact', 'hour', 'day'].includes(mark ?? '')
 						}
 					: { ...shown, date_mark: mark }
 			);
 		}
+		// The date set right written in Immich (D-335): queued.
+		if (/^\/api\/assets\/[^/]+\/date-fixed\/write$/.test(path) && method === 'POST')
+			return json(route, { batch_id: 'b-date' });
 		// How exact the place is (D-321): kept on the photo as sent.
 		const placed = path.match(/^\/api\/assets\/([^/]+)\/place-mark$/);
 		if (placed && method === 'PUT') {

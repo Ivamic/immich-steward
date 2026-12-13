@@ -123,6 +123,57 @@ async def queue_write(
     return batch_id
 
 
+# The date set right (D-335) is written for these: a date with a time of day to write.
+FIXED_WRITTEN = ("exact", "hour", "day")
+# The camera of a write of a date set right: none, it is no shift of a clock (the Day lists the
+# writes of a camera).
+NO_CAMERA = ""
+
+
+def fixed_writable(asset: Asset) -> bool:
+    """The date set right of this photo can be written in Immich."""
+    return (
+        asset.clock_zone == camera_clock.FIXED
+        and asset.date_mark in FIXED_WRITTEN
+        and asset.type == "IMAGE"
+        and asset.local_taken_at != asset.immich_local_at
+    )
+
+
+async def queue_write_fixed(db: AsyncSession, account_id: UUID, asset_id: UUID) -> UUID:
+    """Queues writing the date set right of a photo (D-335); returns the id of its batch."""
+    batch_id = uuid.uuid4()
+    db.add(
+        Job(
+            kind=JOB_KIND,
+            account_id=account_id,
+            payload={"action": "write_fixed", "batch_id": str(batch_id), "asset_id": str(asset_id)},
+            priority=worker_queue.PRIORITY_USER,
+        )
+    )
+    await db.commit()
+    return batch_id
+
+
+async def write_fixed(
+    db: AsyncSession, client: ImmichClient, account_id: UUID, batch_id: UUID, asset_id: UUID
+) -> dict[str, int]:
+    """Writes the date set right of the photo in Immich, as the date of the place."""
+    result = {"total": 1, "written": 0, "changed": 0, "failed": 0}
+    asset = await db.get(Asset, asset_id)
+    if asset is None or asset.account_id != account_id or not fixed_writable(asset):
+        result["changed"] = 1
+        return result
+    try:
+        outcome = await _write_one(db, client, account_id, batch_id, asset, 0, fixed=True)
+    except ImmichError as exc:
+        log.info("cannot write the date of %s: %s", asset.immich_id, exc)
+        outcome = "failed"
+    result[outcome] += 1
+    await db.commit()
+    return result
+
+
 async def queue_undo(
     db: AsyncSession, account_id: UUID, batch_id: UUID | None, write_id: UUID | None = None
 ) -> int:
@@ -290,7 +341,9 @@ async def _write_one(
     batch_id: UUID,
     asset: Asset,
     shift_s: int,
+    fixed: bool = False,
 ) -> str:
+    """Writes the clock plus the shift; `fixed`: the date set right, the photo staying so."""
     item = await client.asset(asset.immich_id)
     if not _as_known(item, asset):
         return "changed"
@@ -302,7 +355,7 @@ async def _write_one(
             account_id=account_id,
             batch_id=batch_id,
             asset_id=asset.id,
-            camera=camera_value(asset.camera_make, asset.camera_model),
+            camera=NO_CAMERA if fixed else camera_value(asset.camera_make, asset.camera_model),
             shift_s=shift_s,
             written=written,
             before=_text(_shown(item), offset),
@@ -320,9 +373,10 @@ async def _write_one(
     asset.immich_local_at = _shown(item)
     asset.taken_at = exif.date_time_original if exif else asset.taken_at
     asset.time_zone = exif.time_zone if exif else asset.time_zone
-    # The offset written reads as a zone of the file: the clock stays the camera's.
-    asset.clock_zone = camera_clock.WRITTEN
-    asset.written_shift_s = shift_s
+    if not fixed:
+        # The offset written reads as a zone of the file: the clock stays the camera's.
+        asset.clock_zone = camera_clock.WRITTEN
+        asset.written_shift_s = shift_s
     return "written" if _shown(item) == at else "failed"
 
 
@@ -385,11 +439,13 @@ async def _undo_one(client: ImmichClient, row: TimeWrite, asset: Asset) -> str:
     asset.time_zone = exif.time_zone if exif else row.before_time_zone
     # Put back with an offset, the date reads as one of the file: the clock stays the camera's,
     # unless the zone was the file's indeed.
-    asset.clock_zone = (
-        row.before_clock_zone
-        if row.before_clock_zone in (camera_clock.FILE, camera_clock.WRITTEN)
-        else camera_clock.WRITTEN
-    )
+    # A date set right stays so in Steward (D-335): only Immich has its date back.
+    if asset.clock_zone != camera_clock.FIXED:
+        asset.clock_zone = (
+            row.before_clock_zone
+            if row.before_clock_zone in (camera_clock.FILE, camera_clock.WRITTEN)
+            else camera_clock.WRITTEN
+        )
     asset.written_shift_s = row.before_shift_s
     row.undone_at = utcnow()
     return "undone" if _shown(item) == row.before_shown else "failed"

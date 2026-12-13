@@ -42,7 +42,8 @@
 		type ReviewStatus,
 		type Turn,
 		compareDetailsAgain,
-		undoTimeWrite
+		undoTimeWrite,
+		writeFixedDate
 	} from '#lib/api.js';
 	import { formatDelta } from '#lib/suggestions/format.js';
 	import AlbumPicker from '#lib/albums/AlbumPicker.svelte';
@@ -269,7 +270,32 @@
 			for (let i = 0; i < 30; i++) {
 				await new Promise((done) => setTimeout(done, 1000));
 				const found = await getAsset(of.id, filter);
-				if (found.written_shift_s !== of.written_shift_s || i === 29) {
+				if (
+					found.written_shift_s !== of.written_shift_s ||
+					found.time_write_id !== of.time_write_id ||
+					i === 29
+				) {
+					if (asset?.id === of.id) asset = found;
+					break;
+				}
+			}
+		} catch (e) {
+			error = errorMessage(e);
+		} finally {
+			timeUndoing = false;
+		}
+	}
+	/** The date set right written in Immich by its button (D-335); the card once it is. */
+	async function writeDate() {
+		const of = asset;
+		if (!of?.date_fixed_writable) return;
+		timeUndoing = true;
+		try {
+			await writeFixedDate(of.id);
+			for (let i = 0; i < 30; i++) {
+				await new Promise((done) => setTimeout(done, 1000));
+				const found = await getAsset(of.id, filter);
+				if (found.time_write_id !== of.time_write_id || i === 29) {
 					if (asset?.id === of.id) asset = found;
 					break;
 				}
@@ -917,6 +943,32 @@
 							})}</em
 						>{/if}</span
 				>
+				{#if asset.date_fixed_from && !asset.partner && !mode.viewing}
+					<!-- The date set right (D-335): in Immich by this button, undone from here. -->
+					<span class="written">
+						{#if asset.time_write_id}
+							{m.photo_date_written()}
+							<button
+								type="button"
+								class="st-btn st-btn--sm"
+								disabled={timeUndoing}
+								onclick={undoTimeWritten}
+							>
+								<Icon name="rotate-ccw" size={14} />{m.photo_time_written_undo()}
+							</button>
+						{:else if asset.date_fixed_writable}
+							<button
+								type="button"
+								class="st-btn st-btn--sm"
+								title={m.photo_date_write_hint({ time: takenAt })}
+								disabled={timeUndoing}
+								onclick={writeDate}
+							>
+								<Icon name="cloud-upload" size={14} />{m.photo_date_write()}
+							</button>
+						{/if}
+					</span>
+				{/if}
 				{#if asset.written_shift_s != null && !asset.partner}
 					<span class="written">
 						{m.photo_time_written({ shift: formatDelta(asset.written_shift_s) })}

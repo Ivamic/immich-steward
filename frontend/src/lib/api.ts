@@ -441,6 +441,8 @@ export interface AssetDetail {
 	date_mark?: DateMark | null;
 	/** Its date set right (D-335): the clock it had before; null: not set. */
 	date_fixed_from?: string | null;
+	/** That date can be written in Immich (to the day or better, a photo, not there yet). */
+	date_fixed_writable?: boolean;
 	/** How exact its location is (D-321); null: exact, or without one. */
 	place_mark?: PlaceMark | null;
 	/** The albums the photo is in; `can_change_photos`: it can be taken out of it here. */
@@ -2209,6 +2211,9 @@ export const getLatestTimeWrite = (camera: string) =>
 		`/api/time-writes/latest?${new URLSearchParams({ camera })}`
 	);
 /** Puts back the dates of a write (a batch), or of one photo of it. */
+/** Queues writing the date set right of a photo in Immich (D-335); undone as a time written. */
+export const writeFixedDate = (id: string) =>
+	request<{ batch_id: string }>('POST', `/api/assets/${id}/date-fixed/write`);
 export const undoTimeWrite = (target: { batch_id?: string; write_id?: string }) =>
 	request<{ batch_id: string | null; queued: number }>('POST', '/api/time-writes/undo', target);
 

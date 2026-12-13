@@ -409,6 +409,14 @@ async def run_time_writes(ctx: JobContext) -> dict[str, Any]:
 
     try:
         async with ctx.immich_factory(settings.immich_url, api_key) as client:
+            if payload.get("action") == "write_fixed":
+                return await time_write.write_fixed(
+                    ctx.db,
+                    client,
+                    account.id,
+                    UUID(payload["batch_id"]),
+                    UUID(payload["asset_id"]),
+                )
             if payload.get("action") == "undo":
                 return await time_write.undo(
                     ctx.db,

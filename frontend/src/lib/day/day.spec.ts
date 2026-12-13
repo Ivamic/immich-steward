@@ -110,6 +110,28 @@ describe('places put on the map and not confirmed yet', () => {
 	});
 });
 
+describe('the steps back of a clock on the scale', () => {
+	it('are one each, two photos at the same time apart', () => {
+		const canon = (day as unknown as Day).photos.find((p) => p.asset_id === 'c1')!;
+		const of = {
+			...(day as unknown as Day),
+			photos: [...day.photos, { ...canon, asset_id: 'c3', time: canon.time }],
+			cuts: ['c1', 'c3'].map((after) => ({
+				owner_id: canon.owner_id,
+				camera: canon.camera,
+				before: 'c2',
+				after,
+				step_s: -600
+			}))
+		} as unknown as Day;
+		const lane = lanes(of, null, new Map(), (c) => c.label).find((l) =>
+			l.key.endsWith('Canon EOS 600D')
+		)!;
+		expect(lane.cuts!.map((c) => c.id)).toEqual(['c1', 'c3']);
+		expect(lane.cuts![0].t).toBe(lane.cuts![1].t);
+	});
+});
+
 describe('the points offered, found again with the drafts', () => {
 	const photos = (day as unknown as Day).photos;
 	const at = (found: ReturnType<typeof suggest>, id: string) =>

@@ -454,7 +454,7 @@
 								>{shiftText(laneDrag.seconds)}</text
 							>
 						{/if}
-						{#each lane.cuts ?? [] as cut (cut.t)}
+						{#each lane.cuts ?? [] as cut (cut.id)}
 							{#if cut.t >= shown.from && cut.t <= shown.to}
 								<path
 									class="cut"

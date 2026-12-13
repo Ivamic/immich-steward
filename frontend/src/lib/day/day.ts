@@ -48,7 +48,8 @@ export interface Lane {
 	badge?: string | null;
 	strokes: Stroke[];
 	/** Where its clock seems set back: before the photo at `t`. */
-	cuts?: { t: number; title: string }[];
+	/** Keyed by the photo after it: two photos may share their time (an edited copy). */
+	cuts?: { id: string; t: number; title: string }[];
 	/** A GPS track (D-329), not a camera: `runs` are the spans it covers, no strokes. */
 	track?: boolean;
 	runs?: { from: number; to: number }[];
@@ -121,7 +122,7 @@ export function lanes(
 			})),
 		cuts: day.cuts
 			.filter((c) => cameraKey(c) === cameraKey(camera) && times.has(c.after))
-			.map((c) => ({ t: times.get(c.after)!, title: cutTitle(c.step_s) }))
+			.map((c) => ({ id: c.after, t: times.get(c.after)!, title: cutTitle(c.step_s) }))
 	}));
 }
 

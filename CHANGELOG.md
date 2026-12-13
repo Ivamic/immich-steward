@@ -7,6 +7,22 @@ between releases.
 
 ## [Unreleased]
 
+## [0.19.1] - 2026-12-14
+
+### Added
+
+- **Coordinates on the Day.** A field under the chosen photo takes the coordinates of a place, typed
+  or pasted: the photo goes there as a place not confirmed yet, and Enter confirms it.
+- **One line for cameras linked together.** Besides the line of each camera, a group of linked
+  cameras gets one wide, pale line through all their photos by time. It is turned on and off in
+  the Links window.
+
+### Fixed
+
+- A place saved on the photo card shows on the Day at once when you come back, not only after the
+  few seconds to cancel are over; the Day loads again once it is written or undone.
+- Long camera names in the Links window no longer run over each other.
+
 ## [0.19.0] - 2026-12-13
 
 The day and its clocks. A new page lays the photos of every camera of a day on one time, so that
@@ -1464,7 +1480,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...HEAD
+[0.19.1]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Ivamic/immich-steward/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/Ivamic/immich-steward/compare/v0.17.0...v0.17.1

@@ -137,26 +137,23 @@
 			<span class="tools">{@render tools()}</span>
 		{/if}
 	</div>
-	{#if timed || from || changed}
-		<div class="notes">
-			{#if timed}
-				<p class="muted">{m.day_clock_timed()}</p>
-			{/if}
-			{#if from}
-				<p class="from">
-					<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}
-					{#if onwhole}
-						<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onwhole}>
-							{m.day_clock_from_whole()}
-						</button>
-					{/if}
-				</p>
-			{/if}
-			{#if changed}
-				<p class="muted">{m.day_clock_trying()}</p>
-			{/if}
-		</div>
-	{/if}
+	<!-- The note of a shift tried keeps its line while none is: the buttons above stay put. -->
+	<div class="notes">
+		{#if timed}
+			<p class="muted">{m.day_clock_timed()}</p>
+		{/if}
+		{#if from}
+			<p class="from">
+				<Icon name="clock" size={14} />{m.day_clock_from({ photo: from })}
+				{#if onwhole}
+					<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onwhole}>
+						{m.day_clock_from_whole()}
+					</button>
+				{/if}
+			</p>
+		{/if}
+		<p class="muted" class:off={!changed} aria-hidden={!changed}>{m.day_clock_trying()}</p>
+	</div>
 	<div class="row">
 		<label class="scope">
 			{m.day_clock_scope()}
@@ -177,11 +174,17 @@
 		>
 			<Icon name="check" size={14} />{m.day_clock_apply()}
 		</button>
-		{#if changed}
-			<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={ondiscard}>
-				{m.day_clock_discard()}
-			</button>
-		{/if}
+		<button
+			type="button"
+			class="st-btn st-btn--sm"
+			class:off={!changed}
+			tabindex={changed ? undefined : -1}
+			aria-hidden={!changed}
+			disabled={busy || !changed}
+			onclick={ondiscard}
+		>
+			{m.day_clock_discard()}
+		</button>
 		{#if onreset}
 			<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={onreset}>
 				<Icon name="rotate-ccw" size={14} />{m.day_clock_reset()}
@@ -254,6 +257,9 @@
 	}
 	.muted {
 		color: var(--color-text-muted);
+	}
+	.off {
+		visibility: hidden;
 	}
 	.error {
 		color: var(--color-danger-text);

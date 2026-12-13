@@ -1601,7 +1601,8 @@
 					{/if}
 				</ClockPanel>
 			{/if}
-			{#each day.cameras.filter((c) => c.carry && trial === null) as camera (cameraKey(camera))}
+			<!-- Kept while a shift is tried (only not offered then): the page does not jump. -->
+			{#each day.cameras.filter((c) => c.carry) as camera (cameraKey(camera))}
 				{@const carry = camera.carry!}
 				<p class="carry" style:--_c={colors.get(cameraKey(camera))}>
 					<span class="swatch"></span>
@@ -1616,13 +1617,13 @@
 					<button
 						type="button"
 						class="st-btn st-btn--sm"
-						disabled={clockBusy}
+						disabled={clockBusy || trial !== null}
 						onclick={() => carryOver(camera)}>{m.day_carry_apply()}</button
 					>
 					<button
 						type="button"
 						class="st-btn st-btn--sm"
-						disabled={clockBusy}
+						disabled={clockBusy || trial !== null}
 						onclick={() => tune(camera, carry.period.shift_s)}>{m.day_carry_try()}</button
 					>
 				</p>

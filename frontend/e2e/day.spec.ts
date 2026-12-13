@@ -56,9 +56,13 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 	const clock = page.getByRole('region', { name: 'Clock of Canon EOS 600D' });
 	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:07');
 
-	await clock.getByRole('button', { name: '+1 min' }).click();
+	// Tried, the buttons stay where they were: clicked again and again without aiming anew.
+	const plus = clock.getByRole('button', { name: '+1 min' });
+	const before = await plus.boundingBox();
+	await plus.click();
 	await expect(clock.getByRole('textbox', { name: 'Shift' })).toHaveValue('-1:06');
-	await expect(clock).toContainText('nothing is saved');
+	await expect(clock.getByText('nothing is saved')).toBeVisible();
+	expect(await plus.boundingBox()).toEqual(before);
 	await expect.poll(() => tried.at(-1)).toEqual(['u-account|-3960|Canon\u001fCanon EOS 600D']);
 
 	// Leaving asks what to do with it.
@@ -83,7 +87,7 @@ test('a shift of a clock is tried on the day, then taken into account', async ({
 				source: 'manual'
 			}
 		]);
-	await expect(clock).not.toContainText('nothing is saved');
+	await expect(clock.getByText('nothing is saved')).toBeHidden();
 });
 
 test('a shift of a clock is set from a photo on', async ({ page }) => {

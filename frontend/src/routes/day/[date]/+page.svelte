@@ -2008,6 +2008,8 @@
 		flex: 1 1 auto;
 		min-height: 4rem;
 		overflow: auto;
+		/* The room of the scroll bar is kept whether it shows or not: the tiles do not jump. */
+		scrollbar-gutter: stable;
 	}
 	.tiles {
 		display: grid;
@@ -2063,7 +2065,8 @@
 	   the clock panel opening under the map leaves it whole (D-332). */
 	@media (min-width: 87.5rem) {
 		.day {
-			grid-template-columns: minmax(0, 1fr) calc(4 * 72px + 3 * var(--space-1) + 14px) 22rem;
+			/* Four tiles and a scroll bar: as wide as 20px on some systems (Chrome on Windows 17px). */
+			grid-template-columns: minmax(0, 1fr) calc(4 * 72px + 3 * var(--space-1) + 20px) 22rem;
 			grid-template-rows: auto auto minmax(0, 1fr) auto;
 			grid-template-areas:
 				'head head head'

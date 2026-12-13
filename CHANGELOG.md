@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-13
+
 The day and its clocks. A new page lays the photos of every camera of a day on one time, so that
 the way of a phone gives a place to the photos of a camera without GPS; the clocks of the cameras
 are lined up there, and the time with the shift can be written to Immich. GPS tracks can be loaded and
@@ -1462,7 +1464,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Ivamic/immich-steward/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/Ivamic/immich-steward/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/Ivamic/immich-steward/compare/v0.16.0...v0.17.0

@@ -48,6 +48,17 @@ def test_full_sync(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     assert stored[uuid.UUID(no_gps)].local_taken_at.isoformat() == "2024-05-01T10:05:00"
 
 
+def test_a_full_page_goes_in_parts(signed_in: TestClient, fake_immich: FakeImmich) -> None:
+    # A page of the search has more values than one query of asyncpg takes (32767).
+    for _ in range(1000):
+        fake_immich.add_asset(exif={"make": "Canon", "model": "EOS 600D"})
+
+    library = sync(signed_in)
+
+    assert library["sync_job"]["status"] == "done"
+    assert library["assets"] == 1000
+
+
 def test_incremental_sync_and_deletions(signed_in: TestClient, fake_immich: FakeImmich) -> None:
     changed = fake_immich.add_asset()
     removed = fake_immich.add_asset()

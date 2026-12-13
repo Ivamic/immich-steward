@@ -229,9 +229,20 @@ async def _images_changed(
     ]
 
 
+# asyncpg takes at most 32767 arguments in one query: the values of a row (some 35) and the
+# literals of the update, each repeated where the zone is (some hundreds), leave room for 500.
+UPSERT_ROWS = 500
+
+
 async def _upsert_assets(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     if not rows:
         return
+    # A page of the search (1000 photos) has more values than one query takes.
+    for chunk in _chunks(rows, UPSERT_ROWS):
+        await _upsert_chunk(db, chunk)
+
+
+async def _upsert_chunk(db: AsyncSession, rows: list[dict[str, Any]]) -> None:
     statement = insert(Asset).values(rows)
     updated: dict[str, Any] = {
         column: statement.excluded[column]

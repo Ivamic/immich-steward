@@ -140,8 +140,10 @@ The **Map** page shows your photos with a location, counted by place on the serv
 places show a photo, and the photos in view are listed beside the map.
 
 **The Day on the map** *(beta)* lays the photos of every camera of one day on one time: the phone
-that recorded where you were draws the way, and the photos of a camera without GPS get a point on it
-by their time, set with a key or by dragging them onto the map. A camera whose clock was off (still
+that recorded where you were draws the way, and the photos of a camera without GPS that went with it
+get a point on it by their time, set with a key or by dragging them onto the map. Who was together
+is linked for the day, so people who walked apart keep to their own ways, and a day partly
+together and partly apart is placed in two steps. A camera whose clock was off (still
 on the time of home, a few minutes fast) is lined up by a shift of its clock, tried at once on the
 map and on a time scale; the time with the shift can be written to Immich by a button, with a look
 first and undo after. A date or a place known only roughly can be marked so, and then misleads no
@@ -151,7 +153,7 @@ other photo; a wrong date can be set right, as exactly as it is known.
 GeoJSON, the Timeline export of the phone and the older Takeout) are read on your server, by the
 device that recorded them, with no point loaded twice. On the Day a track shows as a lane and a line,
 and a photo without a location gets the point of the track at its time; the shift of a camera's
-clock is found from the track itself. The cameras you carried that day can be joined to a device
+clock is found from the track itself. The cameras you carried that day are linked with the track
 for the day. The days of a track open the Day, with the photos still to place. A track whose time
 is off is shifted as the clock of a camera.
 
@@ -214,6 +216,12 @@ time.
   </tr>
   <tr>
     <td colspan="2">The map takes the same filters: here landscape photos without people, and the photos of the area in view beside it.</td>
+  </tr>
+  <tr>
+    <td colspan="2"><img src="docs/images/day.webp" alt="The Day on the map: the ways of three linked cameras over a city on a satellite map, a time scale with a lane per camera and their clock shifts, the photos of the day beside the map, and street-level images matching the chosen photo"></td>
+  </tr>
+  <tr>
+    <td colspan="2">The Day: the photos of every camera of a day on one time. Three cameras that went together are linked, their clocks set three hours back; a photo without GPS gets a point on their way, and street-level images of the spot confirm it.</td>
   </tr>
   <tr>
     <td colspan="2"><img src="docs/images/processing.webp" alt="Status page: the library, three workers (two with a graphics card) and the progress of each of the three modules"></td>

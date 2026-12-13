@@ -851,12 +851,20 @@ test('cameras and a track together for a part of the day, then apart', async ({ 
 		.toEqual({ action: 'join', members: [{ device_id: 'd1' }, canon, phone] });
 	await expect(links.getByRole('region', { name: 'Linked' })).toContainText('OsmAnd~');
 
-	// Later apart: the phone out, then the rest.
-	await links.getByRole('button', { name: 'Take Apple iPhone 15 Pro out of the group' }).click();
+	// Later apart, from the bracket of the group on the scale: the phone out, then the rest.
+	await links.getByRole('button', { name: 'Close' }).first().click();
+	const bracket = page.getByRole('button', { name: 'Linked with the lanes beside it: unlink' });
+	await bracket.click();
+	await page.getByRole('menuitem', { name: 'Take Apple iPhone 15 Pro out of the group' }).click();
 	await expect.poll(() => grouped.at(-1)).toEqual({ action: 'leave', members: [phone] });
-	await links.getByRole('button', { name: 'Unlink all' }).click();
+	await expect(page.getByRole('menu')).toBeHidden();
+	await bracket.click();
+	await page.getByRole('menuitem', { name: 'Unlink all' }).click();
 	await expect
 		.poll(() => grouped.at(-1))
-		.toEqual({ action: 'leave', members: [{ device_id: 'd1' }, canon] });
+		.toEqual({ action: 'leave', members: [canon, { device_id: 'd1' }] });
+	await expect(bracket).toBeHidden();
+	await expect(page.getByRole('heading', { level: 1 })).toContainText('2024');
+	await page.getByRole('button', { name: 'Links', exact: true }).click();
 	await expect(links).toContainText('Nothing is linked today');
 });

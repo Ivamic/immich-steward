@@ -135,10 +135,22 @@
 		return !same(i - 1) ? 'first' : same(i + 1) ? 'mid' : 'last';
 	}
 	// The menu of a group's bracket: where it opens (over the page, the lanes scroll).
-	let menu = $state<{ keys: string[]; x: number; y: number } | null>(null);
+	// The scale is low on the page: in its lower half the menu opens upwards.
+	let menu = $state<{ keys: string[]; x: number; top?: number; bottom?: number } | null>(null);
 	function openMenu(event: MouseEvent, keys: string[]) {
 		const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-		menu = menu ? null : { keys, x: rect.left, y: rect.bottom + 2 };
+		const up = rect.top > window.innerHeight / 2;
+		menu = menu
+			? null
+			: up
+				? { keys, x: rect.left, bottom: window.innerHeight - rect.top + 2 }
+				: { keys, x: rect.left, top: rect.bottom + 2 };
+	}
+	/** These lanes each on their own way; the menu closed after their keys are taken. */
+	function unlinkFrom(keys: string[]) {
+		const chosen = [...keys];
+		menu = null;
+		onunlink?.(chosen);
 	}
 	const laneOf = (key: string) => lanes.find((l) => l.key === key);
 	const anyHidden = $derived(lanes.some((l) => l.hidden));
@@ -594,26 +606,23 @@
 		</div>
 	</div>
 	{#if menu && onunlink}
-		{@const keys = menu.keys}
-		<div class="menu" role="menu" style:left="{menu.x}px" style:top="{menu.y}px">
-			<button
-				type="button"
-				role="menuitem"
-				onclick={() => {
-					menu = null;
-					onunlink(keys);
-				}}><Icon name="unlink" size={14} />{m.day_links_split()}</button
+		<!-- Read while it is open: closed, the menu is null, and so would its lanes be. -->
+		{@const keys = menu?.keys ?? []}
+		<div
+			class="menu"
+			role="menu"
+			style:left="{menu.x}px"
+			style:top={menu.top === undefined ? null : `${menu.top}px`}
+			style:bottom={menu.bottom === undefined ? null : `${menu.bottom}px`}
+		>
+			<button type="button" role="menuitem" onclick={() => unlinkFrom(keys)}
+				><Icon name="unlink" size={14} />{m.day_links_split()}</button
 			>
 			{#each keys as key (key)}
 				{@const lane = laneOf(key)}
 				{#if lane}
-					<button
-						type="button"
-						role="menuitem"
-						onclick={() => {
-							menu = null;
-							onunlink([key]);
-						}}><Icon name="x" size={14} />{m.day_links_remove({ name: lane.label })}</button
+					<button type="button" role="menuitem" onclick={() => unlinkFrom([key])}
+						><Icon name="x" size={14} />{m.day_links_remove({ name: lane.label })}</button
 					>
 				{/if}
 			{/each}

@@ -1562,6 +1562,8 @@
 	"day_links_none": "Heute ist nichts verknüpft: Jede Kamera bleibt bei ihrem eigenen Weg.",
 	"day_links_check_group": "Diese Gruppe zu den markierten hinzufügen",
 	"day_links_remove": "{name} aus der Gruppe nehmen",
+	"day_links_shared": "Eine gemeinsame Linie auf der Karte",
+	"day_links_shared_hint": "Neben der Linie jeder Kamera: eine durch die Fotos aller Kameras einer Gruppe, nach Zeit",
 	"day_links_split": "Alle trennen",
 	"day_links_apart": "Für sich",
 	"day_links_join_checked": "Markierte verknüpfen ({count})",

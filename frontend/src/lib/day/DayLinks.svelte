@@ -21,7 +21,8 @@
 		onchange,
 		onclose,
 		toPlace,
-		onplace
+		onplace,
+		shared = $bindable(true)
 	}: {
 		day: Day;
 		/** The name of a camera of the day (with its owner, a partner's). */
@@ -34,6 +35,8 @@
 		toPlace: (trackId: string, camera: string) => number;
 		/** Those points as pins not confirmed yet. */
 		onplace: (trackId: string, camera: string) => void;
+		/** The linked cameras also as one line on the map, through all their photos. */
+		shared?: boolean;
 	} = $props();
 
 	const all = $derived(members(day, label));
@@ -171,6 +174,10 @@
 					</li>
 				{/each}
 			</ul>
+			<label class="st-check st-check--sm shared" title={m.day_links_shared_hint()}>
+				<input type="checkbox" bind:checked={shared} />
+				{m.day_links_shared()}
+			</label>
 		{:else}
 			<p class="muted">{m.day_links_none()}</p>
 		{/if}
@@ -262,6 +269,9 @@
 <style>
 	section + section {
 		margin-top: var(--space-4);
+	}
+	.shared {
+		margin-top: var(--space-2);
 	}
 	h3 {
 		margin: 0 0 var(--space-2);

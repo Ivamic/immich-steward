@@ -29,6 +29,8 @@ export interface MapWay {
 	points: WayPoint[];
 	/** A GPS track (D-329): a thinner line, under the ways of the photos. */
 	track?: boolean;
+	/** The way of cameras that were together (D-337): wide and pale, under the others. */
+	shared?: boolean;
 }
 
 export interface WayPoint {

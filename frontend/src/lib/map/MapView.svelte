@@ -639,10 +639,20 @@
 			filter: ['!=', ['get', 'draft'], true],
 			paint: {
 				'line-color': ['get', 'color'],
-				// A GPS track (D-329): thinner than the ways of the photos.
-				'line-width': ['case', ['get', 'track'], 2, 3],
+				// A GPS track (D-329): thinner than the ways of the photos; the way of cameras
+				// together (D-337): wide and pale, under them.
+				'line-width': ['case', ['get', 'shared'], 9, ['get', 'track'], 2, 3],
 				// To and from a photo of another day: pale, where the day starts and ends shows.
-				'line-opacity': ['case', ['get', 'overlap'], 0.3, ['get', 'track'], 0.7, 0.8]
+				'line-opacity': [
+					'case',
+					['get', 'shared'],
+					['case', ['get', 'overlap'], 0.12, 0.3],
+					['get', 'overlap'],
+					0.3,
+					['get', 'track'],
+					0.7,
+					0.8
+				]
 			}
 		});
 		// The parts through places not confirmed yet: dashed.
@@ -690,7 +700,8 @@
 					color: way.color,
 					draft: run.draft,
 					overlap: run.overlap,
-					track: way.track ?? false
+					track: way.track ?? false,
+					shared: way.shared ?? false
 				}
 			}))
 		);

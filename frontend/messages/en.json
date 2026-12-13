@@ -1562,6 +1562,8 @@
 	"day_links_none": "Nothing is linked today: each camera keeps to its own way.",
 	"day_links_check_group": "Add this group to those checked",
 	"day_links_remove": "Take {name} out of the group",
+	"day_links_shared": "One line on the map for the linked",
+	"day_links_shared_hint": "Besides the line of each camera: one through the photos of all the cameras of a group, by time",
 	"day_links_split": "Unlink all",
 	"day_links_apart": "On their own",
 	"day_links_join_checked": "Link the checked ({count})",

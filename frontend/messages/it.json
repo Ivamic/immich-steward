@@ -1562,6 +1562,8 @@
 	"day_links_none": "Oggi nulla è collegato: ogni fotocamera segue il proprio percorso.",
 	"day_links_check_group": "Aggiungi questo gruppo a quelli spuntati",
 	"day_links_remove": "Togli {name} dal gruppo",
+	"day_links_shared": "Una linea comune sulla mappa",
+	"day_links_shared_hint": "Oltre alla linea di ogni fotocamera: una attraverso le foto di tutte le fotocamere di un gruppo, per ora",
 	"day_links_split": "Scollega tutto",
 	"day_links_apart": "Da soli",
 	"day_links_join_checked": "Collega gli spuntati ({count})",

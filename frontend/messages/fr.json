@@ -1562,6 +1562,8 @@
 	"day_links_none": "Rien n’est lié aujourd’hui : chaque appareil suit son propre chemin.",
 	"day_links_check_group": "Ajouter ce groupe à ceux cochés",
 	"day_links_remove": "Retirer {name} du groupe",
+	"day_links_shared": "Une ligne commune sur la carte",
+	"day_links_shared_hint": "En plus de la ligne de chaque appareil : une à travers les photos de tous les appareils d’un groupe, par heure",
 	"day_links_split": "Tout délier",
 	"day_links_apart": "Seuls",
 	"day_links_join_checked": "Lier ceux cochés ({count})",

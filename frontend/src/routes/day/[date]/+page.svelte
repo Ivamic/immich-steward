@@ -30,7 +30,7 @@
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
 	import DayLinks from '#lib/day/DayLinks.svelte';
-	import { laneGroups, members } from '#lib/day/links.js';
+	import { laneGroups, members, sharedWays } from '#lib/day/links.js';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
@@ -546,9 +546,33 @@
 			];
 		})
 	);
+	// The way of the linked cameras as one line too (D-337); kept by the browser.
+	const SHARED_WAY_KEY = 'steward.day-shared-way';
+	let sharedWay = $state(
+		typeof localStorage === 'undefined' || localStorage.getItem(SHARED_WAY_KEY) !== 'off'
+	);
+	$effect(() => {
+		try {
+			localStorage.setItem(SHARED_WAY_KEY, sharedWay ? 'on' : 'off');
+		} catch {
+			// Not kept: for the page.
+		}
+	});
+	const sharedColor = $derived.by(() => {
+		void theme.resolved;
+		return resolvedColor('var(--color-text)');
+	});
+
 	const ways = $derived<MapWay[]>(
 		day
 			? [
+					// Under all: the way of the cameras together.
+					...(sharedWay ? sharedWays(day, draftPoints) : []).map((way) => ({
+						id: way.key,
+						color: sharedColor,
+						points: way.points,
+						shared: true
+					})),
 					// The tracks first: under the ways of the photos (D-329).
 					...trackWays(day).map((way) => ({
 						id: way.key,
@@ -1762,6 +1786,7 @@
 		disabled={clockBusy}
 		onchange={load}
 		onclose={() => (linking = false)}
+		bind:shared={sharedWay}
 		toPlace={(trackId, camera) => trackOffers(trackId, camera).length}
 		onplace={(trackId, camera) => {
 			placeByTrack(trackId, camera);

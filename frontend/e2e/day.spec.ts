@@ -850,6 +850,13 @@ test('cameras and a track together for a part of the day, then apart', async ({ 
 		.poll(() => grouped.at(-1))
 		.toEqual({ action: 'join', members: [{ device_id: 'd1' }, canon, phone] });
 	await expect(links.getByRole('region', { name: 'Linked' })).toContainText('OsmAnd~');
+	// Their one line on the map: on, turned off, and so it stays.
+	const shared = links.getByRole('checkbox', { name: 'One line on the map for the linked' });
+	await expect(shared).toBeChecked();
+	await shared.uncheck();
+	await expect
+		.poll(() => page.evaluate(() => localStorage.getItem('steward.day-shared-way')))
+		.toBe('off');
 
 	// Later apart, from the bracket of the group on the scale: the phone out, then the rest.
 	await links.getByRole('button', { name: 'Close' }).first().click();

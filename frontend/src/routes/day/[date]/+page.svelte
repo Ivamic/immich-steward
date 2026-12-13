@@ -33,6 +33,7 @@
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
 	import TrackFit from '#lib/day/TrackFit.svelte';
 	import TrackLinks from '#lib/day/TrackLinks.svelte';
+	import WayLinks from '#lib/day/WayLinks.svelte';
 	import PhotoTime from '#lib/day/PhotoTime.svelte';
 	import {
 		displayedModules,
@@ -1615,6 +1616,24 @@
 						onclick={() => tune(camera, carry.period.shift_s)}>{m.day_carry_try()}</button
 					>
 				</p>
+			{/each}
+			<!-- The ways of the cameras (D-336): which of the account's cameras went along each. -->
+			{#each day.ways ?? [] as way (cameraKey(way))}
+				{@const camera = camerasByKey.get(cameraKey(way))}
+				{@const along = camera
+					? ownCameras.filter((c) => partnerOf(camera) || c.camera !== way.camera)
+					: []}
+				{#if camera && along.length}
+					<WayLinks
+						day={day.day}
+						{way}
+						label={cameraLabel(camera)}
+						cameras={along}
+						color={colors.get(cameraKey(way)) ?? 'currentColor'}
+						disabled={clockBusy}
+						onchange={load}
+					/>
+				{/if}
 			{/each}
 			{#each day.tracks ?? [] as track (track.device_id)}
 				<TrackLinks

@@ -16,6 +16,7 @@ export function errorMessage(error: unknown): string {
 		case 'invalid_request':
 		case 'date_fixed_needs_precision':
 		case 'date_fixed_needs_date':
+		case 'day_way_own':
 			return m.error_invalid_request();
 		case 'track_file_unknown':
 			return m.error_track_file_unknown();

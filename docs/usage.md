@@ -585,6 +585,13 @@ camera without GPS, a partner's phone) did not. It opens from the menu **Day** (
 with a photo without a location), from the route icon beside a day of the gallery, and from the
 card of a photo.
 
+**Whose way.** A photo without a location follows the way of its own camera. To set it on the
+way of another camera (your phone, a partner's phone, a camera with GPS), check its camera in the
+row **Along the way of …** under the time scale: for that day only, as people with cameras often
+walk apart and meet again. A camera whose photos with a location already lie on a way is marked
+**seems so** there. A camera without photos with a location of its own, joined to no way and no
+track, gets no point offered: check whom it went with, or click on the map.
+
 The arrows beside the date go to the day before and after with photos; with **Shift** (or the
 double arrows), to the days with photos without a location. The calendar beside the date shows
 the days with photos only, a dot on those with photos to place. Both count the photos as the Day
@@ -753,8 +760,8 @@ thin line on the map, broken where it has none for more than five minutes. A pho
 location of a camera joined to it is offered the point of the track at its time: the clock of its camera with its shift,
 in the time zone of the day. The chosen photo then says "On the track …", and **Set here** saves
 that point; once the clock of the camera changes, the photo is offered to be set again, as one
-set on the way. A photo that is outside every track is offered a point on the way of the photos
-as before. When no photo of the day knows its time zone, the Day guesses the zone of the tracks
+set on the way. A photo that is outside every track is offered a point on the way of its camera,
+or of a camera it went along, as before. When no photo of the day knows its time zone, the Day guesses the zone of the tracks
 from their longitude and says so: set the clock of a camera by the track, then the guess no longer
 matters.
 

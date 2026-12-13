@@ -2017,6 +2017,16 @@ export interface DayTrackPoint {
 }
 
 /** The way of a track device over the day (D-329). */
+/** The way of a camera over the day, through its photos with a location of their own (D-336). */
+export interface DayWay {
+	owner_id: string;
+	camera: string;
+	/** The account's own cameras that went along it that day: their photos are set on it. */
+	cameras: string[];
+	/** Of the others, those whose photos with a location lie on it already. */
+	likely: string[];
+}
+
 export interface DayTrack {
 	device_id: string;
 	name: string;
@@ -2085,6 +2095,10 @@ export interface Day {
 	/** The tracks of the account over the day (D-329), laid on its time with this offset from
 	 * UTC (`track_offset_rough`: told only by the longitude). An older core: absent. */
 	tracks?: DayTrack[];
+	/** The ways of the cameras with the account's cameras that went along each (D-336): a photo
+	 * without a location is set on the way of its own camera and of those only. An older core:
+	 * absent. */
+	ways?: DayWay[];
 	track_offset_s?: number | null;
 	track_offset_rough?: boolean;
 }
@@ -2330,6 +2344,19 @@ export const unlinkTrackCamera = (id: string, camera: string, day: string) =>
 		'DELETE',
 		`/api/tracks/devices/${id}/cameras?${new URLSearchParams({ camera, day })}`
 	);
+/** A camera of the account went along the way of another camera that day, or not (D-336). */
+export const setWayAlong = (
+	day: string,
+	way: { owner_id: string; camera: string },
+	camera: string,
+	on: boolean
+) =>
+	request<void>('PUT', `/api/day/${day}/ways`, {
+		owner_id: way.owner_id,
+		way_camera: way.camera,
+		camera,
+		on
+	});
 /** A file goes to another device (or a new one of this name) with its points. */
 export const moveTrackFile = (id: string, to: { device_id?: string; name?: string }) =>
 	request<{ device_id: string }>('POST', `/api/tracks/files/${id}/move`, to);

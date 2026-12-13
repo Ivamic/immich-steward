@@ -785,3 +785,34 @@ test('own photos near the pin of the chosen photo are on the Day too, one picked
 	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
 	await expect(chosen).toContainText('Put on the map, not confirmed yet.');
 });
+
+test('a camera goes along the way of another camera only when checked', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const along: object[] = [];
+	const phoneWay = {
+		owner_id: 'u-account',
+		camera: 'Apple\u001fiPhone 15 Pro',
+		cameras: [],
+		likely: ['Canon\u001fCanon EOS 600D']
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': { ...day, ways: [phoneWay] } }, along }
+	});
+	await page.goto('/day/2024-05-14');
+
+	// D-336: people walk apart; a camera keeps to its own way unless it went along another.
+	const joining = page.getByRole('group', { name: 'Along the way of Apple iPhone 15 Pro:' });
+	await expect(joining.getByText('seems so')).toHaveCount(1);
+	await expect(joining.getByRole('checkbox')).toHaveCount(1);
+	await joining.getByRole('checkbox', { name: /Canon EOS 600D/ }).check();
+	await expect
+		.poll(() => along)
+		.toEqual([
+			{
+				owner_id: 'u-account',
+				way_camera: 'Apple\u001fiPhone 15 Pro',
+				camera: 'Canon\u001fCanon EOS 600D',
+				on: true
+			}
+		]);
+});

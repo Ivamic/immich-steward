@@ -251,6 +251,8 @@ export async function fakeCore(
 			located?: object[];
 			/** The shift of a clock found by a track (D-329), for any camera. */
 			fit?: object | null;
+			/** The cameras set to go along the way of another camera, or not (D-336), as sent. */
+			along?: object[];
 		};
 		/** The GPS tracks (D-329): as listed, what a file loaded gives, and the changes sent. */
 		tracks?: {
@@ -298,6 +300,10 @@ export async function fakeCore(
 			return json(route, nearbyCompared ? nearby.compared : nearby.found);
 		}
 		if (days && path === '/api/day') return json(route, { day: days.latest });
+		if (days && method === 'PUT' && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/ways$/.test(path)) {
+			days.along?.push(JSON.parse(route.request().postData() ?? '{}'));
+			return route.fulfill({ status: 204 });
+		}
 		if (days && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/fit$/.test(path))
 			return json(route, { fit: days.fit ?? null });
 		if (tracks && path === '/api/tracks')

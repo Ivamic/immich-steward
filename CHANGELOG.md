@@ -114,6 +114,10 @@ give a place at the time of a photo. Your own photos near a point join the match
   own, or whose date was changed in Immich, are left as they are. Photos Immich moved before are
   listed under **Status → Times moved by Immich**, with **Fix in Immich** to put their clocks back
   the same way.
+- **Each camera on its own way on the Day:** a photo without a location follows the way of its
+  own camera; checked under the time scale (**Along the way of …**, for the day), also the way of
+  another camera of yours or of a partner. People with cameras walk apart and meet again; a camera
+  whose photos already lie on a way is marked **seems so**.
 - **Street-level images and your photos nearby on the Day:** the column of the chosen photo has
   the strips of the card, around its pin; one picked puts the photo there as a draft. The map of a
   day opens on its tracks too, so a day without a photo with a location shows where it went.

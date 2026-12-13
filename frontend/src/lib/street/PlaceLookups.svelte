@@ -98,6 +98,7 @@
 <style>
 	.switch {
 		display: inline-flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: var(--space-1);
 	}

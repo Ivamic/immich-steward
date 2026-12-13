@@ -684,3 +684,52 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 		.poll(() => located, { timeout: 15_000 })
 		.toEqual([{ id: 'c1', latitude: 38.714, longitude: -9.141, via: 'day_track' }]);
 });
+
+test('own photos near the pin of the chosen photo are on the Day too, one picked a draft', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const shot = {
+		asset_id: 'near-1',
+		file_name: 'NEAR.JPG',
+		latitude: 38.71,
+		longitude: -9.14,
+		distance_m: 40,
+		similarity: 0.6,
+		local_taken_at: '2024-05-01T10:00:00',
+		version: null,
+		estimated: false,
+		partner: null,
+		details: null,
+		masked: false,
+		confirmed: false,
+		recheck: false,
+		alike: true,
+		lines: []
+	};
+	const found = {
+		status: 'none',
+		error_code: null,
+		workers: 1,
+		radius_m: 250,
+		total: 1,
+		left: 0,
+		photos: [shot]
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day } },
+		nearby: { found, compared: found }
+	});
+	await page.goto('/day/2024-05-14');
+
+	await page.getByTitle('IMG_0050.JPG · 10:00').first().click();
+	const chosen = page.getByRole('region', { name: 'IMG_0050.JPG' });
+	await expect(chosen.getByRole('button', { name: 'Your photos nearby' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	await chosen.locator('.st-strip-shot').first().click();
+	await page.getByRole('dialog').getByRole('button', { name: 'Put the point here' }).click();
+	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
+	await expect(chosen).toContainText('Put on the map, not confirmed yet.');
+});

@@ -73,9 +73,16 @@
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import PlacePrecision from '#lib/gallery/PlacePrecision.svelte';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
+	import PlaceLookups from '#lib/street/PlaceLookups.svelte';
 	import { hintsOf } from '#lib/gallery/tile.js';
 	import MapView from '#lib/map/MapView.svelte';
-	import { pinElement, type MapDot, type MapRing, type MapWay } from '#lib/map/markers.js';
+	import {
+		pinElement,
+		type MapDot,
+		type MapRing,
+		type MapWay,
+		type StreetMark
+	} from '#lib/map/markers.js';
 	import { resolvedColor } from '#lib/map/modulePalette.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -109,6 +116,9 @@
 	let error = $state<string | null>(null);
 	let mapConfig = $state<MapConfig | null>(null);
 	let mapView = $state<MapView>();
+	/** The street-level image or nearby photo picked for the chosen photo, and what the map shows of them. */
+	let streetActive = $state<string | null>(null);
+	let streetMarks = $state<StreetMark[]>([]);
 	let chosen = $state<string | null>(null);
 	// Places set on the map and not confirmed yet, by photo: written only when confirmed.
 	// `via`: put there by a track (D-329), saved so; a draft moved by hand is the user's own.
@@ -1152,6 +1162,8 @@
 					{rings}
 					onring={choose}
 					pickBesideDots
+					streets={streetMarks}
+					onstreet={(key) => (streetActive = key)}
 					onview={() => fit()}
 				/>
 			{/if}
@@ -1487,6 +1499,23 @@
 								</button>
 							{/if}
 						</div>
+						{#if photo.partner === null}
+							<!-- Street-level images and the account's own photos near the pin, as in the
+							     card: one picked is a draft there. -->
+							<div class="lookups">
+								<PlaceLookups
+									assetId={photo.asset_id}
+									point={pin}
+									photo={thumbnailUrl(photo.asset_id, 'preview', 0, photo.version)}
+									bind:active={streetActive}
+									bind:marks={streetMarks}
+									onpick={(point) => {
+										draft(photo.asset_id, point);
+										mapView?.flyTo(point);
+									}}
+								/>
+							</div>
+						{/if}
 					</section>
 				{:else}
 					<!-- On a wide screen the column of the chosen photo stays: it says what to do. -->
@@ -1997,6 +2026,10 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
+	}
+	.lookups {
+		margin-top: var(--space-3);
+		min-width: 0;
 	}
 	.spare {
 		display: none;

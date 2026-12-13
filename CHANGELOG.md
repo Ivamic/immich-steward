@@ -61,7 +61,9 @@ give a place at the time of a photo. Your own photos near a point join the match
   shift of its camera's clock), set by hand as always and offered again once the clocks change.
   **By the track** in the clock panel of a camera finds the shift that lays its photos with a
   location on a track, and tries it when asked. The card suggests the point of a track as a
-  module of its own (**GPS track**). The tracks go into the backups.
+  module of its own (**GPS track**). The tracks go into the backups. A track whose time is off (a
+  zone taken wrong, a clock off) is shifted as the clock of a camera: **Time shift** in the row of
+  a file and in the row of the track on the Day moves its points at once.
 - **Camera clocks:** how far off the clock of a camera is, tried on the Day at once and taken
   into account for the day, the journey, from the day on or always; set by buttons (by the hour,
   ten minutes or a minute), typed, by the real time of a photo typed in (the shift follows, and
@@ -83,7 +85,10 @@ give a place at the time of a photo. Your own photos near a point join the match
 - **The date of a photo** can be marked wrong, or approximate to the day, the month or the year
   (the calendar button beside the date in the card; **Mark the date** for the chosen photos; a
   filter of the gallery). Such a photo is no neighbor in time of another; on the Day, one right
-  to the day is shown apart, at no time of it. Kept in Steward only.
+  to the day is shown apart, at no time of it. Kept in Steward only. **Set right** gives the date
+  it was really taken, exactly, to the hour, the day, the month or the year: the gallery, the Day
+  and Nearby in time take it, without the shift of its camera's clock, and the sync keeps it. Set
+  to the day or better, **Write the date to Immich** in the card writes it there too, and undoes it.
 - **Place precision:** a place can be marked right only to the district, the city, the region
   or the country, when it is saved (beside **Save** in the card, in the place of the chosen
   photos, beside **Place here** on the Day) or later (the card; **Place precision** for the
@@ -108,6 +113,9 @@ give a place at the time of a photo. Your own photos near a point join the match
   own, or whose date was changed in Immich, are left as they are. Photos Immich moved before are
   listed under **Status → Times moved by Immich**, with **Fix in Immich** to put their clocks back
   the same way.
+- **Street-level images and your photos nearby on the Day:** the column of the chosen photo has
+  the strips of the card, around its pin; one picked puts the photo there as a draft. The map of a
+  day opens on its tracks too, so a day without a photo with a location shows where it went.
 - **The suggestions of a photo on the Day:** a photo chosen without a location shows its strong
   suggestions under it (as the card has them, the weak left out), numbered as their markers on
   the map, each with how far it is from the ways of the cameras that day and the photo it rests

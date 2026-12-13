@@ -513,7 +513,14 @@ photo says the shift and can undo it alone.
 **The date of a photo** can be marked: the calendar button beside the date opens **Date of the
 photo**, with **As recorded**, **Wrong**, or **Approximate** to the day, the month or the year. A
 photo with such a date is no neighbor in time of others (its time would lead them astray), and
-the Day shows it apart. **The precision of the place** is chosen beside **Save location** (**Exact**,
+the Day shows it apart. **Set right** gives the date it was really taken (a scan, a camera whose
+clock was reset), **Exact** or to the hour, the day, the month or the year: the photo then lies on
+that date in the gallery and on the Day, without the shift of its camera's clock, and the sync
+keeps it whatever Immich has; set to the day, month or year, it keeps its time of day. Set exactly,
+it is a neighbor in time again. The card says the date was set right and what the clock showed;
+set back to **As recorded**, it has its clock again. Set to the day or better, **Write the date to
+Immich** in the card writes it there as the time of the place (nothing goes by itself), and
+**Undo** puts back what Immich had; Steward keeps the date set right either way. **The precision of the place** is chosen beside **Save location** (**Exact**,
 **To the district**, **To the city**, **To the region**, **To the country**), and changed later under
 **⋯ → Place precision**. An approximate place is no reference for similar photos or your own
 photos nearby; for neighbors in time it counts with a circle of its size (about 2 km for a
@@ -602,7 +609,11 @@ lays them: with the shifts of the clocks, without the cameras you hid.
 A chosen photo shows its time by the clock of its camera and on the time of the day, the point
 offered on the way ("On the way between … and …"), and its suggestions, as the card has them but
 the weak ones left out, each with how far it is from the ways of the day. On a wide screen the
-chosen photo has a column of its own.
+chosen photo has a column of its own. Under it are the strips of the card: **Street-level
+images** and **Your photos nearby** around its pin (the point offered, or a draft); one picked
+puts the photo there as a draft. A photo whose date was set right shows its time with no clock of
+a camera. The map opens on the photos with a location, the points offered and the tracks of the
+day.
 
 ### Placing photos
 
@@ -754,6 +765,13 @@ fits almost as well. **Try** tries that shift like one typed in: nothing is save
 into account**. This is the quickest way to set the clock of a camera without GPS: take a few
 photos with a phone that records where it is (or set two or three places by hand), load the
 track, and let the track tell the shift.
+
+**The time of a track.** A logger keeps the time of the satellites, but a file can still be off: a
+format without a zone read in the wrong one, a device whose clock was set by hand. **Time shift**
+in the row of the track (one per file of the day) and in the row of a file on the Tracks page
+shifts all the points of the file, typed as the shift of a camera's clock (`+1:00`, `-0:30`,
+`+2d 3:00`). The points move at once; a point landing on a second the device already has from
+another file is left out, and the page says how many.
 
 ## Albums
 

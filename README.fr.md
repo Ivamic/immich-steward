@@ -160,7 +160,8 @@ carte. Un appareil dont l'horloge était fausse (restée à l'heure de chez soi,
 minutes) est recalé par un décalage de son horloge, essayé aussitôt sur la carte et sur une échelle
 du temps ; l'heure avec le décalage peut être écrite dans Immich d'un bouton, avec un aperçu avant
 et une annulation après. Une date ou un lieu connus seulement à peu près peuvent être marqués comme
-tels, et n'induisent plus aucune autre photo en erreur.
+tels, et n'induisent plus aucune autre photo en erreur ; une date fausse peut être corrigée, aussi
+précisément qu'on la connaît.
 
 **Traces GPS** *(bêta)* : les fichiers d'un enregistreur, d'une montre, d'une appli de téléphone ou de
 Google Timeline (GPX, TCX, KML, GeoJSON, l'export Timeline du téléphone et l'ancien Takeout) sont lus
@@ -168,7 +169,8 @@ sur votre serveur, par l'appareil qui les a enregistrés, sans aucun point en do
 une trace apparaît comme une piste et une ligne, et une photo sans lieu reçoit le point de la trace à
 son heure ; le décalage de l'horloge d'un appareil photo se déduit de la trace elle-même. Les
 appareils photo emportés un jour peuvent être joints à l'appareil pour ce jour-là. Les jours d'une
-trace ouvrent la journée, avec les photos encore à placer.
+trace ouvrent la journée, avec les photos encore à placer. Une trace à l'heure fausse se décale
+comme l'horloge d'un appareil photo.
 
 **Vos photos à proximité** *(bêta)* : vos propres photos avec un lieu près d'un point sont comparées
 à la photo détail par détail sur un worker, si bien qu'une prise du même endroit d'un autre côté ou

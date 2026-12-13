@@ -153,7 +153,8 @@ fotocamera con l'orologio sbagliato (rimasto sull'ora di casa, avanti di qualche
 con uno spostamento del suo orologio, provato subito sulla mappa e su una scala del tempo; l'ora con
 lo spostamento si può scrivere in Immich con un pulsante, con un'anteprima prima e l'annullamento
 dopo. Una data o un luogo noti solo a grandi linee si possono segnare così, e allora non traggono
-più in inganno nessun'altra foto.
+più in inganno nessun'altra foto; una data sbagliata si può correggere, con la precisione con cui
+è nota.
 
 **Tracce GPS** *(beta)*: i file di un logger, di un orologio, di un'app del telefono o di Google
 Timeline (GPX, TCX, KML, GeoJSON, l'esportazione Timeline del telefono e il vecchio Takeout) vengono
@@ -161,7 +162,8 @@ letti sul tuo server, per il dispositivo che li ha registrati, senza alcun punto
 giornata una traccia appare come una corsia e una linea, e una foto senza posizione riceve il punto
 della traccia alla sua ora; lo spostamento dell'orologio di una fotocamera si ricava dalla traccia
 stessa. Le fotocamere portate con sé in un giorno si possono collegare al dispositivo per quel giorno. I
-giorni di una traccia aprono la giornata, con le foto ancora da collocare.
+giorni di una traccia aprono la giornata, con le foto ancora da collocare. Una traccia con l'ora
+sbagliata si sposta come l'orologio di una fotocamera.
 
 **Le tue foto vicine** *(beta)*: le tue foto con una posizione vicino a un punto vengono confrontate
 con la foto dettaglio per dettaglio su un worker, così uno scatto dello stesso posto da un altro

@@ -158,7 +158,8 @@ Karte. Eine Kamera mit falsch gehender Uhr (noch auf der Zeit von zu Hause, ein 
 wird mit einer Verschiebung ihrer Uhr ausgerichtet, sofort auf der Karte und auf einer Zeitleiste
 ausprobiert; die Zeit mit der Verschiebung lässt sich per Knopf in Immich schreiben, mit Vorschau
 vorher und Rückgängig danach. Ein nur ungefähr bekanntes Datum oder ein ungefährer Ort lässt sich
-so markieren und führt dann kein anderes Foto mehr in die Irre.
+so markieren und führt dann kein anderes Foto mehr in die Irre; ein falsches Datum lässt sich
+korrigieren, so genau es bekannt ist.
 
 **GPS-Tracks** *(Beta)*: Dateien eines Loggers, einer Uhr, einer Handy-App oder von Google Timeline
 (GPX, TCX, KML, GeoJSON, der Timeline-Export des Telefons und das ältere Takeout) werden auf deinem
@@ -166,7 +167,8 @@ Server gelesen, nach dem Gerät, das sie aufgezeichnet hat, ohne einen Punkt dop
 erscheint ein Track als Spur und Linie, und ein Foto ohne Ort bekommt den Punkt des Tracks zu seiner
 Zeit; die Verschiebung der Uhr einer Kamera wird aus dem Track selbst gefunden. Die an einem Tag
 mitgenommenen Kameras lassen sich dem Gerät für diesen Tag zuordnen. Die Tage eines Tracks öffnen den
-Tag, mit den Fotos, die noch einen Ort brauchen.
+Tag, mit den Fotos, die noch einen Ort brauchen. Ein Track mit falscher Zeit wird wie die Uhr einer
+Kamera verschoben.
 
 **Deine Fotos in der Nähe** *(Beta)*: deine eigenen Fotos mit Standort nahe einem Punkt werden auf
 einem Worker Detail für Detail mit dem Foto verglichen, sodass eine Aufnahme derselben Stelle von

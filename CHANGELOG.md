@@ -7,6 +7,11 @@ between releases.
 
 ## [Unreleased]
 
+The day and its clocks. A new page lays the photos of every camera of a day on one time, so that
+the way of a phone gives a place to the photos of a camera without GPS; the clocks of the cameras
+are lined up there, and the time with the shift can be written to Immich. GPS tracks can be loaded and
+give a place at the time of a photo. Your own photos near a point join the matching of details.
+
 ### Added
 
 - **Your photos nearby** (*beta*), a tab beside the street-level images under the map of the

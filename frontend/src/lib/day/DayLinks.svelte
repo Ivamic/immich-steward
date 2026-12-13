@@ -98,7 +98,7 @@
 {#snippet name(one: Member)}
 	<span class="member" style:--_c={colors.get(one.key) ?? 'currentColor'}>
 		{#if one.track}<Icon name="route" size={12} />{:else}<span class="swatch"></span>{/if}
-		<span class="member-name">{one.label}</span>
+		<span class="member-name" title={one.label}>{one.label}</span>
 	</span>
 {/snippet}
 
@@ -361,6 +361,15 @@
 		grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
 		gap: var(--space-1) var(--space-3);
 		font-size: var(--text-sm);
+	}
+	/* A long name wraps in its own column, never over the next one. */
+	.apart li,
+	.apart label {
+		min-width: 0;
+	}
+	.apart .member-name {
+		white-space: normal;
+		overflow-wrap: anywhere;
 	}
 	.join {
 		display: flex;

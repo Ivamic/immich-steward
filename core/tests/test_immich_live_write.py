@@ -105,6 +105,7 @@ def test_a_location_moves_a_photo_without_a_zone() -> None:
                 moved = after.exif_info
                 assert moved is not None and moved.time_zone == "Europe/Rome"
                 assert moved.date_time_original == exif.date_time_original
+                assert moved.date_time_original is not None
                 assert camera_clock.naive_utc(moved.date_time_original) == clock
                 # Rome is an hour ahead of UTC in winter, two in summer.
                 shift = after.local_date_time.replace(tzinfo=None) - clock

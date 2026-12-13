@@ -6,6 +6,7 @@ Revises: 0055
 Create Date: 2026-12-11
 """
 
+import uuid
 from collections.abc import Sequence
 
 import sqlalchemy as sa
@@ -18,7 +19,7 @@ branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
 
-def _account() -> sa.Column[object]:
+def _account() -> sa.Column[uuid.UUID]:
     return sa.Column(
         "account_id",
         UUID(as_uuid=True),
@@ -27,7 +28,7 @@ def _account() -> sa.Column[object]:
     )
 
 
-def _device(primary: bool = False) -> sa.Column[object]:
+def _device(primary: bool = False) -> sa.Column[uuid.UUID]:
     return sa.Column(
         "device_id",
         UUID(as_uuid=True),

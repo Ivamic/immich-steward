@@ -26,7 +26,7 @@
 		type NeighborEvidence,
 		type TriedShift
 	} from '#lib/api.js';
-	import type { LatLon } from '#lib/coords.js';
+	import { formatCoordinates, parseCoordinates, type LatLon } from '#lib/coords.js';
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
 	import DayLinks from '#lib/day/DayLinks.svelte';
@@ -178,6 +178,9 @@
 		getDay(which, false, trial ? [trial] : [], hidden)
 			.then((found) => {
 				if (token !== asked) return;
+				// Places saved a moment ago (here or on the card) and not sent yet: as they will be.
+				const waiting = saves.pendingPoints;
+				if (waiting.length) setPlaces(found, new Map(waiting.map((w) => [w.assetId, w])));
 				stashPhotos(stash, found);
 				loaded = found;
 			})
@@ -199,6 +202,14 @@
 		trial = null;
 		// The day itself, not the shift tried, starts it again.
 		untrack(load);
+	});
+
+	// A place written (or undone) in Immich, from here or from the card: the day again.
+	$effect(() => {
+		const changed = saves.changed;
+		if (!changed || !untrack(() => byId.has(changed.assetId) || changed.assetId === '')) return;
+		const timer = setTimeout(load, 300);
+		return () => clearTimeout(timer);
 	});
 
 	// A shift tried, or cameras hidden or shown: the day again, a moment after the last click.
@@ -813,7 +824,6 @@
 		places: { id: string; point: LatLon; mark: PlaceMark | null; via?: LocationVia }[]
 	) {
 		if (!loaded || !places.length) return;
-		const by = new Map(places.map((p) => [p.id, p]));
 		for (const { id, point, mark, via } of places) {
 			const of = byId.get(id);
 			if (!of || of.partner !== null) continue;
@@ -821,6 +831,15 @@
 			placedHere.add(id);
 			lastPlaced = { id, name: of.file_name, point, mark };
 		}
+		setPlaces(loaded, new Map(places.map((p) => [p.id, p])));
+		stashPhotos(stash, loaded);
+	}
+
+	/** The day with these places set, as they will be once sent. */
+	function setPlaces(
+		of: Day,
+		by: Map<string, { point: LatLon; mark?: PlaceMark | null; via?: LocationVia | null }>
+	) {
 		const set = (p: DayPhoto): DayPhoto => {
 			const at = by.get(p.asset_id);
 			return at
@@ -830,15 +849,34 @@
 						longitude: at.point.lon,
 						place: 'steward',
 						place_source: at.via ?? 'manual',
-						place_mark: at.mark
+						place_mark: at.mark ?? null
 					}
 				: p;
 		};
-		loaded.photos = loaded.photos.map(set);
-		loaded.rough = loaded.rough.map(set);
-		loaded.suggestions = loaded.suggestions.filter((s) => !by.has(s.asset_id));
-		loaded.moved = loaded.moved.filter((s) => !by.has(s.asset_id));
-		stashPhotos(stash, loaded);
+		of.photos = of.photos.map(set);
+		of.rough = of.rough.map(set);
+		of.suggestions = of.suggestions.filter((s) => !by.has(s.asset_id));
+		of.moved = of.moved.filter((s) => !by.has(s.asset_id));
+	}
+
+	// Coordinates typed or pasted for the chosen photo: a place not confirmed yet, there.
+	let coordinatesText = $state('');
+	let coordinatesInvalid = $state(false);
+	$effect(() => {
+		void chosen;
+		coordinatesText = '';
+		coordinatesInvalid = false;
+	});
+
+	function applyCoordinates(input: HTMLInputElement) {
+		const point = parseCoordinates(coordinatesText);
+		coordinatesInvalid = point === null && coordinatesText.trim() !== '';
+		if (!point || !photo) return;
+		draft(photo.asset_id, point);
+		coordinatesText = formatCoordinates(point);
+		mapView?.flyTo(point);
+		// Enter next confirms it, as for any place not confirmed yet.
+		input.blur();
 	}
 
 	let reviewingMoved = $state(false);
@@ -1453,6 +1491,31 @@
 								onpeek={peekNeighbor}
 							/>
 						{/if}
+						{#if photo.partner === null}
+							<label
+								class="point st-input st-input--mono"
+								data-invalid={coordinatesInvalid}
+								title={m.day_coordinates_hint()}
+							>
+								<Icon name="locate-fixed" size={14} />
+								<input
+									type="text"
+									bind:value={coordinatesText}
+									placeholder={m.photo_coordinates()}
+									aria-label={m.photo_coordinates()}
+									aria-invalid={coordinatesInvalid}
+									onkeydown={(e) => {
+										if (e.key !== 'Enter') return;
+										e.preventDefault();
+										applyCoordinates(e.currentTarget);
+									}}
+									onchange={(e) => coordinatesText.trim() && applyCoordinates(e.currentTarget)}
+								/>
+							</label>
+							{#if coordinatesInvalid}
+								<p class="st-field__error">{m.photo_coordinates_invalid()}</p>
+							{/if}
+						{/if}
 						<div class="actions">
 							{#if pending}
 								<button
@@ -2052,6 +2115,9 @@
 		display: flex;
 		flex-wrap: wrap;
 		gap: var(--space-2);
+		margin-top: var(--space-2);
+	}
+	.point {
 		margin-top: var(--space-2);
 	}
 	.lookups {

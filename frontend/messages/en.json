@@ -166,6 +166,7 @@
 	"photo_status_not_applicable": "location not applicable",
 	"photo_search_address": "Search address or place",
 	"photo_search_placeholder": "e.g. Kotor, old town",
+	"day_coordinates_hint": "Paste the coordinates of the place: the photo goes there, not confirmed yet",
 	"photo_coordinates": "Coordinates (latitude, longitude)",
 	"photo_coordinates_invalid": "Could not read the coordinates. Examples: 42.4249, 18.7713 or 42°25'30\"N 18°46'17\"E",
 	"photo_clear": "Clear",

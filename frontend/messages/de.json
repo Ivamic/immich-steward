@@ -166,6 +166,7 @@
 	"photo_status_not_applicable": "kein Standort sinnvoll",
 	"photo_search_address": "Adresse oder Ort suchen",
 	"photo_search_placeholder": "z. B. Kotor, Altstadt",
+	"day_coordinates_hint": "Koordinaten des Orts einfügen: das Foto kommt dorthin, noch nicht bestätigt",
 	"photo_coordinates": "Koordinaten (Breite, Länge)",
 	"photo_coordinates_invalid": "Die Koordinaten konnten nicht gelesen werden. Beispiele: 42.4249, 18.7713 oder 42°25'30\"N 18°46'17\"E",
 	"photo_clear": "Leeren",

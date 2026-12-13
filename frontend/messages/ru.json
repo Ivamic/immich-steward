@@ -166,6 +166,7 @@
 	"photo_status_not_applicable": "место неприменимо",
 	"photo_search_address": "Поиск адреса или места",
 	"photo_search_placeholder": "например, Kotor, old town",
+	"day_coordinates_hint": "Вставьте координаты места: фото встанет туда черновиком",
 	"photo_coordinates": "Координаты (широта, долгота)",
 	"photo_coordinates_invalid": "Не удалось разобрать координаты. Примеры: 42.4249, 18.7713 или 42°25'30\"N 18°46'17\"E",
 	"photo_clear": "Сбросить",

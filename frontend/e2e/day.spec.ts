@@ -868,3 +868,31 @@ test('cameras and a track together for a part of the day, then apart', async ({ 
 	await page.getByRole('button', { name: 'Links', exact: true }).click();
 	await expect(links).toContainText('Nothing is linked today');
 });
+
+test('coordinates pasted for the chosen photo put it there, confirmed by Enter', async ({
+	page
+}) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const located: object[] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, located }
+	});
+	await page.goto('/day/2024-05-14');
+	await page.getByTitle('IMG_0050.JPG · 10:00').first().click();
+	const chosen = page.getByRole('region', { name: 'IMG_0050.JPG' });
+	const field = chosen.getByRole('textbox', { name: 'Coordinates (latitude, longitude)' });
+
+	await field.fill('somewhere');
+	await field.press('Enter');
+	await expect(chosen.getByText(/Could not read the coordinates/)).toBeVisible();
+
+	await field.fill('-33.8568, 151.2153');
+	await field.press('Enter');
+	await expect(chosen).toContainText('Put on the map, not confirmed yet.');
+	await expect(field).toHaveValue('-33.856800, 151.215300');
+	await expect(field).not.toBeFocused();
+	await page.keyboard.press('Enter');
+	await expect
+		.poll(() => located, { timeout: 15_000 })
+		.toEqual([expect.objectContaining({ id: 'c1', latitude: -33.8568, longitude: 151.2153 })]);
+});

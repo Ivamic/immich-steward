@@ -501,6 +501,29 @@ test('the date of a photo is marked rough in the card', async ({ page }) => {
 	);
 });
 
+test('the date of a photo is set right in the card, to the hour', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const photos = library();
+	await fakeCore(page, photos);
+	let sent: unknown = null;
+	page.on('request', (r) => {
+		if (r.method() === 'PUT' && r.url().includes('/date-mark')) sent = r.postDataJSON();
+	});
+	await page.goto(`/photo/${photos[0].id}`);
+
+	await page.getByRole('button', { name: 'Mark the date' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Date of the photo' });
+	await dialog.getByRole('radio', { name: 'Set right' }).click();
+	await dialog.getByRole('radio', { name: 'To the hour' }).click();
+	await dialog.getByLabel('Taken').fill('2023-03-20T09:45');
+	await dialog.getByRole('button', { name: 'Save' }).click();
+
+	await expect(dialog).toBeHidden();
+	expect(sent).toEqual({ mark: 'hour', fixed_at: '2023-03-20T09:00:00' });
+	await expect(page.locator('.toolbar .title')).toContainText('date to the hour');
+	await expect(page.locator('.toolbar .title')).toContainText('was ');
+});
+
 test('the place of a photo is marked approximate in the card', async ({ page }) => {
 	await page.setViewportSize({ width: 1400, height: 900 });
 	const photos = library();

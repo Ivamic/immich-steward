@@ -1365,13 +1365,18 @@
 						</div>
 						<!-- Its time, and the clock of its camera beside it. -->
 						<p class="clock-row">
+							<!-- A date set right (D-335) is no clock of the camera. -->
 							<span
-								>{m.day_by_clock({
-									time: clockTime(photo),
-									camera: camera ? cameraLabel(camera) : ''
-								})}</span
+								>{photo.fixed
+									? clockTime(photo)
+									: m.day_by_clock({
+											time: clockTime(photo),
+											camera: camera ? cameraLabel(camera) : ''
+										})}</span
 							>
-							{#if camera && !camera.hidden && tuning !== cameraKey(camera) && (trial === null || cameraKey(trial) === cameraKey(photo))}
+							{#if photo.fixed}
+								<em class="muted">{m.date_mark_is_exact()}</em>
+							{:else if camera && !camera.hidden && tuning !== cameraKey(camera) && (trial === null || cameraKey(trial) === cameraKey(photo))}
 								<button
 									type="button"
 									class="st-btn st-btn--sm"
@@ -1382,7 +1387,7 @@
 									<Icon name="clock" size={14} />{m.day_clock_open()}
 								</button>
 							{/if}
-							{#if !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
+							{#if !photo.fixed && !camerasByKey.get(cameraKey(photo))?.hidden && (trial === null || cameraKey(trial) === cameraKey(photo)) && tuneFrom?.asset_id !== photo.asset_id}
 								<button
 									type="button"
 									class="st-btn st-btn--sm"

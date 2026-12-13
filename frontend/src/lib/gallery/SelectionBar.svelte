@@ -197,9 +197,9 @@
 
 	let dating = $state(false);
 
-	async function markDate(mark: DateMark | null) {
+	async function markDate(mark: DateMark | null, fixedAt: string | null) {
 		await act(async () => {
-			const { changed } = await setSelectionDateMark(selection.ids, mark);
+			const { changed } = await setSelectionDateMark(selection.ids, mark, fixedAt);
 			galleryChanged();
 			bulkNotices.done(m.date_mark_done({ count: changed }));
 		});

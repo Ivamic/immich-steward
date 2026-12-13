@@ -237,7 +237,8 @@ export interface StackFrame {
 
 /** The user's word on the date of a photo (D-320): wrong, or right only to the day, month or
  * year. */
-export type DateMark = 'wrong' | 'day' | 'month' | 'year';
+/** The word on the date (D-320); with a date set right (D-335), how exact it is. */
+export type DateMark = 'wrong' | 'exact' | 'hour' | 'day' | 'month' | 'year';
 
 /** The user's word on how exact a location is (D-321): right only to the country, the region,
  * the city or the district. */
@@ -438,6 +439,8 @@ export interface AssetDetail {
 	review_status: ReviewStatus;
 	/** The owner's word on its date (D-320): wrong, or right only to the day, month or year. */
 	date_mark?: DateMark | null;
+	/** Its date set right (D-335): the clock it had before; null: not set. */
+	date_fixed_from?: string | null;
 	/** How exact its location is (D-321); null: exact, or without one. */
 	place_mark?: PlaceMark | null;
 	/** The albums the photo is in; `can_change_photos`: it can be taken out of it here. */
@@ -1101,8 +1104,16 @@ export const getAsset = (id: string, filter: GalleryFilter) =>
 	request<AssetDetail>('GET', `/api/assets/${id}${filterQuery(filter)}`);
 export const setReview = (id: string, status: ReviewStatus, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/review${filterQuery(filter)}`, { status });
-export const setDateMark = (id: string, mark: DateMark | null, filter: GalleryFilter) =>
-	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, { mark });
+export const setDateMark = (
+	id: string,
+	mark: DateMark | null,
+	filter: GalleryFilter,
+	fixed_at: string | null = null
+) =>
+	request<AssetDetail>('PUT', `/api/assets/${id}/date-mark${filterQuery(filter)}`, {
+		mark,
+		fixed_at
+	});
 export const setPlaceMark = (id: string, mark: PlaceMark | null, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/place-mark${filterQuery(filter)}`, { mark });
 /** What put a location there, where it is not the user's hand alone: the way of the Day
@@ -1262,9 +1273,13 @@ export async function setSelectionPlaceMark(ids: string[], mark: PlaceMark | nul
 	);
 	return { changed: sum(answers, (a) => a.changed) };
 }
-export async function setSelectionDateMark(ids: string[], mark: DateMark | null) {
+export async function setSelectionDateMark(
+	ids: string[],
+	mark: DateMark | null,
+	fixed_at: string | null = null
+) {
 	const answers = await inBatches(ids, (part) =>
-		request<{ changed: number }>('PUT', '/api/selection/date-mark', { ids: part, mark })
+		request<{ changed: number }>('PUT', '/api/selection/date-mark', { ids: part, mark, fixed_at })
 	);
 	return { changed: sum(answers, (a) => a.changed) };
 }
@@ -1964,6 +1979,8 @@ export interface DayPhoto {
 	overlap: boolean;
 	/** Other copies of the same file, shown as this one. */
 	copies: string[];
+	/** Its date set right by the user (D-335): no clock of the camera, no shift. */
+	fixed?: boolean;
 	item: AssetItem;
 }
 

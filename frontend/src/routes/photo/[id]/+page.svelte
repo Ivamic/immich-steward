@@ -773,12 +773,12 @@
 		}
 	}
 
-	async function saveDateMark(mark: DateMark | null) {
+	async function saveDateMark(mark: DateMark | null, fixedAt: string | null) {
 		if (!asset || busy) return;
 		busy = true;
 		datingError = null;
 		try {
-			asset = await setDateMark(asset.id, mark, filter);
+			asset = await setDateMark(asset.id, mark, filter, fixedAt);
 			dating = false;
 		} catch (e) {
 			datingError = errorMessage(e);
@@ -911,6 +911,10 @@
 							><em class="date-mark">&nbsp;· {immichShows}</em></Tooltip
 						>{:else if asset.time_zone}&nbsp;({asset.time_zone}){/if}{#if asset.date_mark}<em
 							class="date-mark">&nbsp;· {dateMarkText(asset.date_mark)}</em
+						>{/if}{#if asset.date_fixed_from}<em class="date-mark"
+							>&nbsp;· {m.photo_date_fixed_from({
+								time: clockFormat.format(new Date(asset.date_fixed_from + 'Z'))
+							})}</em
 						>{/if}</span
 				>
 				{#if asset.written_shift_s != null && !asset.partner}
@@ -1749,6 +1753,8 @@
 {#if dating && asset}
 	<DateMarkDialog
 		mark={asset.date_mark ?? null}
+		taken={asset.local_taken_at}
+		fixed={asset.date_fixed_from != null}
 		{busy}
 		error={datingError}
 		onsave={saveDateMark}

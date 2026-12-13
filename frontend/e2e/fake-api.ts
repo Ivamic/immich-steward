@@ -489,8 +489,23 @@ export async function fakeCore(
 		if (dated && method === 'PUT') {
 			const p = photos.find((photo) => photo.id === dated[1]);
 			if (!p) return json(route, { code: 'not_found' }, 404);
-			const { mark } = route.request().postDataJSON() as { mark: string | null };
-			return json(route, { ...detail(p, photos), date_mark: mark });
+			const { mark, fixed_at } = route.request().postDataJSON() as {
+				mark: string | null;
+				fixed_at?: string | null;
+			};
+			const shown = detail(p, photos);
+			// The date set right (D-335): the photo's time now, the clock it had kept.
+			return json(
+				route,
+				fixed_at
+					? {
+							...shown,
+							date_mark: mark,
+							local_taken_at: fixed_at,
+							date_fixed_from: shown.local_taken_at
+						}
+					: { ...shown, date_mark: mark }
+			);
 		}
 		// How exact the place is (D-321): kept on the photo as sent.
 		const placed = path.match(/^\/api\/assets\/([^/]+)\/place-mark$/);

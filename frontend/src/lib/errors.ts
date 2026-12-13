@@ -14,6 +14,8 @@ export function errorMessage(error: unknown): string {
 		case 'too_many_photos':
 			return m.error_too_many_photos({ max: String(p.max ?? '') });
 		case 'invalid_request':
+		case 'date_fixed_needs_precision':
+		case 'date_fixed_needs_date':
 			return m.error_invalid_request();
 		case 'track_file_unknown':
 			return m.error_track_file_unknown();

@@ -486,7 +486,11 @@
 			(s) => s.track_id && !drafts.has(s.asset_id) && !placedHere.has(s.asset_id)
 		);
 		const tracked = new Set(onTrack.map((s) => s.asset_id));
-		return [...suggestOn(day.photos, drafts).filter((s) => !tracked.has(s.asset_id)), ...onTrack];
+		const along = new Map([...laneGroups(day)].map(([key, group]) => [key, group.keys]));
+		return [
+			...suggestOn(day.photos, drafts, along).filter((s) => !tracked.has(s.asset_id)),
+			...onTrack
+		];
 	});
 	const suggestion = $derived(chosen ? (offered.find((s) => s.asset_id === chosen) ?? null) : null);
 	const places = $derived(day ? toPlace(day) : []);

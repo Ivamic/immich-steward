@@ -307,14 +307,17 @@ export function distanceM(a: { lat: number; lon: number }, b: { lat: number; lon
 	return 2 * 6_371_000 * Math.asin(Math.sqrt(h));
 }
 
-/** A point for each photo without a location, between the located photos (of any camera)
- * just before and after it, or at the nearer one; a place not confirmed yet (`drafts`) counts as
- * the photo's location. */
+/** A point for each photo without a location, between the located photos just before and after
+ * it, or at the nearer one; a place not confirmed yet (`drafts`) counts as the photo's location.
+ * The located photos are those of its own camera and of the cameras linked with it on the day
+ * (`along`: camera key → the keys of its group, D-336, D-337); unlinked, a camera keeps to its own. */
 export function suggest(
 	photos: DayPhoto[],
-	drafts: ReadonlyMap<string, { point: { lat: number; lon: number }; mark: string | null }>
+	drafts: ReadonlyMap<string, { point: { lat: number; lon: number }; mark: string | null }>,
+	along: ReadonlyMap<string, readonly string[]> = new Map()
 ): DaySuggestion[] {
 	interface Known {
+		camera: string;
 		id: string;
 		t: number;
 		lat: number;
@@ -323,10 +326,13 @@ export function suggest(
 	}
 	const fixes: Known[] = photos.flatMap((p) => {
 		const draft = drafts.get(p.asset_id);
-		if (draft) return [{ id: p.asset_id, t: timeMs(p.time), ...draft.point, mark: draft.mark }];
+		const camera = cameraKey(p);
+		if (draft)
+			return [{ camera, id: p.asset_id, t: timeMs(p.time), ...draft.point, mark: draft.mark }];
 		return located(p)
 			? [
 					{
+						camera,
 						id: p.asset_id,
 						t: timeMs(p.time),
 						lat: p.latitude!,
@@ -341,9 +347,12 @@ export function suggest(
 	for (const photo of photos) {
 		if (located(photo) || drafts.has(photo.asset_id)) continue;
 		const t = timeMs(photo.time);
+		const own = cameraKey(photo);
+		const ways = new Set([own, ...(along.get(own) ?? [])]);
 		let before: Known | null = null;
 		let after: Known | null = null;
 		for (const f of fixes) {
+			if (!ways.has(f.camera)) continue;
 			if (f.t <= t && (!before || f.t > before.t)) before = f;
 			if (f.t > t && (!after || f.t < after.t)) after = f;
 		}

@@ -136,9 +136,20 @@ describe('the points offered, found again with the drafts', () => {
 	const photos = (day as unknown as Day).photos;
 	const at = (found: ReturnType<typeof suggest>, id: string) =>
 		found.find((s) => s.asset_id === id);
+	// The Canon linked with the phone on the day (D-337): it goes along the phone's way.
+	const canon = 'u-account|Canon\u001fCanon EOS 600D';
+	const phone = 'u-account|Apple\u001fiPhone 15 Pro';
+	const linked = new Map([
+		[canon, [canon, phone]],
+		[phone, [canon, phone]]
+	]);
+
+	it('keep to the own camera when it is linked with none', () => {
+		expect(at(suggest(photos, new Map()), 'c1')).toBeUndefined();
+	});
 
 	it('lie on the way between the photos just before and after, as the core finds them', () => {
-		const found = suggest(photos, new Map());
+		const found = suggest(photos, new Map(), linked);
 		const c1 = at(found, 'c1')!;
 		expect([c1.before, c1.after]).toEqual(['p1', 'p2']);
 		expect(c1.latitude).toBeCloseTo(38.715, 6);
@@ -147,14 +158,14 @@ describe('the points offered, found again with the drafts', () => {
 
 	it('follow a photo moved on the map, with the circle of its precision', () => {
 		const moved = new Map([['p2', { point: { lat: 38.73, lon: -9.14 }, mark: 'city' }]]);
-		const c1 = at(suggest(photos, moved), 'c1')!;
+		const c1 = at(suggest(photos, moved, linked), 'c1')!;
 		expect(c1.latitude).toBeCloseTo(38.72, 6);
 		expect(c1.radius_m).toBe(10_000);
 	});
 
 	it('take a photo put on the map as placed, and lead the next from it', () => {
 		const put = new Map([['c1', { point: { lat: 40, lon: -9.14 }, mark: null }]]);
-		const found = suggest(photos, put);
+		const found = suggest(photos, put, linked);
 		expect(at(found, 'c1')).toBeUndefined();
 		expect(at(found, 'c2')!.before).toBe('p2');
 	});

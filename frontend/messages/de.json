@@ -1381,6 +1381,7 @@
 	"filter_date_marked": "Datum markiert",
 	"filter_date_marked_hint": "Fotos, deren Datum Sie als falsch oder ungefähr markiert haben.",
 	"module_note_date_marked": "Das Datum ist als falsch oder ungefähr markiert, daher werden keine zeitlichen Nachbarn vorgeschlagen.",
+	"place_mark_mixed": "Unterschiedlich",
 	"place_mark_title": "Genauigkeit des Orts",
 	"place_mark_title_many": "Genauigkeit des Orts von {count} Fotos",
 	"place_mark_exact": "Genau",

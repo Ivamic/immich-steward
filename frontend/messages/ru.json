@@ -1381,6 +1381,7 @@
 	"filter_date_marked": "Дата отмечена",
 	"filter_date_marked_hint": "Фото, дату которых вы отметили неверной или примерной.",
 	"module_note_date_marked": "Дата отмечена неверной или примерной, поэтому соседи по времени не предлагаются.",
+	"place_mark_mixed": "Разная",
 	"place_mark_title": "Точность места",
 	"place_mark_title_many": "Точность места {count} фото",
 	"place_mark_exact": "Точно",

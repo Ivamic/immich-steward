@@ -1381,6 +1381,7 @@
 	"filter_date_marked": "Date marked",
 	"filter_date_marked_hint": "Photos whose date you marked wrong or approximate.",
 	"module_note_date_marked": "Its date is marked wrong or approximate, so time neighbors are not suggested.",
+	"place_mark_mixed": "Different",
 	"place_mark_title": "Place precision",
 	"place_mark_title_many": "Place precision of {count} photos",
 	"place_mark_exact": "Exact",

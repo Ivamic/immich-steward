@@ -1381,6 +1381,7 @@
 	"filter_date_marked": "Date marquée",
 	"filter_date_marked_hint": "Photos dont vous avez marqué la date comme fausse ou approximative.",
 	"module_note_date_marked": "Sa date est marquée fausse ou approximative : aucun voisin dans le temps n’est proposé.",
+	"place_mark_mixed": "Différente",
 	"place_mark_title": "Précision du lieu",
 	"place_mark_title_many": "Précision du lieu de {count} photos",
 	"place_mark_exact": "Exact",

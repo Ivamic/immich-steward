@@ -903,3 +903,47 @@ test('coordinates pasted for the chosen photo put it there, confirmed by Enter',
 		.poll(() => located, { timeout: 15_000 })
 		.toEqual([expect.objectContaining({ id: 'c1', latitude: -33.8568, longitude: 151.2153 })]);
 });
+
+test('one precision for all the places not confirmed yet', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const located: object[] = [];
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': day }, located }
+	});
+	await page.goto('/day/2024-05-14');
+	const put = async (title: string, name: string, at: string) => {
+		await page.getByTitle(title).first().click();
+		const field = page
+			.getByRole('region', { name })
+			.getByRole('textbox', { name: 'Coordinates (latitude, longitude)' });
+		await field.fill(at);
+		await field.press('Enter');
+	};
+	await put('IMG_0050.JPG · 10:00', 'IMG_0050.JPG', '-33.8568, 151.2153');
+	await put('IMG_0051.JPG · 11:30', 'IMG_0051.JPG', '-33.87, 151.21');
+	const bar = page.locator('.drafts').first();
+	const all = bar.getByRole('combobox', { name: 'Place precision' });
+	await expect(all).toHaveValue('');
+
+	// One of them to the city: the precisions differ.
+	await page
+		.getByRole('region', { name: 'IMG_0051.JPG' })
+		.getByRole('combobox', { name: 'Place precision' })
+		.selectOption('city');
+	await expect(all.locator('option:checked')).toHaveText('Different');
+
+	// All to the district, written so.
+	await all.selectOption('district');
+	await expect(
+		page.getByRole('region', { name: 'IMG_0051.JPG' }).getByRole('combobox', {
+			name: 'Place precision'
+		})
+	).toHaveValue('district');
+	await page.keyboard.press('Control+Enter');
+	await expect
+		.poll(() => located, { timeout: 15_000 })
+		.toEqual([
+			expect.objectContaining({ id: 'c1', place_mark: 'district' }),
+			expect.objectContaining({ id: 'c2', place_mark: 'district' })
+		]);
+});

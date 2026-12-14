@@ -1381,6 +1381,7 @@
 	"filter_date_marked": "Data segnata",
 	"filter_date_marked_hint": "Foto la cui data hai segnato come errata o approssimativa.",
 	"module_note_date_marked": "La sua data è segnata come errata o approssimativa: non si propongono vicine nel tempo.",
+	"place_mark_mixed": "Diversa",
 	"place_mark_title": "Precisione del luogo",
 	"place_mark_title_many": "Precisione del luogo di {count} foto",
 	"place_mark_exact": "Esatto",

@@ -446,6 +446,16 @@
 		}
 	});
 
+	/** The precision of every place not confirmed yet; undefined when they differ. */
+	const draftsMark = $derived.by<PlaceMark | null | undefined>(() => {
+		const marks = new Set([...drafts.values()].map((d) => d.mark ?? null));
+		return marks.size === 1 ? [...marks][0] : undefined;
+	});
+
+	function setDraftsMark(mark: PlaceMark | null | undefined) {
+		for (const [id, d] of [...drafts]) drafts.set(id, { ...d, mark: mark ?? null });
+	}
+
 	function leaveDrafts(how: 'confirm' | 'discard') {
 		const to = leavingDrafts;
 		if (how === 'confirm') confirmDrafts([...drafts.keys()]);
@@ -1263,6 +1273,13 @@
 										>Ctrl+Enter</Kbd
 									>
 								</button>
+								<!-- One precision for all of them at once. -->
+								<PlacePrecision
+									bind:mark={() => draftsMark, setDraftsMark}
+									mixed={draftsMark === undefined}
+									small
+									inline
+								/>
 								<button type="button" class="st-btn st-btn--sm" onclick={() => drafts.clear()}>
 									{m.day_drafts_discard()}
 								</button>

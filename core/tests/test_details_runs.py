@@ -54,7 +54,8 @@ def detail_runs(client: TestClient) -> list[tuple[str, str, int]]:
             select(Asset.original_file_name, ModuleRun.status, ModuleRun.job_id)
             .join(Asset, Asset.id == ModuleRun.asset_id)
             .where(ModuleRun.module_id == "details")
-            .order_by(Asset.original_file_name)
+            # Runs of one photo in the order they were made: the database keeps no order of its own.
+            .order_by(Asset.original_file_name, ModuleRun.created_at)
         )
         found = []
         for name, status, job_id in rows:

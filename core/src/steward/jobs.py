@@ -372,12 +372,12 @@ async def run_fix_times(ctx: JobContext) -> dict[str, Any]:
         raise JobError("account_not_found")
     ids = [UUID(i) for i in ctx.job.payload.get("asset_ids") or []]
     box = SecretBox(settings.secret_key.get_secret_value())
-    api_key = box.decrypt(account.api_key_encrypted)
     try:
-        async with ctx.immich_factory(settings.immich_url, api_key) as client:
+        # Locked photos with the session of the folder, only while it is open.
+        async with locked.clients(ctx.db, box, ctx.immich_factory, settings, account) as clients:
             return await time_fix.fix(
                 ctx.db,
-                client,
+                clients,
                 account.id,
                 ids,
                 wait=bool(ctx.job.payload.get("wait")),
@@ -402,17 +402,17 @@ async def run_time_writes(ctx: JobContext) -> dict[str, Any]:
         raise JobError("account_not_found")
     payload = ctx.job.payload
     box = SecretBox(settings.secret_key.get_secret_value())
-    api_key = box.decrypt(account.api_key_encrypted)
 
     def clock(value: str | None) -> datetime | None:
         return datetime.fromisoformat(value) if value else None
 
     try:
-        async with ctx.immich_factory(settings.immich_url, api_key) as client:
+        # Locked photos with the session of the folder, only while it is open.
+        async with locked.clients(ctx.db, box, ctx.immich_factory, settings, account) as clients:
             if payload.get("action") == "write_fixed":
                 return await time_write.write_fixed(
                     ctx.db,
-                    client,
+                    clients,
                     account.id,
                     UUID(payload["batch_id"]),
                     UUID(payload["asset_id"]),
@@ -420,14 +420,14 @@ async def run_time_writes(ctx: JobContext) -> dict[str, Any]:
             if payload.get("action") == "undo":
                 return await time_write.undo(
                     ctx.db,
-                    client,
+                    clients,
                     account.id,
                     [UUID(i) for i in payload.get("write_ids") or []],
                     on_progress=ctx.report,
                 )
             return await time_write.write(
                 ctx.db,
-                client,
+                clients,
                 account.id,
                 UUID(payload["batch_id"]),
                 payload["camera"],

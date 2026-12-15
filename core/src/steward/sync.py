@@ -140,7 +140,7 @@ async def sync_account(
         await worker_queue.drop_orphan_jobs(db, account.id)
 
     # The camera clock of the photos with a zone name the sync could not tell by themselves.
-    await camera_clock.settle(db, account.id, client)
+    await camera_clock.settle(db, account.id, client, locked_client)
     await sync_stacks(db, client, account)
     stats.albums = await sync_albums(db, client, account, refresh_all=full)
     # Photos that got (or lost) a location in Immich join (or leave) the similar-photos search.

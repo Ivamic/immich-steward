@@ -25,7 +25,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, worker_queue
+from steward import camera_clock, locked, worker_queue
 from steward.immich import ImmichClient, ImmichError
 from steward.immich.models import ImmichAsset
 from steward.models import Asset, Job
@@ -114,7 +114,8 @@ def _moved(account_id: UUID) -> tuple[Any, ...]:
         Asset.clock_zone == camera_clock.GPS,
         Asset.type == "IMAGE",
         Asset.is_trashed.is_(False),
-        Asset.visibility.in_(camera_clock.READABLE),
+        # The locked ones too while the folder is open: written with its session.
+        locked.shown(),
     )
 
 
@@ -147,7 +148,7 @@ def date_text(clock: datetime, offset: timedelta) -> str:
 
 async def fix(
     db: AsyncSession,
-    client: ImmichClient,
+    clients: locked.Clients,
     account_id: UUID,
     asset_ids: list[UUID],
     *,
@@ -155,7 +156,8 @@ async def fix(
     on_progress: Any = None,
 ) -> dict[str, int]:
     """Writes the date of the photos Immich moved from their camera clock (`wait`: once Immich
-    has read them again after a location changed). Returns what it did."""
+    has read them again after a location changed). Returns what it did; a locked photo of a
+    closed folder fails, and stays among the moved ones for when it is open."""
     assets = [
         a
         for a in await db.scalars(
@@ -168,8 +170,9 @@ async def fix(
 
     async def one(asset: Asset) -> None:
         async with gate:
+            client = clients.of(asset)
             try:
-                outcome = await _fix_one(client, asset, wait=wait)
+                outcome = "failed" if client is None else await _fix_one(client, asset, wait=wait)
             except ImmichError as exc:
                 log.info("cannot fix the time of %s: %s", asset.immich_id, exc)
                 outcome = "failed"

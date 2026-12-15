@@ -72,8 +72,10 @@ SLACK = timedelta(seconds=5)
 HEAD_BYTES = 256 * 1024
 # The start of the EXIF data (TIFF, big or little endian), in a JPEG or a HEIC alike.
 _TIFF = re.compile(rb"Exif\x00\x00(?:MM\x00\x2a|II\x2a\x00)")
-# The photos whose originals the API key reads (those of the locked folder need its session).
+# The photos whose originals the API key reads; those of the locked folder are read with its
+# session, while it is open (`LOCKED`).
 READABLE = ("timeline", "archive")
+LOCKED = "locked"
 # Originals read by one sync at most (the rest by the next ones), and at once.
 FILES_PER_SYNC = 500
 FILES_AT_ONCE = 4
@@ -194,10 +196,15 @@ def by_clock(found: datetime | None, shown: datetime, taken: datetime) -> str | 
     return None
 
 
-async def settle(db: AsyncSession, account_id: UUID, client: ImmichClient | None = None) -> int:
+async def settle(
+    db: AsyncSession,
+    account_id: UUID,
+    client: ImmichClient | None = None,
+    locked_client: ImmichClient | None = None,
+) -> int:
     """Tells the zone of the photos of an account the sync could not tell by themselves (with
-    `client`, by their files too); those it cannot read stay for the next sync. Returns how many
-    were told."""
+    `client`, by their files too; those of the locked folder with `locked_client`, the session of
+    the open folder); those it cannot read stay for the next sync. Returns how many were told."""
     rows: Sequence[Any] = (
         await db.execute(
             select(
@@ -221,6 +228,7 @@ async def settle(db: AsyncSession, account_id: UUID, client: ImmichClient | None
         return 0
     zones: dict[UUID, str] = {}
     unread = []
+    unread_locked = []
     for row in rows:
         zone = (
             by_clock(clock_in_name(row.original_file_name), row.immich_local_at, row.taken_at)
@@ -233,8 +241,12 @@ async def settle(db: AsyncSession, account_id: UUID, client: ImmichClient | None
             zones[row.id] = UNKNOWN  # no file to read a date from
         elif row.visibility in READABLE:
             unread.append(row)
+        elif row.visibility == LOCKED:
+            unread_locked.append(row)
     if client is not None and unread:
         zones |= await _by_files(client, unread[:FILES_PER_SYNC])
+    if locked_client is not None and unread_locked:
+        zones |= await _by_files(locked_client, unread_locked[:FILES_PER_SYNC])
     changes = [
         {
             "row_id": row.id,

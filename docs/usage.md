@@ -1093,7 +1093,10 @@ Immich opens that folder only to a signed-in session with your PIN code, never t
    lock in the header closes it at once.
 
 While the folder is **open**, its photos are synced and processed, and the gallery and the map show
-them with the **Locked folder** filter, with a lock on each tile. While it is **closed**, they are
+them with the **Locked folder** filter, with a lock on each tile. The Day and the own photos near a
+point take them in among the others, with a lock too, and their time is kept as that of any other
+photo: the camera clock read from the file, the date kept on it when a place is saved, the shift of
+a camera clock written. While it is **closed**, they are
 nowhere in the app and workers do not get them (**Status** says how many wait); they still help
 other photos as similar photos or time neighbors, but such a hint shows a lock instead of the photo,
 with no name and no link. Locked photos are not put into groups. A photo that leaves the timeline

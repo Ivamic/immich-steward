@@ -8,7 +8,8 @@ used for the locked photos only: with the folder open, any search of the session
 """
 
 import logging
-from collections.abc import Iterable
+from collections.abc import AsyncIterator, Iterable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -442,6 +443,39 @@ async def client_for(
             raise ApiError(423, "locked_closed")
         return _session(box, factory, settings, folder)
     return factory(settings.immich_url, box.decrypt(account.api_key_encrypted))
+
+
+@dataclass
+class Clients:
+    """Immich clients for a job that writes photo by photo: the API key for the photos of the
+    timeline and the archive, the session of the open folder for the locked ones (None while
+    it is closed: those are left for now)."""
+
+    key: ImmichClient
+    session: ImmichClient | None = None
+
+    def of(self, asset: Asset) -> ImmichClient | None:
+        return self.session if is_locked(asset) else self.key
+
+
+@asynccontextmanager
+async def clients(
+    db: AsyncSession,
+    box: SecretBox,
+    factory: ImmichClientFactory,
+    settings: Settings,
+    account: Account,
+) -> AsyncIterator[Clients]:
+    """The clients of the account for a job: the session only if the folder is open here and
+    in Immich (`open_session`)."""
+    assert settings.immich_url is not None  # guaranteed by SecretBoxDep
+    opened = await open_session(db, box, factory, settings, account.id)
+    try:
+        async with factory(settings.immich_url, box.decrypt(account.api_key_encrypted)) as key:
+            yield Clients(key, opened[1] if opened else None)
+    finally:
+        if opened:
+            await opened[1].aclose()
 
 
 async def hide_if_gone(

@@ -27,7 +27,7 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, clocks, worker_queue
+from steward import camera_clock, clocks, locked, worker_queue
 from steward.immich import ImmichClient, ImmichError
 from steward.immich.models import ImmichAsset
 from steward.models import Asset, Job, TimeWrite, utcnow
@@ -65,7 +65,8 @@ async def plan(
         Asset.account_id == account_id,
         clocks.camera_is(camera),
         Asset.is_trashed.is_(False),
-        Asset.visibility.in_(camera_clock.READABLE),
+        # The locked ones too while the folder is open: written with its session.
+        locked.shown(),
     )
     if valid_from is not None:
         query = query.where(Asset.local_taken_at >= valid_from)
@@ -156,7 +157,7 @@ async def queue_write_fixed(db: AsyncSession, account_id: UUID, asset_id: UUID) 
 
 
 async def write_fixed(
-    db: AsyncSession, client: ImmichClient, account_id: UUID, batch_id: UUID, asset_id: UUID
+    db: AsyncSession, clients: locked.Clients, account_id: UUID, batch_id: UUID, asset_id: UUID
 ) -> dict[str, int]:
     """Writes the date set right of the photo in Immich, as the date of the place."""
     result = {"total": 1, "written": 0, "changed": 0, "failed": 0}
@@ -164,8 +165,13 @@ async def write_fixed(
     if asset is None or asset.account_id != account_id or not fixed_writable(asset):
         result["changed"] = 1
         return result
+    client = clients.of(asset)
     try:
-        outcome = await _write_one(db, client, account_id, batch_id, asset, 0, fixed=True)
+        outcome = (
+            "failed"
+            if client is None
+            else await _write_one(db, client, account_id, batch_id, asset, 0, fixed=True)
+        )
     except ImmichError as exc:
         log.info("cannot write the date of %s: %s", asset.immich_id, exc)
         outcome = "failed"
@@ -305,7 +311,7 @@ async def _settle(client: ImmichClient, asset: Asset, shown: datetime) -> Immich
 
 async def write(
     db: AsyncSession,
-    client: ImmichClient,
+    clients: locked.Clients,
     account_id: UUID,
     batch_id: UUID,
     camera: str,
@@ -320,8 +326,13 @@ async def write(
 
     async def one(asset: Asset, shift_s: int) -> None:
         async with gate:
+            client = clients.of(asset)
             try:
-                outcome = await _write_one(db, client, account_id, batch_id, asset, shift_s)
+                outcome = (
+                    "failed"
+                    if client is None
+                    else await _write_one(db, client, account_id, batch_id, asset, shift_s)
+                )
             except ImmichError as exc:
                 log.info("cannot write the time of %s: %s", asset.immich_id, exc)
                 outcome = "failed"
@@ -382,12 +393,13 @@ async def _write_one(
 
 async def undo(
     db: AsyncSession,
-    client: ImmichClient,
+    clients: locked.Clients,
     account_id: UUID,
     write_ids: list[UUID],
     on_progress: Any = None,
 ) -> dict[str, int]:
-    """Puts back the dates these writes replaced, unless changed since; returns what it did."""
+    """Puts back the dates these writes replaced, unless changed since; returns what it did.
+    A locked photo of a closed folder fails and stays written, to be put back when it is open."""
     rows = list(
         await db.scalars(
             select(TimeWrite).where(
@@ -407,8 +419,14 @@ async def undo(
     async def one(row: TimeWrite) -> None:
         async with gate:
             asset = assets.get(row.asset_id)
+            client = clients.of(asset) if asset is not None else None
             try:
-                outcome = "changed" if asset is None else await _undo_one(client, row, asset)
+                if asset is None:
+                    outcome = "changed"
+                elif client is None:
+                    outcome = "failed"
+                else:
+                    outcome = await _undo_one(client, row, asset)
             except ImmichError as exc:
                 log.info("cannot undo the time of %s: %s", row.asset_id, exc)
                 outcome = "failed"

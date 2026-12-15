@@ -7,6 +7,25 @@ between releases.
 
 ## [Unreleased]
 
+### Added
+
+- **One precision for all the places not confirmed yet.** The bar of the drafts on the Day has the
+  precision picker: the choice goes to every draft and is saved with them. It reads "Different"
+  while the drafts have different precision.
+
+### Fixed
+
+- **Photos of the locked folder on the Day** ([#43](https://github.com/Ivamic/immich-steward/issues/43)).
+  While the folder is unlocked, they stand in line with the other photos of the day, with a lock on
+  the tile. Your own photos near a point take them in too.
+- **The time of a locked photo is kept as that of any other**, while the folder is unlocked: the
+  camera clock is read from its file, its date is kept on that clock when a place is saved, and
+  the shift of a camera clock is written to it and undone. A photo of a folder locked meanwhile is
+  left for the next time.
+- While places not confirmed yet were on the Day, the points offered to the other photos were
+  taken from the way of any camera; they keep to the photo's own camera and the cameras linked
+  with it again.
+
 ## [0.19.1] - 2026-12-14
 
 ### Added

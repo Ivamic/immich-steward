@@ -109,3 +109,23 @@ def test_a_locked_photo_helps_but_is_not_named_while_closed(
     [neighbor] = closed["candidates"][0]["evidence"]["neighbors"]
     assert neighbor["locked"] is True
     assert neighbor.get("file_name", "") == ""
+
+
+def test_the_day_lays_locked_photos_in_line_only_while_open(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    shown, hidden = library(signed_in, fake_immich)
+
+    def day() -> dict[str, Any]:
+        response = signed_in.get("/api/day/2024-05-01")
+        assert response.status_code == 200, response.text
+        found: dict[str, Any] = response.json()
+        return found
+
+    opened = day()
+    # In the order of their time, the locked one first, marked on its tile.
+    assert [p["asset_id"] for p in opened["photos"]] == [hidden, shown]
+    assert [p["item"]["locked"] for p in opened["photos"]] == [True, False]
+
+    signed_in.post("/api/locked/close")
+    assert [p["asset_id"] for p in day()["photos"]] == [shown]

@@ -1344,26 +1344,39 @@
 												? 'camera'
 												: null}
 								{#snippet mark()}
-									<span
-										class="st-tile-marker where"
-										class:where--set={where !== 'camera' && where !== 'draft'}
-										class:where--draft={where === 'draft'}
-										role="img"
-										aria-label={whereLabel(where)}
-										title={whereLabel(where)}
-									>
-										<Icon
-											name={where === 'draft'
-												? 'map-pin'
-												: where === 'here'
-													? 'check'
-													: where === 'steward'
-														? 'map-pin-check'
-														: 'map-pin'}
-											size={14}
-											strokeWidth={2.25}
-										/>
-									</span>
+									{#if p.item.locked}
+										<!-- From the locked folder, shown while it is open: as in the gallery. -->
+										<span
+											class="st-tile-marker locked"
+											role="img"
+											aria-label={m.locked_photo()}
+											title={m.locked_photo()}
+										>
+											<Icon name="lock" size={14} strokeWidth={2.25} />
+										</span>
+									{/if}
+									{#if where}
+										<span
+											class="st-tile-marker where"
+											class:where--set={where !== 'camera' && where !== 'draft'}
+											class:where--draft={where === 'draft'}
+											role="img"
+											aria-label={whereLabel(where)}
+											title={whereLabel(where)}
+										>
+											<Icon
+												name={where === 'draft'
+													? 'map-pin'
+													: where === 'here'
+														? 'check'
+														: where === 'steward'
+															? 'map-pin-check'
+															: 'map-pin'}
+												size={14}
+												strokeWidth={2.25}
+											/>
+										</span>
+									{/if}
 								{/snippet}
 								{#snippet partnerMark()}
 									<span
@@ -1388,7 +1401,7 @@
 										? `${p.file_name} · ${time(p)} · ${m.day_partner_photo({ name: p.partner })}`
 										: `${p.file_name} · ${time(p)}`}
 									hints={located(p) ? [] : hintsOf(p.item, 15)}
-									state={where ? mark : undefined}
+									state={where || p.item.locked ? mark : undefined}
 									problem={p.partner ? partnerMark : undefined}
 									onpeek={() => (peek = p.item)}
 									onclick={(event) => clickTile(p, event)}
@@ -1953,6 +1966,9 @@
 	}
 	.st-tile-marker.partner {
 		color: var(--color-text-muted);
+	}
+	.st-tile-marker.locked {
+		color: var(--color-warning-text);
 	}
 	.where--set {
 		color: var(--color-success-text);

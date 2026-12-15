@@ -32,7 +32,7 @@ from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, clocks, partners, place_marks, tracks
+from steward import camera_clock, clocks, locked, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
 from steward.dates import OF_THE_DAY, is_fixed, is_timed, timed
 from steward.errors import ApiError
@@ -318,7 +318,9 @@ def _shown(account_id: uuid.UUID, with_partners: bool) -> list[ColumnElement[boo
         # it is no reference for the others. Only noise on the Day, left out.
         or_(Asset.account_id == account_id, Asset.latitude.is_not(None)),
         Asset.is_trashed.is_(False),
-        Asset.visibility.in_(("timeline", "archive")),
+        # The archive too, and the locked folder while it is open: a locked photo is a photo of
+        # the day as any other, only kept from the eyes of others.
+        locked.shown(),
         # Videos too: a clip is a moment of the day as a photo is.
         Asset.type.in_(("IMAGE", "VIDEO")),
     ]

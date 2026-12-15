@@ -20,7 +20,7 @@ from uuid import UUID
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import marks, masks, partners, worker_queue
+from steward import locked, marks, masks, partners, worker_queue
 from steward.masks import Shared
 from steward.models import Asset, DetailMatch, Embedding, LocationChange, ModuleRun
 from steward.modules import similar
@@ -60,6 +60,8 @@ class NearPhoto:
     version: str | None
     # The location was written by this app, not recorded by a camera.
     estimated: bool
+    # In the locked folder: listed only while it is open.
+    locked: bool = False
     # What the photo shares with it, None when the two were not compared; the pairs of points
     # seen from the photo (x, y in it, then in the other, 0..1 of the sides of the previews).
     shared: Shared | None = None
@@ -116,7 +118,7 @@ async def around(
     compared with the photo already, with what the two share, and the `batch` nearest of the
     others (about as far: the most alike first) — those compared with other masks than
     `mask_key` count among them. A photo marked as showing no sign of a place,
-    one in the locked folder or in the trash is left out."""
+    one in the trash, or in the locked folder while it is closed, is left out."""
     south, west, north, east = square(latitude, longitude, radius_m)
     query = await vector_of(db, asset.id)
     columns: list[Any] = [
@@ -128,6 +130,7 @@ async def around(
         Asset.local_taken_at,
         Asset.thumbhash,
         exists().where(LocationChange.asset_id == Asset.id, LocationChange.status == "applied"),
+        Asset.visibility,
     ]
     # <#> is the negative inner product.
     alike = Embedding.vector.max_inner_product(query) if query is not None else None
@@ -144,7 +147,8 @@ async def around(
             Asset.id != asset.id,
             partners.readable(asset.account_id, with_partners),
             Asset.is_trashed.is_(False),
-            Asset.visibility.in_(("timeline", "archive")),
+            # The locked folder too while it is open, as everywhere it is shown.
+            locked.shown(),
             Asset.type.in_(worker_queue.asset_types(MODULE_ID)),
             Asset.latitude.between(south, north),
             Asset.longitude.between(west, east),
@@ -177,10 +181,11 @@ async def around(
                 latitude=row[3],
                 longitude=row[4],
                 distance_m=away,
-                similarity=row[8] if alike is not None else None,
+                similarity=row[9] if alike is not None else None,
                 local_taken_at=row[5],
                 version=row[6],
                 estimated=bool(row[7]),
+                locked=row[8] == "locked",
             )
         )
     if query is not None:

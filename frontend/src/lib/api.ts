@@ -1858,6 +1858,8 @@ export interface NearbyPhoto {
 	estimated: boolean;
 	/** A partner's photo: whose; null for the account's own. */
 	partner: string | null;
+	/** In the locked folder: listed only while it is open. */
+	locked: boolean;
 	/** Points shared with the photo; null when the two were not compared. */
 	details: number | null;
 	masked: boolean | null;

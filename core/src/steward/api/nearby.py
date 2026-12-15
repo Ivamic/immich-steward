@@ -34,6 +34,8 @@ class NearbyPhotoOut(BaseModel):
     estimated: bool
     # A partner's photo: whose (D-269); None for the account's own.
     partner: str | None
+    # In the locked folder (listed only while it is open).
+    locked: bool = False
     # Points shared with the photo; None when the two were not compared. Whether people,
     # animals or vehicles were left out first, and whether that confirms the place.
     details: int | None
@@ -121,6 +123,7 @@ async def _out(
                 version=p.version,
                 estimated=p.estimated,
                 partner=names.get(p.account_id) if p.account_id != account.id else None,
+                locked=p.locked,
                 details=p.shared.inliers if p.shared else None,
                 masked=p.shared.masked if p.shared else None,
                 confirmed=masks.is_confirmed(p.shared, personal),

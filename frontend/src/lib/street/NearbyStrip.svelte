@@ -248,7 +248,8 @@
 			p.file_name,
 			dates.format(new Date(p.local_taken_at)),
 			m.street_distance({ meters: meters.format(distanceOf(p)) }),
-			p.partner ? m.neighbor_partner({ name: p.partner }) : null
+			p.partner ? m.neighbor_partner({ name: p.partner }) : null,
+			p.locked ? m.locked_photo() : null
 		]
 			.filter(Boolean)
 			.join(' · ');
@@ -330,6 +331,7 @@
 						{/if}
 						<span class="st-strip-meta">
 							{#if p.partner}<Icon name="users" size={12} />{/if}
+							{#if p.locked}<Icon name="lock" size={12} />{/if}
 							{m.street_distance({ meters: meters.format(distanceOf(p)) })}
 						</span>
 					</button>

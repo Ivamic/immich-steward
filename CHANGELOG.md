@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.19.2] - 2026-12-16
+
 ### Added
 
 - **One precision for all the places not confirmed yet.** The bar of the drafts on the Day has the
@@ -1499,7 +1501,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.2...HEAD
+[0.19.2]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Ivamic/immich-steward/compare/v0.17.1...v0.18.0

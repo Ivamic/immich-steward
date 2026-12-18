@@ -36,6 +36,12 @@ test('a photo of the day is set on the way of the day', async ({ page }) => {
 	await page.getByRole('tab', { name: /All/ }).click();
 	await expect(page.getByRole('img', { name: 'Placed just now' })).toHaveCount(1);
 	await expect(page.getByRole('img', { name: 'Location from the camera' })).toHaveCount(2);
+	// Under the list, out of its scroll: why those take no check.
+	const cameraNote = page.locator('.list-notes').getByText(/location from the camera/);
+	await expect(cameraNote).toBeVisible();
+	await toPlace.click();
+	await expect(cameraNote).toHaveCount(0);
+	await page.getByRole('tab', { name: /All/ }).click();
 
 	// The day before with photos without a location: Shift + ←.
 	await page.locator('body').click({ position: { x: 5, y: 5 } });
@@ -217,6 +223,7 @@ test("a partner's photo is marked in the list and says it is only to look at", a
 	await expect(page.getByRole('region', { name: 'IMG_0051.JPG' })).toContainText(
 		"Anna's photo: shared with you to look at"
 	);
+	await expect(page.locator('.list-notes')).toContainText("partners' photos cannot be changed");
 });
 
 test('the suggestions of the chosen photo: on the map, and a key puts the place there', async ({

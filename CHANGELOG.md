@@ -15,6 +15,9 @@ between releases.
   An Immich user without a name (Immich 4 sends none) gets their email as the name in Steward.
   Checked against real Immich 3.4.3 and 4.0.0: places, dates, password sign-in, the API key
   and the locked folder.
+- **Why some photos of the Day cannot be ticked.** Under the list of the Day a line tells it, only
+  when such photos are in the tab: a photo with the location from the camera is dragged one at a
+  time, and the location of a partner's photo is only to look at.
 
 ### Documentation
 

@@ -782,6 +782,9 @@
 
 	/** May go with others onto the map: of the account's own, its place not the camera's. */
 	const movable = (p: DayPhoto) => p.partner === null && p.place !== 'camera';
+	// Why some tiles of the list take no check: told under it, only for those it has.
+	const cameraPlaced = $derived(listed.some((p) => p.partner === null && p.place === 'camera'));
+	const partnerPhotos = $derived(listed.some((p) => p.partner !== null));
 
 	/** Ctrl + click (or the check) on a tile: checked, or not; Shift + click: all the photos in
 	 * between too, as the list shows them. */
@@ -1448,6 +1451,13 @@
 						<p class="muted undated">{m.day_undated({ count: String(day.undated) })}</p>
 					{/if}
 				</div>
+				{#if cameraPlaced || partnerPhotos}
+					<!-- Out of the scroll: why some tiles are not checked with the others. -->
+					<div class="list-notes">
+						{#if cameraPlaced}<p>{m.day_list_camera_note()}</p>{/if}
+						{#if partnerPhotos}<p>{m.day_list_partner_note()}</p>{/if}
+					</div>
+				{/if}
 
 				{#if photo}
 					{@const camera = camerasByKey.get(cameraKey(photo))}
@@ -2137,6 +2147,14 @@
 		/* The room of the scroll bar is kept whether it shows or not: the tiles do not jump. */
 		scrollbar-gutter: stable;
 	}
+	.list-notes {
+		flex: none;
+		color: var(--color-text-muted);
+		font-size: var(--text-sm);
+	}
+	.list-notes p {
+		margin: 0;
+	}
 	.tiles {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, 72px);
@@ -2196,11 +2214,12 @@
 		.day {
 			/* Four tiles and a scroll bar: as wide as 20px on some systems (Chrome on Windows 17px). */
 			grid-template-columns: minmax(0, 1fr) calc(4 * 72px + 3 * var(--space-1) + 20px) 22rem;
-			grid-template-rows: auto auto minmax(0, 1fr) auto;
+			grid-template-rows: auto auto minmax(0, 1fr) auto auto;
 			grid-template-areas:
 				'head head head'
 				'map tabs drafts'
 				'map list chosen'
+				'map notes-list chosen'
 				'scale scale chosen';
 		}
 		.head {
@@ -2226,6 +2245,9 @@
 		}
 		.list {
 			grid-area: list;
+		}
+		.list-notes {
+			grid-area: notes-list;
 		}
 		.chosen,
 		.choose-hint {

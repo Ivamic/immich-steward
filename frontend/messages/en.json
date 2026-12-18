@@ -1299,6 +1299,8 @@
 	"day_moved_cancel": "Cancel",
 	"day_moved_apply": "Set again: {count}",
 	"day_check": "Check, to drag onto the map with the others",
+	"day_list_camera_note": "Photos with the location from the camera are not dragged onto the map with the others: only one at a time.",
+	"day_list_partner_note": "The location of partners' photos cannot be changed: they are only to look at.",
 	"day_there_too": "Same place",
 	"day_there_too_hint": "Where {file} went, with its precision",
 	"day_keys_hint": "Keys: N and Shift+N, the next and the previous photo to place; Enter, confirm or set here; Ctrl+Enter, confirm all; S, the same place as the last photo; 1–9, a suggestion; Esc, let go. Ctrl+click or Shift+click checks photos to drag onto the map together.",

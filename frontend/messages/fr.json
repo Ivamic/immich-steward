@@ -1299,6 +1299,8 @@
 	"day_moved_cancel": "Annuler",
 	"day_moved_apply": "Replacer : {count}",
 	"day_check": "Cocher, pour glisser sur la carte avec les autres",
+	"day_list_camera_note": "Les photos avec le lieu de l’appareil ne se glissent pas sur la carte avec les autres : une à la fois seulement.",
+	"day_list_partner_note": "Le lieu des photos des partenaires ne peut pas être modifié : elles sont seulement à regarder.",
 	"day_there_too": "Même endroit",
 	"day_there_too_hint": "Là où {file} a été placée, avec sa précision",
 	"day_keys_hint": "Touches : N et Maj+N, photo à placer suivante et précédente ; Entrée, confirmer ou placer ici ; Ctrl+Entrée, tout confirmer ; S, au même endroit que la dernière photo ; 1–9, une suggestion ; Échap, désélectionner. Ctrl+clic ou Maj+clic coche des photos à glisser ensemble sur la carte.",

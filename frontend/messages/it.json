@@ -1299,6 +1299,8 @@
 	"day_moved_cancel": "Annulla",
 	"day_moved_apply": "Rimetti: {count}",
 	"day_check": "Seleziona, per trascinarla sulla mappa con le altre",
+	"day_list_camera_note": "Le foto con il luogo dalla fotocamera non si trascinano sulla mappa con le altre: solo una alla volta.",
+	"day_list_partner_note": "Il luogo delle foto dei partner non si può cambiare: sono solo da guardare.",
 	"day_there_too": "Stesso posto",
 	"day_there_too_hint": "Dove è andata {file}, con la sua precisione",
 	"day_keys_hint": "Tasti: N e Maiusc+N, foto da collocare successiva e precedente; Invio, conferma o metti qui; Ctrl+Invio, conferma tutto; S, nello stesso posto dell’ultima foto; 1–9, un suggerimento; Esc, deseleziona. Ctrl+clic o Maiusc+clic seleziona foto da trascinare insieme sulla mappa.",

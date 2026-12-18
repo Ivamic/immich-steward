@@ -81,7 +81,9 @@ See [Configuration](configuration.md#worker-on-the-server).
 When several family members use the app, their photos are processed in turns. Similar photos only
 ever searches the library of the person who looks at the photo. A model is unloaded from memory
 after 10 minutes without work. When a photo is rotated or edited in Immich (or rotated and saved
-from the photo card), the modules look at it again.
+from the photo card), the modules look at it again. So do they when Immich makes the previews of
+a photo anew: after **Generate Thumbnails → All** in Immich the whole library goes through the
+workers again.
 
 ## A worker on another computer
 

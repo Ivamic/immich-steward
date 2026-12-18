@@ -236,6 +236,7 @@ broken or unsupported file: Immich cannot make its preview either.
 in JPEG XL, which the workers cannot read yet. Keep the format of previews and thumbnails at
 JPEG or WebP (Immich: **Administration → Settings → Image Settings**), have Immich make them
 again (**Administration → Job Queues → Generate Thumbnails → All**) and press **Run again**.
+The workers then look at every photo again, as Immich made all the previews anew.
 
 ## Groups
 

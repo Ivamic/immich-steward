@@ -13,11 +13,14 @@ between releases.
   was refused as an unsupported version. Places, dates and the permissions of the app's API key
   are now changed with `PATCH`, the method Immich 4 documents and every Immich 3.x takes too.
   An Immich user without a name (Immich 4 sends none) gets their email as the name in Steward.
+  Checked against real Immich 3.4.3 and 4.0.0: places, dates, password sign-in, the API key
+  and the locked folder.
 
 ### Documentation
 
 - Troubleshooting: what to do when the workers cannot read any photo because Immich makes its
   previews in JPEG XL, which Immich 4 suggests.
+- Workers: regenerating all thumbnails in Immich makes the modules look at every photo again.
 
 ## [0.19.2] - 2026-12-16
 

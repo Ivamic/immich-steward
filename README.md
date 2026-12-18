@@ -247,7 +247,7 @@ time.
 
 ## Installation
 
-Steward runs with Docker Compose next to your Immich server (Immich v3.x):
+Steward runs with Docker Compose next to your Immich server (Immich v3.x or v4.x):
 
 ```sh
 mkdir immich-steward && cd immich-steward

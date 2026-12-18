@@ -260,7 +260,7 @@ peuvent être téléchargées à tout moment.
 
 ## Installation
 
-Steward fonctionne avec Docker Compose à côté de votre serveur Immich (Immich v3.x) :
+Steward fonctionne avec Docker Compose à côté de votre serveur Immich (Immich v3.x ou v4.x) :
 
 ```sh
 mkdir immich-steward && cd immich-steward

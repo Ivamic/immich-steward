@@ -179,7 +179,7 @@ async def sign_in(
     if account is None:
         account = Account(immich_user_id=user.id, created_at=now)
         db.add(account)
-    account.name = user.name
+    account.name = user.name or user.email
     account.email = user.email
     account.api_key_encrypted = box.encrypt(api_key)
     account.last_login_at = now

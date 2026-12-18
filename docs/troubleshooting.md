@@ -232,6 +232,11 @@ the gallery (the photo card has a link to open the photo in Immich), and **Run a
 once more, e.g. after fixing a file in Immich. "Immich could not give the photo" usually means a
 broken or unsupported file: Immich cannot make its preview either.
 
+"The worker cannot read the photo" for every photo usually means that Immich makes its previews
+in JPEG XL, which the workers cannot read yet. Keep the format of previews and thumbnails at
+JPEG or WebP (Immich: **Administration → Settings → Image Settings**), have Immich make them
+again (**Administration → Job Queues → Generate Thumbnails → All**) and press **Run again**.
+
 ## Groups
 
 ### The Groups page is empty, or only shows progress

@@ -16,7 +16,7 @@ Container Registry (`ghcr.io/ivamic/immich-steward-core` for `amd64` and `arm64`
 - **A Linux server with Docker.** Usually the machine where Immich runs. Check that Docker and
   its Compose plugin are installed: `docker compose version` should print `v2.x` or newer. If it
   doesn't, install [Docker Engine](https://docs.docker.com/engine/install/) first.
-- **Immich v3.x**, reachable from that server over the network.
+- **Immich v3.x or v4.x**, reachable from that server over the network.
 - **Internet access** on the server (to download the images) and in your browser (the map is
   loaded from OpenFreeMap).
 - **Disk space and memory:** about 1 GB for the app; a few GB more for the database of a big

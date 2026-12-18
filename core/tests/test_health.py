@@ -48,6 +48,16 @@ def test_health_with_database(database: str, fake_immich: FakeImmich) -> None:
     }
 
 
+def test_health_accepts_immich_4(fake_immich: FakeImmich) -> None:
+    fake_immich.version = (4, 0, 0)
+    settings = make_settings(immich_url=FAKE_IMMICH_URL)
+    with TestClient(create_app(settings, fake_immich.factory)) as client:
+        immich = client.get("/api/health").json()["immich"]
+
+    assert immich["version"] == "4.0.0"
+    assert immich["supported"] is True
+
+
 def test_health_flags_unsupported_immich(fake_immich: FakeImmich) -> None:
     fake_immich.version = (2, 5, 0)
     settings = make_settings(immich_url=FAKE_IMMICH_URL)

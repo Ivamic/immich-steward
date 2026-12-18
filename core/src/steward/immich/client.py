@@ -227,7 +227,9 @@ class ImmichClient:
     ) -> None:
         """Gives the key these permissions (its secret stays the same)."""
         body = {"name": name, "permissions": permissions}
-        await self._request("PUT", f"/api-keys/{key_id}", json=body, headers=_bearer(access_token))
+        await self._request(
+            "PATCH", f"/api-keys/{key_id}", json=body, headers=_bearer(access_token)
+        )
 
     async def delete_api_key(self, access_token: str, key_id: UUID) -> None:
         await self._request("DELETE", f"/api-keys/{key_id}", headers=_bearer(access_token))
@@ -250,17 +252,17 @@ class ImmichClient:
     async def set_location(self, asset_id: UUID, latitude: float, longitude: float) -> None:
         """Writes coordinates. Immich 3.3 cannot clear them: null is rejected."""
         body = {"latitude": latitude, "longitude": longitude}
-        await self._request("PUT", f"/assets/{asset_id}", json=body)
+        await self._request("PATCH", f"/assets/{asset_id}", json=body)
 
     async def set_date(self, asset_id: UUID, value: str) -> None:
         """Writes the date the photo was taken ("2023-04-22T19:34:43.500+02:00"): with an offset
         Immich takes the zone from it."""
-        await self._request("PUT", f"/assets/{asset_id}", json={"dateTimeOriginal": value})
+        await self._request("PATCH", f"/assets/{asset_id}", json={"dateTimeOriginal": value})
 
     async def set_locations(self, asset_ids: list[UUID], latitude: float, longitude: float) -> None:
         """Writes the same coordinates to several assets in one request."""
         body = {"ids": [str(i) for i in asset_ids], "latitude": latitude, "longitude": longitude}
-        await self._request("PUT", "/assets", json=body)
+        await self._request("PATCH", "/assets", json=body)
 
     async def asset_edits(self, asset_id: UUID) -> list[dict[str, Any]]:
         """Edits (crop, rotate, mirror) Immich applies to the photo, in order (Immich 2.5+)."""

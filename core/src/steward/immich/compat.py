@@ -3,7 +3,7 @@
 
 from steward.immich.models import ServerVersion
 
-SUPPORTED_MAJOR_VERSIONS = frozenset({3})
+SUPPORTED_MAJOR_VERSIONS = frozenset({3, 4})
 
 REQUIRED_PERMISSIONS = frozenset(
     {

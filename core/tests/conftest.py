@@ -63,7 +63,8 @@ class FakeImmich:
     valid_key: str = "valid-key"
     permissions: list[str] = field(default_factory=lambda: sorted(REQUIRED_PERMISSIONS))
     user_id: uuid.UUID = field(default_factory=uuid.uuid4)
-    user_name: str = "Test User"
+    # Immich 4 sends null for a name left empty.
+    user_name: str | None = "Test User"
     user_is_admin: bool = False
     assets: dict[str, dict[str, Any]] = field(default_factory=dict)
     albums: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -240,7 +241,7 @@ class FakeImmich:
         asset = self.assets.get(asset_id)
         if asset is None:
             return _json({"message": "Not found"}, 400)
-        if request.method == "PUT":
+        if request.method == "PATCH":
             body = json.loads(request.content)
             if "dateTimeOriginal" in body and "latitude" not in body:
                 self._write_date(asset_id, body["dateTimeOriginal"])
@@ -286,7 +287,7 @@ class FakeImmich:
         self._take_zone(asset)
 
     def _bulk_update(self, body: dict[str, Any]) -> httpx2.Response:
-        """PUT /assets: Immich answers 204 and ignores ids it does not know."""
+        """PATCH /assets: Immich answers 204 and ignores ids it does not know."""
         self.bulk_location_writes += 1
         point = {"latitude": body["latitude"], "longitude": body["longitude"]}
         if self.clears_null_island and point == {"latitude": 0, "longitude": 0}:
@@ -371,7 +372,7 @@ class FakeImmich:
             }
             self.created_keys[secret] = key
             return _json({"secret": secret, "apiKey": key} | key)
-        if path.startswith("/api/api-keys/") and method == "PUT":
+        if path.startswith("/api/api-keys/") and method == "PATCH":
             key_id = path.rsplit("/", 1)[1]
             if self.fail_key_update:
                 return _json({"message": "Missing required permission: apiKey.update"}, 403)
@@ -391,8 +392,8 @@ class FakeImmich:
         """The assets a request is about (path or body), as Immich checks access to them."""
         parts = request.url.path.split("/")
         ids = [parts[3]] if len(parts) >= 4 and parts[2] == "assets" and parts[3] else []
-        if request.method == "PUT" and (
-            request.url.path == "/api/assets" or (len(parts) == 5 and parts[2] == "tags")
+        if (request.method == "PATCH" and request.url.path == "/api/assets") or (
+            request.method == "PUT" and len(parts) == 5 and parts[2] == "tags"
         ):
             ids += json.loads(request.content).get("ids", [])
         return [i for i in ids if self.assets.get(i, {}).get("visibility") == "locked"]
@@ -483,9 +484,9 @@ class FakeImmich:
         parts = path.split("/")
         if len(parts) == 5 and parts[2] == "assets" and parts[4] == "edits":
             return self._edits(request, parts[3])
-        if path == "/api/assets" and request.method == "PUT":
+        if path == "/api/assets" and request.method == "PATCH":
             return self._bulk_update(json.loads(request.content))
-        if len(parts) == 4 and parts[2] == "assets" and request.method in ("GET", "PUT"):
+        if len(parts) == 4 and parts[2] == "assets" and request.method in ("GET", "PATCH"):
             return self._asset(request, parts[3])
         if path == "/api/tags" and request.method == "PUT":
             return self._upsert_tags(json.loads(request.content)["tags"])

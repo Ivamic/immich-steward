@@ -252,7 +252,7 @@ in qualsiasi momento.
 
 ## Installazione
 
-Steward gira con Docker Compose accanto al tuo server Immich (Immich v3.x):
+Steward gira con Docker Compose accanto al tuo server Immich (Immich v3.x o v4.x):
 
 ```sh
 mkdir immich-steward && cd immich-steward

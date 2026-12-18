@@ -245,7 +245,7 @@ Immich, папка открывается в программе вашим PIN-�
 
 ## Установка
 
-Steward запускается через Docker Compose рядом с вашим сервером Immich (Immich v3.x):
+Steward запускается через Docker Compose рядом с вашим сервером Immich (Immich v3.x или v4.x):
 
 ```sh
 mkdir immich-steward && cd immich-steward

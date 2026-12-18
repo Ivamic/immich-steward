@@ -29,7 +29,8 @@ class ApiKeyInfo(ImmichModel):
 
 class ImmichUser(ImmichModel):
     id: UUID
-    name: str
+    # Immich 4 sends null for a name left empty.
+    name: str | None = None
     email: str
     is_admin: bool = False
 

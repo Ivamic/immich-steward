@@ -65,13 +65,25 @@ def test_key_with_all_permissions(client: TestClient, fake_immich: FakeImmich) -
 
 
 def test_unsupported_immich_version(client: TestClient, fake_immich: FakeImmich) -> None:
-    fake_immich.version = (2, 7, 5)
+    for version, text in (((2, 7, 5), "2.7.5"), ((5, 0, 0), "5.0.0")):
+        fake_immich.version = version
+        result = login(client)
+        assert result["status"] == 400
+        assert result["body"] == {
+            "code": "immich_unsupported_version",
+            "params": {"version": text, "supported": [3, 4]},
+        }
+
+
+def test_immich_4_without_a_user_name(client: TestClient, fake_immich: FakeImmich) -> None:
+    """Immich 4 sends null for an empty name: the account is named by the email."""
+    fake_immich.version = (4, 0, 0)
+    fake_immich.user_name = None
     result = login(client)
-    assert result["status"] == 400
-    assert result["body"] == {
-        "code": "immich_unsupported_version",
-        "params": {"version": "2.7.5", "supported": [3]},
-    }
+    assert result["status"] == 200
+    body = result["body"]
+    assert isinstance(body, dict)
+    assert body["name"] == "test@example.com"
 
 
 def test_invalid_session_cookie(client: TestClient) -> None:

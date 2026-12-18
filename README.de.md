@@ -260,7 +260,7 @@ und lassen sich jederzeit herunterladen.
 
 ## Installation
 
-Steward läuft mit Docker Compose neben deinem Immich-Server (Immich v3.x):
+Steward läuft mit Docker Compose neben deinem Immich-Server (Immich v3.x oder v4.x):
 
 ```sh
 mkdir immich-steward && cd immich-steward

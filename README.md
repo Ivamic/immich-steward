@@ -358,6 +358,9 @@ later commit than the translation.
 - **Ideas and questions** — start a thread in
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Stories of how you use the
   app and which photos it fails on are welcome too.
+- **Your language** — the interface is in English, German, French, Italian and Russian. If you
+  would like another language, open an [issue](https://github.com/Ivamic/immich-steward/issues); help with checking the translation
+  is especially welcome.
 - **Pull requests** are welcome. For anything bigger than a small fix, please discuss it in an
   issue or a discussion first, so that your work fits the project.
 - **Security issues** — please report them privately, see [SECURITY.md](SECURITY.md).

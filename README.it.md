@@ -287,6 +287,9 @@ La [documentazione](docs/README.md) (in inglese) spiega tutto passo per passo:
 - **Idee e domande** — apri una discussione in
   [Discussions](https://github.com/Ivamic/immich-steward/discussions). Sono benvenuti anche i
   racconti di come usi l'app e delle foto su cui sbaglia.
+- **La tua lingua** — l'interfaccia è disponibile in inglese, tedesco, francese, italiano e russo.
+  Se vuoi un'altra lingua, apri una [issue](https://github.com/Ivamic/immich-steward/issues); è particolarmente gradito un aiuto
+  nella revisione della traduzione.
 - **Le pull request** sono benvenute. Per tutto ciò che va oltre una piccola correzione,
   parlane prima in una issue o in una discussione, così il tuo lavoro si accorda con il
   progetto.

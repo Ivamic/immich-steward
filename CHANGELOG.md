@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.19.3] - 2026-12-19
+
 ### Added
 
 - **Immich 4.** Steward works with Immich v4.x as well as v3.x; before, signing in to Immich 4
@@ -1519,7 +1521,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.2...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.3...HEAD
+[0.19.3]: https://github.com/Ivamic/immich-steward/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...v0.19.1
 [0.19.0]: https://github.com/Ivamic/immich-steward/compare/v0.18.0...v0.19.0

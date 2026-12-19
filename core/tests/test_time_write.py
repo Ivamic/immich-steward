@@ -96,6 +96,30 @@ def test_the_time_is_written_with_the_shift_and_undone(
     assert preview(signed_in)["count"] == 1
 
 
+def test_a_shift_changed_after_a_write_is_written_from_the_camera_clock(
+    signed_in: TestClient, fake_immich: FakeImmich
+) -> None:
+    photo = fake_immich.add_asset(taken=CLOCK)
+    sync(signed_in)
+    shift(signed_in, 3600)
+    write(signed_in)
+    assert shown(fake_immich, photo) == "2023-04-22T20:34:43"
+
+    # The new shift goes from the clock, not from the time written before.
+    shift(signed_in, 3600 + 300)
+    assert preview(signed_in)["count"] == 1
+    write(signed_in)
+    assert fake_immich.date_writes[-1] == (photo, "2023-04-22T20:39:43.000")
+    assert stored(signed_in)[photo].local_taken_at == datetime.fromisoformat(CLOCK)
+    sync(signed_in, full=True)
+    assert laid(signed_in) == ["2023-04-22T20:39:43"]
+
+    shift(signed_in, -1800)
+    write(signed_in)
+    assert shown(fake_immich, photo) == "2023-04-22T19:04:43"
+    assert preview(signed_in)["skipped"] == {"written": 1}
+
+
 def test_a_located_photo_keeps_its_zone_and_a_location_after_keeps_the_shift(
     signed_in: TestClient, fake_immich: FakeImmich
 ) -> None:
@@ -109,6 +133,13 @@ def test_a_located_photo_keeps_its_zone_and_a_location_after_keeps_the_shift(
 
     write(signed_in)
     assert fake_immich.date_writes[-1] == (photo, "2023-04-22T20:34:43.000+02:00")
+    assert shown(fake_immich, photo) == "2023-04-22T20:34:43"
+    # Written again with another shift: from the clock, with the zone of the place.
+    shift(signed_in, 7200)
+    write(signed_in)
+    assert fake_immich.date_writes[-1] == (photo, "2023-04-22T21:34:43.000+02:00")
+    shift(signed_in, 3600)
+    write(signed_in)
     assert shown(fake_immich, photo) == "2023-04-22T20:34:43"
 
     # Placed again: Immich shows the time written, and Steward leaves it so.

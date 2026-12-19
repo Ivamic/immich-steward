@@ -21,6 +21,12 @@ between releases.
   when such photos are in the tab: a photo with the location from the camera is dragged one at a
   time, and the location of a partner's photo is only to look at.
 
+### Immich 3 stays supported
+
+Steward keeps working with Immich 3. From 0.19.3 on, releases are tried by hand on Immich 4, and
+Immich 3 is checked by automated tests against a real Immich 3 server before each release:
+places, dates, password sign-in, the API key and the locked folder.
+
 ### Documentation
 
 - Troubleshooting: what to do when the workers cannot read any photo because Immich makes its

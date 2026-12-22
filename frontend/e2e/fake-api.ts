@@ -158,7 +158,7 @@ function item(p: FakePhoto, photos: FakePhoto[] = [], params?: URLSearchParams) 
 
 // A grey square: what a tile shows.
 /** The photo as its card asks for it: the item and what the card adds, all empty. */
-function detail(p: FakePhoto, photos: FakePhoto[]) {
+export function detail(p: FakePhoto, photos: FakePhoto[]) {
 	const frames = p.stack ? photos.filter((other) => other.stack === p.stack) : [];
 	return {
 		...item(p),

@@ -17,6 +17,7 @@
 	} from '#lib/api.js';
 	import { fromQuery, type BackTo } from '#lib/backTo.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import SelectionBar from '#lib/gallery/SelectionBar.svelte';
@@ -299,7 +300,15 @@
 <p class="muted">{m.turned_intro()}</p>
 
 {#if error}
-	<p class="bad" role="alert">{error}</p>
+	<LoadError
+		text={error}
+		onretry={answer
+			? undefined
+			: () => {
+					error = null;
+					load();
+				}}
+	/>
 {/if}
 
 {#if answer}
@@ -542,9 +551,6 @@
 	.muted {
 		margin: 0 0 var(--space-3);
 		color: var(--color-text-muted);
-	}
-	.bad {
-		color: var(--color-danger-text);
 	}
 	section {
 		margin-bottom: var(--space-8);

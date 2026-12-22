@@ -71,6 +71,7 @@
 	} from '#lib/day/day.js';
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import PlacePrecision from '#lib/gallery/PlacePrecision.svelte';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
@@ -1210,7 +1211,15 @@
 			onpick={(to) => open(to)}
 		/>
 		{#if error}
-			<p class="error" role="alert">{error}</p>
+			<LoadError
+				text={error}
+				onretry={day
+					? undefined
+					: () => {
+							error = null;
+							load();
+						}}
+			/>
 		{/if}
 		<label class="st-check st-check--sm pin-photo">
 			<input type="checkbox" bind:checked={pinPhoto} />

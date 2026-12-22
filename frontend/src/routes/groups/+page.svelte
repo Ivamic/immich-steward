@@ -22,6 +22,7 @@
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import { fromQuery } from '#lib/backTo.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { nearScreen } from '#lib/gallery/nearScreen.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -373,7 +374,15 @@
 {/if}
 
 {#if error}
-	<p class="bad" role="alert">{error}</p>
+	<LoadError
+		text={error}
+		onretry={list
+			? undefined
+			: () => {
+					error = null;
+					load(view, PAGE);
+				}}
+	/>
 {/if}
 
 {#if list}

@@ -13,6 +13,8 @@
 		type ShowCounts
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import { Latest } from '#lib/latest.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
 	import FilterPanel from '#lib/gallery/filters/FilterPanel.svelte';
 	import FilterSheet from '#lib/gallery/filters/FilterSheet.svelte';
@@ -247,22 +249,39 @@
 		}
 	}
 
+	// The answers for the filter of now only: one for a filter left does not replace them.
+	const monthsAsked = new Latest();
+	const countsAsked = new Latest();
+	// The months could not be read: said in place of the photos, with the button to ask again.
+	let unread = $state<string | null>(null);
+
+	function readMonths() {
+		unread = null;
+		monthsAsked
+			.run((signal) => getMonths(filter, signal))
+			.then((result) => (months = result))
+			.catch((e) => (unread = errorMessage(e)));
+	}
+
 	$effect(() => {
 		void query;
-		const current = untrack(() => filter);
 		months = null;
 		error = null;
 		selection.clear();
 		loaded.clear();
-		getMonths(current)
-			.then((result) => (months = result))
-			.catch((e) => (error = errorMessage(e)));
+		untrack(readMonths);
 		counts = null;
 		if (!mode.viewing) {
-			getShowCounts(current)
+			const current = untrack(() => filter);
+			countsAsked
+				.run((signal) => getShowCounts(current, signal))
 				.then((result) => (counts = result))
 				.catch(() => {});
 		}
+		return () => {
+			monthsAsked.cancel();
+			countsAsked.cancel();
+		};
 	});
 
 	// Photos changed (a location saved, photos marked or turned): the month counts too.
@@ -271,9 +290,7 @@
 		const count = galleryChanges.count;
 		if (count === seenChanges) return;
 		seenChanges = count;
-		getMonths(untrack(() => filter))
-			.then((result) => (months = result))
-			.catch((e) => (error = errorMessage(e)));
+		untrack(readMonths);
 	});
 
 	function pick(item: AssetItem, range: boolean) {
@@ -464,7 +481,9 @@
 		<!-- Beside the timeline of years on the right, as the photos are. -->
 		<div class="beside-scrubber"><PauseBar /></div>
 
-		{#if error}
+		{#if unread}
+			<LoadError text={unread} onretry={readMonths} />
+		{:else if error}
 			<p class="error" role="alert">{error}</p>
 		{:else if months === null}
 			<div class="loading" aria-busy="true" aria-label={m.status_loading()}>

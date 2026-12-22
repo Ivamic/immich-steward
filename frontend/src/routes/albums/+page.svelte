@@ -14,6 +14,7 @@
 		type AlbumList
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
 	import { albumGalleryQuery } from '#lib/albums/albums.js';
 	import GroupName from '#lib/groups/GroupName.svelte';
@@ -166,7 +167,13 @@
 </div>
 
 {#if error}
-	<p class="bad" role="alert">{error}</p>
+	<LoadError
+		text={error}
+		onretry={() => {
+			error = '';
+			load();
+		}}
+	/>
 {:else if !list}
 	<div class="grid" aria-busy="true" aria-label={m.album_loading()}>
 		{#each { length: 8 }, i (i)}

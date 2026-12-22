@@ -18,6 +18,7 @@
 		type MapConfig
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
 	import { nearScreen } from '#lib/gallery/nearScreen.js';
 	import SelectionBar from '#lib/gallery/SelectionBar.svelte';
@@ -116,7 +117,7 @@
 			name = answer.folder.name;
 			error = null;
 		} catch (e) {
-			error = errorMessage(e);
+			if (folder === id) error = errorMessage(e);
 		}
 	}
 
@@ -242,7 +243,15 @@
 </a>
 
 {#if error}
-	<p class="bad" role="alert">{error}</p>
+	<LoadError
+		text={error}
+		onretry={detail
+			? undefined
+			: () => {
+					error = null;
+					load(id);
+				}}
+	/>
 {/if}
 
 {#if detail}
@@ -585,9 +594,6 @@
 <style>
 	.back {
 		margin: var(--space-1) 0 var(--space-3);
-	}
-	.bad {
-		color: var(--color-danger-text);
 	}
 	.head {
 		display: flex;

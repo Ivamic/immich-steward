@@ -20,6 +20,7 @@
 		type TrackLoaded
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
@@ -328,7 +329,15 @@
 	</div>
 
 	{#if error}
-		<p class="error" role="alert">{error}</p>
+		<LoadError
+			text={error}
+			onretry={devices
+				? undefined
+				: () => {
+						error = null;
+						refresh();
+					}}
+		/>
 	{/if}
 
 	{#if devices && !devices.length}
@@ -616,9 +625,6 @@
 		color: var(--color-success-text);
 	}
 	.results li.failed,
-	.error {
-		color: var(--color-danger-text);
-	}
 	.device {
 		display: flex;
 		flex-direction: column;

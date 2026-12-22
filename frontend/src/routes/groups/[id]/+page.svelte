@@ -27,6 +27,7 @@
 	import { accountSettings } from '#lib/accountSettings.svelte.js';
 	import type { LatLon } from '#lib/coords.js';
 	import { errorMessage } from '#lib/errors.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import type { Tip } from '#lib/gallery/hoverTip.js';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
 	import { thumbnail } from '#lib/gallery/thumbnail.js';
@@ -271,7 +272,7 @@
 			sameSpot = others;
 			close = alike;
 		} catch (e) {
-			error = errorMessage(e);
+			if (group === id) error = errorMessage(e);
 		}
 	}
 
@@ -543,7 +544,15 @@
 </a>
 
 {#if error}
-	<p class="bad" role="alert">{error}</p>
+	<LoadError
+		text={error}
+		onretry={detail
+			? undefined
+			: () => {
+					error = null;
+					load(id);
+				}}
+	/>
 {/if}
 
 {#if detail}
@@ -1163,9 +1172,6 @@
 		margin: 0 0 var(--space-3);
 		color: var(--color-text-muted);
 		font-size: var(--text-sm);
-	}
-	.bad {
-		color: var(--color-danger-text);
 	}
 	.ready {
 		display: flex;

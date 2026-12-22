@@ -87,13 +87,15 @@
 		visibleSuggestions
 	} from '#lib/suggestions/format.js';
 	import SuggestionList from '#lib/suggestions/SuggestionList.svelte';
+	import { Latest } from '#lib/latest.js';
 	import Icon from '#lib/ui/Icon.svelte';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import Kbd from '#lib/ui/Kbd.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import type { Highlight } from '#lib/suggestions/highlight.js';
 	import GoogleMapsMenu from '#lib/GoogleMapsMenu.svelte';
 	import CopyButton from '#lib/ui/CopyButton.svelte';
-	import { onMount, tick, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { MediaQuery } from 'svelte/reactivity';
 	import { LIVE_PATH } from '#lib/gallery/mediaIcons.js';
 	import { goto } from '$app/navigation';
@@ -152,10 +154,34 @@
 			: m.photo_back()
 	);
 
+	/** The photo as last read. While the next one is on its way it is still the one before, so that
+	 * nothing jumps: only for showing. What works on a photo takes `ready`. */
 	let asset = $state<AssetDetail | null>(null);
+	/** The photo of the address, once read: the only one to change. */
+	const ready = $derived(asset?.id === id ? asset : null);
+
+	/** Shows the photo as an answer gave it, unless the user has gone on to another one. */
+	function show(result: AssetDetail) {
+		if (result.id === id) asset = result;
+	}
+
+	// The photo takes long to come: what is known of the one before fades, its buttons rest.
+	// Later than most answers, so that stepping through photos does not flicker.
+	const SLOW_MS = 300;
+	let late = $state(false);
+	$effect(() => {
+		if (ready) return;
+		const timer = setTimeout(() => (late = true), SLOW_MS);
+		return () => {
+			clearTimeout(timer);
+			late = false;
+		};
+	});
 	let groups = $state<Awaited<ReturnType<typeof getPhotoGroup>> | null>(null);
 	let mapConfig = $state<MapConfig | null>(null);
 	let error = $state<string | null>(null);
+	// The photo itself could not be read: said with the button to ask again.
+	let unread = $state<string | null>(null);
 	// A photo of the locked folder while it is closed: nothing of it is shown, only the way in.
 	let lockedClosed = $state(false);
 	let busy = $state(false);
@@ -195,10 +221,10 @@
 	);
 
 	async function takeTheDirection(direction: Direction) {
-		if (!asset || busy) return;
+		if (!ready || busy) return;
 		busy = true;
 		try {
-			asset = await setDirection(asset.id, direction, filter);
+			show(await setDirection(ready.id, direction, filter));
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -206,10 +232,10 @@
 		}
 	}
 	async function forgetTheDirection() {
-		if (!asset || busy) return;
+		if (!ready || busy) return;
 		busy = true;
 		try {
-			asset = await forgetDirection(asset.id, filter);
+			show(await forgetDirection(ready.id, filter));
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -261,7 +287,7 @@
 	// The time Steward wrote with the shift of the clock (D-322, 3b), being put back.
 	let timeUndoing = $state(false);
 	async function undoTimeWritten() {
-		const of = asset;
+		const of = ready;
 		if (!of?.time_write_id) return;
 		timeUndoing = true;
 		try {
@@ -275,7 +301,7 @@
 					found.time_write_id !== of.time_write_id ||
 					i === 29
 				) {
-					if (asset?.id === of.id) asset = found;
+					show(found);
 					break;
 				}
 			}
@@ -287,7 +313,7 @@
 	}
 	/** The date set right written in Immich by its button (D-335); the card once it is. */
 	async function writeDate() {
-		const of = asset;
+		const of = ready;
 		if (!of?.date_fixed_writable) return;
 		timeUndoing = true;
 		try {
@@ -296,7 +322,7 @@
 				await new Promise((done) => setTimeout(done, 1000));
 				const found = await getAsset(of.id, filter);
 				if (found.time_write_id !== of.time_write_id || i === 29) {
-					if (asset?.id === of.id) asset = found;
+					show(found);
 					break;
 				}
 			}
@@ -350,18 +376,15 @@
 	});
 
 	async function placeTheStack() {
-		if (!asset || asset.latitude == null || asset.longitude == null) return;
+		const of = ready;
+		if (!of || of.latitude == null || of.longitude == null) return;
 		stackSaving = true;
 		try {
 			const ids = stackUnplaced.map((f) => f.id);
-			const done = await setSelectionLocation(
-				ids,
-				{ lat: asset.latitude, lon: asset.longitude },
-				false
-			);
-			stackSaved = done.written;
+			const done = await setSelectionLocation(ids, { lat: of.latitude, lon: of.longitude }, false);
+			if (of.id === id) stackSaved = done.written;
 			galleryChanged();
-			asset = await getAsset(id, filter);
+			show(await getAsset(of.id, filter));
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -407,7 +430,7 @@
 	const listed = $derived(displayedModules(suggestions, revealed));
 	const shown = $derived(visibleSuggestions(listed, unfolded));
 	const numbered = $derived(numberCandidates(shown));
-	const pending = $derived(asset ? saves.pendingFor(asset.id) : undefined);
+	const pending = $derived(ready ? saves.pendingFor(ready.id) : undefined);
 	const changedAt = new Intl.DateTimeFormat(getLocale(), {
 		dateStyle: 'medium',
 		timeStyle: 'short'
@@ -448,7 +471,7 @@
 	$effect(() => {
 		const changed = saves.changed;
 		if (!changed) return;
-		if (changed.assetId === untrack(() => asset?.id)) untrack(() => load(id, filter));
+		if (changed.assetId === untrack(() => id)) untrack(() => load(id, filter));
 		else if (untrack(() => asset)) untrack(() => fetchSuggestions(id));
 	});
 
@@ -482,18 +505,24 @@
 		const count = galleryChanges.count;
 		if (count === seenChanges) return;
 		seenChanges = count;
-		if (!untrack(() => asset)) return;
-		getAsset(id, filter)
-			.then((result) => (asset = result))
-			.catch((e) => (error = errorMessage(e)));
+		untrack(refresh);
 	});
+
+	/** The photo as it is now, in place of what is shown of it; one on its way comes as it is. */
+	function refresh() {
+		const of = ready;
+		if (!of) return;
+		getAsset(of.id, filter)
+			.then(show)
+			.catch((e) => {
+				if (of.id === id) error = errorMessage(e);
+			});
+	}
 
 	/** Back in this tab (e.g. after fixing a neighbor in another one): bring the data up to date. */
 	function onvisibilitychange() {
-		if (document.visibilityState !== 'visible' || !asset) return;
-		getAsset(id, filter)
-			.then((result) => (asset = result))
-			.catch((e) => (error = errorMessage(e)));
+		if (document.visibilityState !== 'visible' || !ready) return;
+		refresh();
 		fetchSuggestions(id);
 	}
 
@@ -526,8 +555,8 @@
 
 	/** Forgets the comparisons of details of the photo and compares it again now. */
 	async function compareAgain() {
-		if (!asset) return;
-		const assetId = asset.id;
+		if (!ready) return;
+		const assetId = ready.id;
 		try {
 			setSuggestions(assetId, await compareDetailsAgain(assetId));
 		} catch (e) {
@@ -536,8 +565,8 @@
 	}
 
 	async function run(module: string, region: Region | null = null) {
-		if (!asset) return;
-		const assetId = asset.id;
+		if (!ready) return;
+		const assetId = ready.id;
 		try {
 			setSuggestions(
 				assetId,
@@ -559,7 +588,7 @@
 	// R: a part of the photo (of the preview frame of a video) for GeoCLIP, starting from the part
 	// chosen last time.
 	function pickPart() {
-		if (!asset) return;
+		if (!ready) return;
 		const block = suggestions.find((s) => s.module === PART_KEY_MODULE && s.region);
 		// One part at a time: wait until the run on the last one is over.
 		if (block && isPending(block)) return;
@@ -574,17 +603,22 @@
 
 	/** Saves the rotation to Immich; the photo then comes from Immich rotated. */
 	async function saveRotation() {
-		if (!asset || busy || !turn) return;
+		if (!ready || busy || !turn) return;
 		busy = true;
 		rotationNotice = null;
-		const before = asset.version;
+		const before = ready;
 		try {
-			asset = await rotateInImmich(asset.id, turn, filter);
+			const saved = await rotateInImmich(before.id, turn, filter);
+			// Turned meanwhile, the next photo keeps its own turn.
+			if (saved.id !== id) return;
+			show(saved);
 			turn = 0;
 			shownPart = null;
 			rotationNotice =
-				asset.version !== before ? m.photo_rotation_saved() : m.photo_rotation_saved_later();
-			fetchSuggestions(asset.id);
+				saved.version !== before.version
+					? m.photo_rotation_saved()
+					: m.photo_rotation_saved_later();
+			fetchSuggestions(saved.id);
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -604,26 +638,41 @@
 		shownPart = null;
 	}
 
+	let suggestionsAsked = new AbortController();
+	let suggestionsOf = '';
+	onDestroy(() => suggestionsAsked.abort());
+
 	function fetchSuggestions(assetId: string): Promise<ModuleSuggestions[]> {
 		// A partner's photo has none: nothing of it is the account's to find (D-269).
 		if (untrack(() => asset?.id === assetId && asset.partner)) return Promise.resolve([]);
+		// Those of a photo left are given up.
+		if (suggestionsOf !== assetId) {
+			suggestionsAsked.abort();
+			suggestionsAsked = new AbortController();
+			suggestionsOf = assetId;
+		}
+		const { signal } = suggestionsAsked;
 		suggestionsLoading = true;
 		const found = getSuggestions(
 			assetId,
 			cameraFilter.excluded,
 			cameraFilter.sameOnly,
 			pendingOthers(assetId),
-			cameraFilter.withoutPartners === assetId
+			cameraFilter.withoutPartners === assetId,
+			signal
 		).then((result) => {
 			setSuggestions(assetId, result);
 			return result;
 		});
 		found
 			.catch((e) => {
+				if (signal.aborted) return;
 				// Not the account's photo: the card itself tells (a partner's, or none at all).
 				if (!(e instanceof ApiError && e.code === 'asset_not_found')) error = errorMessage(e);
 			})
-			.finally(() => (suggestionsLoading = false));
+			.finally(() => {
+				if (!signal.aborted) suggestionsLoading = false;
+			});
 		return found;
 	}
 
@@ -668,8 +717,23 @@
 		);
 	});
 
+	const photoAsked = new Latest();
+	onDestroy(() => photoAsked.cancel());
+
+	// The windows over the card are of the photo they were opened for.
+	$effect(() => {
+		void id;
+		albumOpen = false;
+		leaving = null;
+		placing = false;
+		dating = false;
+		placeOpen = false;
+		partPicker = null;
+	});
+
 	function load(assetId: string, currentFilter: GalleryFilter) {
 		error = null;
+		unread = null;
 		lockedClosed = false;
 		picked = null;
 		turn = 0;
@@ -679,12 +743,14 @@
 		suggestions = [];
 		// Partners left out for another photo count again here.
 		if (cameraFilter.withoutPartners !== assetId) cameraFilter.withoutPartners = null;
-		const located = getAsset(assetId, currentFilter).then((result) => {
-			asset = result;
-			return result.latitude != null && result.longitude != null
-				? { lat: result.latitude, lon: result.longitude }
-				: null;
-		});
+		const located = photoAsked
+			.run((signal) => getAsset(assetId, currentFilter, signal))
+			.then((result) => {
+				show(result);
+				return result.latitude != null && result.longitude != null
+					? { lat: result.latitude, lon: result.longitude }
+					: null;
+			});
 		const suggested = fetchSuggestions(assetId);
 		located
 			.then(async (point) => {
@@ -694,12 +760,15 @@
 				}
 				// No location yet: show the suggestions and the photos around them; without any,
 				// the map stays where it was (neighbors are usually close).
-				const found = await suggested;
-				if (assetId === id) mapView?.fitTo(suggestionPoints(found));
+				const found = await suggested.catch(() => null);
+				if (found && assetId === id) mapView?.fitTo(suggestionPoints(found));
 			})
 			.catch((e) => {
+				if (assetId !== id) return;
+				// Nothing of the photo before is shown beside this one.
+				if (!ready) asset = null;
 				if (e instanceof ApiError && e.code === 'locked_closed') lockedClosed = true;
-				else error = errorMessage(e);
+				else unread = errorMessage(e);
 			});
 	}
 
@@ -756,8 +825,8 @@
 	/** Marks the photo as showing no sign of a place, or takes its own mark off: other photos
 	 * get their place from it no more (or again); its suggestions follow at once. */
 	async function setNoSign(on: boolean) {
-		if (!asset || busy) return;
-		const assetId = asset.id;
+		if (!ready || busy) return;
+		const assetId = ready.id;
 		busy = true;
 		try {
 			await (on ? markPhotos([assetId]) : restorePhotos([assetId]));
@@ -786,11 +855,11 @@
 	let placingError = $state<string | null>(null);
 
 	async function savePlaceMark(mark: PlaceMark | null) {
-		if (!asset || busy) return;
+		if (!ready || busy) return;
 		busy = true;
 		placingError = null;
 		try {
-			asset = await setPlaceMark(asset.id, mark, filter);
+			show(await setPlaceMark(ready.id, mark, filter));
 			placing = false;
 		} catch (e) {
 			placingError = errorMessage(e);
@@ -800,11 +869,11 @@
 	}
 
 	async function saveDateMark(mark: DateMark | null, fixedAt: string | null) {
-		if (!asset || busy) return;
+		if (!ready || busy) return;
 		busy = true;
 		datingError = null;
 		try {
-			asset = await setDateMark(asset.id, mark, filter, fixedAt);
+			show(await setDateMark(ready.id, mark, filter, fixedAt));
 			dating = false;
 		} catch (e) {
 			datingError = errorMessage(e);
@@ -814,13 +883,14 @@
 	}
 
 	async function review(status: ReviewStatus) {
-		if (!asset || busy || asset.review_status === status) return;
+		if (!ready || busy || ready.review_status === status) return;
 		busy = true;
 		try {
-			const updated = await setReview(asset.id, status, filter);
+			const updated = await setReview(ready.id, status, filter);
+			if (updated.id !== id) return;
 			// The photo may have left the filtered list: go on to the next one (FR-39).
 			if (status !== 'new' && updated.next_id) open(updated.next_id);
-			else asset = updated;
+			else show(updated);
 		} catch (e) {
 			error = errorMessage(e);
 		} finally {
@@ -830,23 +900,25 @@
 
 	/** Queues the write (it can be cancelled for a few seconds) and moves on (FR-39). */
 	function save() {
-		if (!asset || !picked) return;
+		if (!ready || !picked) return;
 		if (picked.lat === 0 && picked.lon === 0) {
 			error = m.error_location_null_island();
 			return;
 		}
-		saves.schedule(asset.id, asset.file_name, picked, pendingDirection, pickedMark);
-		if (asset.next_id) open(asset.next_id);
+		saves.schedule(ready.id, ready.file_name, picked, pendingDirection, pickedMark);
+		if (ready.next_id) open(ready.next_id);
 		else clearPicked();
 	}
 
 	async function undo() {
-		if (!asset || busy) return;
+		if (!ready || busy) return;
 		busy = true;
 		try {
-			asset = await undoLocation(asset.id, filter);
-			if (asset.latitude != null && asset.longitude != null) {
-				mapView?.flyTo({ lat: asset.latitude, lon: asset.longitude });
+			const undone = await undoLocation(ready.id, filter);
+			if (undone.id !== id) return;
+			show(undone);
+			if (undone.latitude != null && undone.longitude != null) {
+				mapView?.flyTo({ lat: undone.latitude, lon: undone.longitude });
 			}
 		} catch (e) {
 			error = errorMessage(e);
@@ -874,14 +946,14 @@
 		if ((event.target as HTMLElement).closest('input, textarea, select, video')) return;
 		const actions: Record<string, () => void> = {
 			enter: save,
-			arrowleft: () => open(asset?.previous_id),
-			arrowright: () => open(asset?.next_id),
+			arrowleft: () => open(ready?.previous_id),
+			arrowright: () => open(ready?.next_id),
 			escape: () => goto(backUrl),
 			n: () => review('not_applicable'),
 			s: () => review('skipped'),
 			u: () => review('new'),
 			z: () => (viewerOpen = true),
-			a: () => (albumOpen = !!asset),
+			a: () => (albumOpen = !!ready),
 			r: pickPart,
 			'[': () => rotate(-90),
 			']': () => rotate(90),
@@ -922,7 +994,7 @@
 <svelte:document {onvisibilitychange} />
 
 <!-- Fills the window under the header: the card takes what the bars above it leave. -->
-<div class="page">
+<div class="page" class:late>
 	<nav class="toolbar" class:bare={lockedClosed}>
 		<Tooltip text={backLabel} keys="Esc" below>
 			<a class="st-iconbtn" href={backUrl} aria-label={backLabel}>
@@ -956,7 +1028,7 @@
 							<button
 								type="button"
 								class="st-btn st-btn--sm"
-								disabled={timeUndoing}
+								disabled={timeUndoing || late}
 								onclick={undoTimeWritten}
 							>
 								<Icon name="rotate-ccw" size={14} />{m.photo_time_written_undo()}
@@ -966,7 +1038,7 @@
 								type="button"
 								class="st-btn st-btn--sm"
 								title={m.photo_date_write_hint({ time: takenAt })}
-								disabled={timeUndoing}
+								disabled={timeUndoing || late}
 								onclick={writeDate}
 							>
 								<Icon name="cloud-upload" size={14} />{m.photo_date_write()}
@@ -981,7 +1053,7 @@
 							<button
 								type="button"
 								class="st-btn st-btn--sm"
-								disabled={timeUndoing}
+								disabled={timeUndoing || late}
 								onclick={undoTimeWritten}
 							>
 								<Icon name="rotate-ccw" size={14} />{m.photo_time_written_undo()}
@@ -1024,8 +1096,8 @@
 			<button
 				type="button"
 				class="st-btn st-btn--sm"
-				disabled={!asset?.previous_id}
-				onclick={() => open(asset?.previous_id)}
+				disabled={!asset?.previous_id || late}
+				onclick={() => open(ready?.previous_id)}
 			>
 				<Icon name="chevron-left" />
 				{m.photo_previous()}
@@ -1035,8 +1107,8 @@
 			<button
 				type="button"
 				class="st-btn st-btn--sm"
-				disabled={!asset?.next_id}
-				onclick={() => open(asset?.next_id)}
+				disabled={!asset?.next_id || late}
+				onclick={() => open(ready?.next_id)}
 			>
 				{m.photo_next()}
 				<Icon name="chevron-right" />
@@ -1110,7 +1182,9 @@
 			</button>
 		</EmptyState>
 	{:else}
-		{#if error}
+		{#if unread}
+			<LoadError text={unread} onretry={() => load(id, filter)} />
+		{:else if error}
 			<p class="error" role="alert">{error}</p>
 		{/if}
 
@@ -1287,7 +1361,7 @@
 							type="button"
 							class="st-btn st-btn--sm"
 							title={m.photo_stack_place_hint()}
-							disabled={stackSaving}
+							disabled={stackSaving || late}
 							onclick={placeTheStack}
 						>
 							<Icon name="map-pin" size={14} />
@@ -1423,8 +1497,8 @@
 								<button
 									type="button"
 									class="save st-btn st-btn--primary st-btn--lg st-btn--block"
-									class:ready={picked}
-									disabled={!picked}
+									class:ready={picked && ready}
+									disabled={!picked || !ready}
 									onclick={save}
 								>
 									<Icon name="map-pin-check" />
@@ -1439,7 +1513,7 @@
 								<button
 									type="button"
 									class="st-btn st-btn--block"
-									disabled={busy}
+									disabled={busy || late}
 									onclick={() => review('skipped')}
 								>
 									<Icon name="skip-forward" />
@@ -1449,7 +1523,7 @@
 								<button
 									type="button"
 									class="st-btn st-btn--block"
-									disabled={busy}
+									disabled={busy || late}
 									onclick={() => review('not_applicable')}
 								>
 									<Icon name="ban" />
@@ -1460,7 +1534,7 @@
 								<button
 									type="button"
 									class="st-btn st-btn--block"
-									disabled={busy}
+									disabled={busy || late}
 									onclick={() => review('new')}
 								>
 									<Icon name="undo-2" />
@@ -1473,7 +1547,7 @@
 									type="button"
 									class="st-btn st-btn--block"
 									title={m.photo_no_sign_mark_hint()}
-									disabled={busy}
+									disabled={busy || late}
 									onclick={() => setNoSign(true)}
 								>
 									<Icon name="eye-off" />
@@ -1551,7 +1625,7 @@
 								<button
 									type="button"
 									class="st-btn st-btn--primary st-btn--sm"
-									disabled={busy}
+									disabled={busy || late}
 									onclick={saveRotation}
 								>
 									<Icon name="check" size={14} />
@@ -1651,7 +1725,7 @@
 										<button
 											type="button"
 											class="st-btn st-btn--ghost st-btn--sm unmark"
-											disabled={busy}
+											disabled={busy || late}
 											onclick={() => setNoSign(false)}
 										>
 											{m.photo_no_sign_unmark()}
@@ -1704,7 +1778,7 @@
 										<button
 											type="button"
 											class="st-btn st-btn--ghost st-btn--sm"
-											disabled={busy}
+											disabled={busy || late}
 											onclick={() => {
 												placingError = null;
 												placing = true;
@@ -1720,7 +1794,7 @@
 									<button
 										type="button"
 										class="st-btn st-btn--ghost st-btn--sm"
-										disabled={busy}
+										disabled={busy || late}
 										onclick={forgetTheDirection}>{m.photo_direction_forget()}</button
 									>
 								</dd>
@@ -1769,7 +1843,12 @@
 									{/each}
 								</ol>
 								{#if asset.can_undo}
-									<button type="button" class="st-btn st-btn--sm" disabled={busy} onclick={undo}>
+									<button
+										type="button"
+										class="st-btn st-btn--sm"
+										disabled={busy || late}
+										onclick={undo}
+									>
 										<Icon name="undo-2" />
 										{m.photo_undo()}
 									</button>
@@ -1797,9 +1876,9 @@
 	/>
 {/if}
 
-{#if placing && asset}
+{#if placing && ready}
 	<PlaceMarkDialog
-		mark={asset.place_mark ?? null}
+		mark={ready.place_mark ?? null}
 		{busy}
 		error={placingError}
 		onsave={savePlaceMark}
@@ -1807,13 +1886,13 @@
 	/>
 {/if}
 
-{#if dating && asset}
+{#if dating && ready}
 	<DateMarkDialog
-		mark={asset.date_mark ?? null}
-		taken={asset.local_taken_at}
-		fixedFrom={asset.date_fixed_from ?? null}
-		camera={cameraName(asset.camera_make, asset.camera_model)}
-		immichShows={asset.immich_local_at ?? null}
+		mark={ready.date_mark ?? null}
+		taken={ready.local_taken_at}
+		fixedFrom={ready.date_fixed_from ?? null}
+		camera={cameraName(ready.camera_make, ready.camera_model)}
+		immichShows={ready.immich_local_at ?? null}
 		{busy}
 		error={datingError}
 		onsave={saveDateMark}
@@ -1825,9 +1904,9 @@
 	<KeysDialog onclose={() => (keysOpen = false)} />
 {/if}
 
-{#if leaving && asset}
+{#if leaving && ready}
 	{@const album = leaving}
-	{@const photo = asset}
+	{@const photo = ready}
 	<Dialog title={m.album_remove_short()} icon="triangle-alert" onclose={() => (leaving = null)}>
 		<p>{m.album_remove_confirm({ album: album.name })}</p>
 		{#if leaveError}<p class="error" role="alert">{leaveError}</p>{/if}
@@ -1844,7 +1923,7 @@
 					try {
 						await takeOutOfAlbum(album, [photo.id]);
 						leaving = null;
-						asset = await getAsset(id, filter);
+						show(await getAsset(photo.id, filter));
 					} catch (e) {
 						leaveError = errorMessage(e);
 					} finally {
@@ -1858,14 +1937,12 @@
 	</Dialog>
 {/if}
 
-{#if albumOpen && asset}
+{#if albumOpen && ready}
 	<AlbumPicker
-		ids={[asset.id]}
+		ids={[ready.id]}
 		onclose={() => (albumOpen = false)}
 		ondone={() => {
-			getAsset(id, filter)
-				.then((result) => (asset = result))
-				.catch((e) => (error = errorMessage(e)));
+			refresh();
 		}}
 	/>
 {/if}
@@ -1879,20 +1956,29 @@
 	/>
 {/if}
 
-{#if placeOpen && asset}
+{#if placeOpen && ready}
 	<SelectionLocation
-		items={[asItem(asset)]}
+		items={[asItem(ready)]}
 		point={current}
 		replace
 		onsaved={() => {
 			placeOpen = false;
-			if (asset) load(asset.id, filter);
+			if (ready) load(ready.id, filter);
 		}}
 		onclose={() => (placeOpen = false)}
 	/>
 {/if}
 
 <style>
+	/* Still of the photo before: the next one takes long to come. */
+	.late .title,
+	.late .facts {
+		opacity: 0.45;
+	}
+	.title,
+	.facts {
+		transition: opacity 0.15s;
+	}
 	.toolbar {
 		display: flex;
 		align-items: center;

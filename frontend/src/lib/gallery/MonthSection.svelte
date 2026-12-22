@@ -15,13 +15,14 @@
 		type MonthBucket
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import { Latest } from '#lib/latest.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { dateMarkText } from './dateMark.js';
 	import { placeMarkText } from './placeMark.js';
 	import { replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { atPhoto, type FilterQuery } from './filter.js';
 	import { byDay, dayTitle, gridFor, monthHeight, monthTitle, type TileView } from './month.js';
 	import { bulkNotices, photoWork } from './bulk.svelte.js';
@@ -116,7 +117,7 @@
 	});
 
 	$effect(() => {
-		if (!near || items !== null || failed || scrubbing.fast) return;
+		if (!near || items !== null || failed || scrubbing.fast || asking) return;
 		fetchItems();
 	});
 
@@ -129,15 +130,29 @@
 		if (untrack(() => items) !== null) untrack(fetchItems);
 	});
 
+	const asked = new Latest();
+	let asking = false;
+
 	function fetchItems() {
 		failed = null;
-		getMonthAssets(bucket.month, filter)
+		asking = true;
+		asked
+			.run((signal) => getMonthAssets(bucket.month, filter, signal))
 			.then((result) => {
 				items = result;
 				onitems(bucket.month, result);
 			})
-			.catch((error) => (failed = errorMessage(error)));
+			.catch((error) => (failed = errorMessage(error)))
+			.finally(() => (asking = false));
 	}
+
+	/** Scrolled past before its photos came: the months in view have the connections. */
+	$effect(() => {
+		if (near || untrack(() => items) !== null) return;
+		asked.cancel();
+		asking = false;
+	});
+	onDestroy(() => asked.cancel());
 
 	/** While photos are being chosen, a click chooses rather than opens. */
 	function onclick(event: MouseEvent, item: AssetItem) {

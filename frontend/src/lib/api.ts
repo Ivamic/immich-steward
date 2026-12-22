@@ -25,37 +25,79 @@ export function whenServerProblem(handler: () => void) {
 	onServerProblem = handler;
 }
 
+/** How long an answer to a question (GET) is waited for. A change has no limit: given up here, it
+ * could still be made in the core, and the page would say that it was not. */
+export const ANSWER_MS = 60_000;
+
+interface Options {
+	/** Lets the request outlive the page (used when the tab is closed during a pending save). */
+	keepalive?: boolean;
+	/** Gives the request up: its answer is not needed any more (`Latest`). */
+	signal?: AbortSignal;
+	/** Another limit of waiting than `ANSWER_MS`. */
+	wait?: number;
+}
+
 async function request<T>(
 	method: string,
 	path: string,
 	body?: unknown,
-	// Lets the request outlive the page (used when the tab is closed during a pending save).
-	keepalive = false
+	{ keepalive = false, signal, wait = ANSWER_MS }: Options = {}
 ): Promise<T> {
-	let response: Response;
 	// A file goes as it is (a track: D-329), anything else as JSON.
 	const raw = body instanceof Blob;
+	const stop = new AbortController();
+	let late = false;
+	const timer =
+		method === 'GET'
+			? setTimeout(() => {
+					late = true;
+					stop.abort();
+				}, wait)
+			: undefined;
+	const giveUp = () => stop.abort();
+	if (signal?.aborted) giveUp();
+	signal?.addEventListener('abort', giveUp);
+	/** The connection failed, or the answer broke off: why. */
+	const broken = () => new ApiError(0, late ? 'core_timeout' : 'core_unreachable');
 	try {
-		response = await fetch(path, {
-			method,
-			headers:
-				body === undefined
-					? {}
-					: { 'content-type': raw ? 'application/octet-stream' : 'application/json' },
-			body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
-			keepalive
+		let response: Response;
+		try {
+			response = await fetch(path, {
+				method,
+				headers:
+					body === undefined
+						? {}
+						: { 'content-type': raw ? 'application/octet-stream' : 'application/json' },
+				body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
+				keepalive,
+				signal: stop.signal
+			});
+		} catch {
+			throw broken();
+		}
+		if (response.status === 204) return undefined as T;
+		const text = await response.text().catch(() => {
+			throw broken();
 		});
-	} catch {
-		throw new ApiError(0, 'core_unreachable');
+		// Not JSON: a page of a proxy in front of the core, not an answer of it.
+		let data;
+		try {
+			data = JSON.parse(text);
+		} catch {
+			const down = response.status >= 502 && response.status <= 504;
+			throw new ApiError(response.status, down ? 'core_unreachable' : 'unexpected_error');
+		}
+		if (!response.ok) {
+			if (response.status === 401 && data?.code === 'not_authenticated') onSignedOut?.();
+			if (data?.code === 'database_shared_memory') onServerProblem?.();
+			throw new ApiError(response.status, data?.code ?? 'unexpected_error', data?.params ?? {});
+		}
+		return data as T;
+	} finally {
+		clearTimeout(timer);
+		signal?.removeEventListener('abort', giveUp);
 	}
-	if (response.status === 204) return undefined as T;
-	const data = await response.json().catch(() => null);
-	if (!response.ok) {
-		if (response.status === 401 && data?.code === 'not_authenticated') onSignedOut?.();
-		if (data?.code === 'database_shared_memory') onServerProblem?.();
-		throw new ApiError(response.status, data?.code ?? 'unexpected_error', data?.params ?? {});
-	}
-	return data as T;
 }
 
 export interface DatabaseHealth {
@@ -366,14 +408,21 @@ export const getDownloadAllowed = () =>
 export const askDownload = (ids: string[]) =>
 	request<{ url: string }>('POST', '/api/downloads', { ids });
 
-export const getMonths = (filter: GalleryFilter) =>
-	request<MonthBucket[]>('GET', `/api/assets/months${filterQuery(filter)}`);
-export const getMonthAssets = (month: string, filter: GalleryFilter) =>
-	request<AssetItem[]>('GET', `/api/assets${filterQuery(filter, { month })}`);
+export const getMonths = (filter: GalleryFilter, signal?: AbortSignal) =>
+	request<MonthBucket[]>('GET', `/api/assets/months${filterQuery(filter)}`, undefined, { signal });
+export const getMonthAssets = (month: string, filter: GalleryFilter, signal?: AbortSignal) =>
+	request<AssetItem[]>('GET', `/api/assets${filterQuery(filter, { month })}`, undefined, {
+		signal
+	});
 /** Photos of each group of "what to do" under the other filters, and all of them. */
 export type ShowCounts = Record<ShowCategory | 'all', number>;
-export const getShowCounts = (filter: GalleryFilter) =>
-	request<ShowCounts>('GET', `/api/assets/counts${filterQuery({ ...filter, show: [] })}`);
+export const getShowCounts = (filter: GalleryFilter, signal?: AbortSignal) =>
+	request<ShowCounts>(
+		'GET',
+		`/api/assets/counts${filterQuery({ ...filter, show: [] })}`,
+		undefined,
+		{ signal }
+	);
 export const getFilterOptions = () => request<FilterOptions>('GET', '/api/assets/filter-options');
 
 export interface LocationChange {
@@ -572,7 +621,7 @@ export const reportMapTiles = (
 	tiles: Record<string, number>,
 	problems: Record<string, MapKeyProblem>,
 	keepalive = false
-) => request<void>('POST', '/api/map-sources/report', { tiles, problems }, keepalive);
+) => request<void>('POST', '/api/map-sources/report', { tiles, problems }, { keepalive });
 
 export interface Place {
 	name: string;
@@ -932,17 +981,25 @@ const boundsQuery = (b: Bounds) => ({
 	north: String(b.north),
 	east: String(b.east)
 });
-export const getMapCells = (bounds: Bounds, zoom: number, filter: GalleryFilter) =>
+export const getMapCells = (
+	bounds: Bounds,
+	zoom: number,
+	filter: GalleryFilter,
+	signal?: AbortSignal
+) =>
 	request<MapCellsAnswer>(
 		'GET',
-		`/api/assets/map/cells${filterQuery(filter, { ...boundsQuery(bounds), zoom: String(zoom) })}`
+		`/api/assets/map/cells${filterQuery(filter, { ...boundsQuery(bounds), zoom: String(zoom) })}`,
+		undefined,
+		{ signal }
 	);
 /** The photos of a place of the map (a cell), newest first. */
 export const getMapPhotos = (
 	bounds: Bounds,
 	offset: number,
 	limit: number,
-	filter: GalleryFilter
+	filter: GalleryFilter,
+	signal?: AbortSignal
 ) =>
 	request<{ total: number; photos: AssetItem[] }>(
 		'GET',
@@ -950,7 +1007,9 @@ export const getMapPhotos = (
 			...boundsQuery(bounds),
 			offset: String(offset),
 			limit: String(limit)
-		})}`
+		})}`,
+		undefined,
+		{ signal }
 	);
 export const getHeatmap = (level: 'coarse' | 'fine') =>
 	request<number[]>('GET', `/api/assets/heatmap?level=${level}`);
@@ -1080,11 +1139,14 @@ export const getSuggestions = (
 	excludeCameras: string[] = [],
 	sameCameraOnly = false,
 	pending: PendingPoint[] = [],
-	withoutPartners = false
+	withoutPartners = false,
+	signal?: AbortSignal
 ) =>
 	request<ModuleSuggestions[]>(
 		'GET',
-		`/api/assets/${id}/suggestions${cameraQuery(excludeCameras, sameCameraOnly, pending, withoutPartners)}`
+		`/api/assets/${id}/suggestions${cameraQuery(excludeCameras, sameCameraOnly, pending, withoutPartners)}`,
+		undefined,
+		{ signal }
 	);
 
 /** Queues a worker module for the photo, or a part of it, ahead of the background runs. */
@@ -1102,8 +1164,8 @@ export const runModule = (
 		`/api/assets/${id}/modules/${module}/run${cameraQuery(excludeCameras, sameCameraOnly, [], withoutPartners)}`,
 		{ turn, ...(region ? { region } : {}) }
 	);
-export const getAsset = (id: string, filter: GalleryFilter) =>
-	request<AssetDetail>('GET', `/api/assets/${id}${filterQuery(filter)}`);
+export const getAsset = (id: string, filter: GalleryFilter, signal?: AbortSignal) =>
+	request<AssetDetail>('GET', `/api/assets/${id}${filterQuery(filter)}`, undefined, { signal });
 export const setReview = (id: string, status: ReviewStatus, filter: GalleryFilter) =>
 	request<AssetDetail>('PUT', `/api/assets/${id}/review${filterQuery(filter)}`, { status });
 export const setDateMark = (
@@ -1142,7 +1204,7 @@ export const setLocation = (
 			...(placeMark ? { place_mark: placeMark } : {}),
 			...(via ? { via } : {})
 		},
-		keepalive
+		{ keepalive }
 	);
 /** Keeps which way the camera looked (in the app only), the place as it is. */
 export const setDirection = (id: string, direction: Direction, filter: GalleryFilter) =>
@@ -1237,7 +1299,7 @@ export async function setSelectionLocation(
 				overwrite,
 				...(placeMark ? { place_mark: placeMark } : {})
 			},
-			keepalive
+			{ keepalive }
 		)
 	);
 	return {
@@ -1730,7 +1792,8 @@ export const login = (apiKey: string) =>
 export const loginWithPassword = (email: string, password: string) =>
 	request<Me>('POST', '/api/auth/login/password', { email, password });
 export const logout = () => request<void>('POST', '/api/auth/logout');
-export const getMe = () => request<Me>('GET', '/api/auth/me');
+/** Who is signed in. Nothing is shown before it, so it is not waited for long. */
+export const getMe = () => request<Me>('GET', '/api/auth/me', undefined, { wait: 15_000 });
 
 /** The Immich locked folder of the account (D-216): connected once with the password. */
 export interface LockedState {
@@ -2143,7 +2206,8 @@ export function getTrackFit(day: string, ownerId: string, camera: string) {
 	return request<{ fit: TrackFit | null }>('GET', `/api/day/${day}/fit?${params}`);
 }
 
-export const getLatestDay = () => request<{ day: string | null }>('GET', '/api/day');
+export const getLatestDay = (signal?: AbortSignal) =>
+	request<{ day: string | null }>('GET', '/api/day', undefined, { signal });
 
 /** A shift tried on a camera of the day before it is set (D-319). */
 export interface TriedShift {

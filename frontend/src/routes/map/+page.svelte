@@ -20,6 +20,8 @@
 		type MapConfig
 	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
+	import { Latest } from '#lib/latest.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
 	import { defaultFilter, filterFromUrl, filterToUrl } from '#lib/gallery/filter.js';
 	import ActiveFilters from '#lib/gallery/filters/ActiveFilters.svelte';
@@ -43,7 +45,7 @@
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { untrack } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 
 	// From this zoom a click on a circle shows its photos instead of zooming in.
 	const PLACE_ZOOM = 15;
@@ -94,11 +96,15 @@
 	let photosInView = $state<number | null>(null);
 	let mapConfig = $state<MapConfig | null>(null);
 	let error = $state<string | null>(null);
+	// The error is of something not read, which can be asked for again.
+	let unread = $state(false);
 	let loaded = $state(false);
 	let place = $state<MapBounds | null>(opened.place);
 	let placePhotos = $state.raw<AssetItem[]>([]);
 	let placeTotal = $state(0);
+	const placeAsked = new Latest();
 	let loadingPlace = false;
+	let loadingMore = false;
 	let busy = $state(false);
 	let locationOpen = $state(false);
 	let filterHeight = $state(0);
@@ -115,7 +121,7 @@
 	function boundsOf(at: MapViewState): MapBounds {
 		return { south: at.south, west: at.west, north: at.north, east: at.east };
 	}
-	let latest = 0;
+	const cellsAsked = new Latest();
 	let fittedOnce = opened.at !== null;
 
 	const round = (n: number, digits: number) => Number(n.toFixed(digits));
@@ -137,11 +143,15 @@
 			.catch(() => {});
 	});
 
-	$effect(() => {
+	function readConfig() {
 		getMapConfig()
 			.then((config) => (mapConfig = config))
-			.catch((e) => (error = errorMessage(e)));
-	});
+			.catch((e) => {
+				error = errorMessage(e);
+				unread = true;
+			});
+	}
+	$effect(readConfig);
 
 	// The address follows the map, without a new entry in the history.
 	$effect(() => {
@@ -158,10 +168,8 @@
 	});
 
 	async function loadCells(at: MapViewState, current: GalleryFilter) {
-		const mine = ++latest;
 		try {
-			const answer = await getMapCells(at, at.zoom, current);
-			if (mine !== latest) return;
+			const answer = await cellsAsked.run((signal) => getMapCells(at, at.zoom, current, signal));
 			cells = answer.cells.map((cell) => ({
 				lat: cell.latitude,
 				lon: cell.longitude,
@@ -176,13 +184,15 @@
 			photosInView = answer.photos;
 			loaded = true;
 			error = null;
+			unread = false;
 			// The first look without a place to go to: all the photos in view.
 			if (!fittedOnce && cells.length) {
 				fittedOnce = true;
 				mapView?.fitTo(cells);
 			}
 		} catch (e) {
-			if (mine === latest) error = errorMessage(e);
+			error = errorMessage(e);
+			unread = true;
 		}
 	}
 
@@ -200,12 +210,14 @@
 	async function loadPlace(bounds: MapBounds, upTo = PART) {
 		loadingPlace = true;
 		try {
-			const answer = await getMapPhotos(bounds, 0, upTo, filter);
-			if (listed !== bounds) return;
+			const answer = await placeAsked.run((signal) =>
+				getMapPhotos(bounds, 0, upTo, filter, signal)
+			);
 			placePhotos = answer.photos;
 			placeTotal = answer.total;
 		} catch (e) {
 			error = errorMessage(e);
+			unread = true;
 		} finally {
 			loadingPlace = false;
 		}
@@ -213,19 +225,35 @@
 
 	async function morePlace() {
 		const bounds = listed;
-		if (!bounds || loadingPlace) return;
-		loadingPlace = true;
+		if (!bounds || loadingPlace || loadingMore) return;
+		loadingMore = true;
 		try {
-			const answer = await getMapPhotos(bounds, placePhotos.length, PART, filter);
-			if (listed !== bounds) return;
+			const answer = await placeAsked.run((signal) =>
+				getMapPhotos(bounds, placePhotos.length, PART, filter, signal)
+			);
 			const known = new Set(placePhotos.map((photo) => photo.id));
 			placePhotos = [...placePhotos, ...answer.photos.filter((photo) => !known.has(photo.id))];
 			placeTotal = answer.total;
 		} catch (e) {
 			error = errorMessage(e);
+			unread = true;
 		} finally {
-			loadingPlace = false;
+			loadingMore = false;
 		}
+	}
+
+	onDestroy(() => {
+		cellsAsked.cancel();
+		placeAsked.cancel();
+	});
+
+	/** Asks again for what could not be read. */
+	function readAgain() {
+		error = null;
+		unread = false;
+		if (view) loadCells(view, filter);
+		if (listed) loadPlace(listed, Math.max(placePhotos.length, PART));
+		if (!mapConfig) readConfig();
 	}
 
 	// The place open in the address (back from a photo) or chosen, else what is in view, with the
@@ -234,6 +262,10 @@
 		const bounds = listed;
 		void filter;
 		void galleryChanges.count;
+		// The list of the place or of the filter before is not waited for.
+		placeAsked.cancel();
+		loadingPlace = false;
+		loadingMore = false;
 		if (!bounds) {
 			placePhotos = [];
 			return;
@@ -354,7 +386,7 @@
 		</div>
 
 		{#if error}
-			<p class="bad" role="alert">{error}</p>
+			<LoadError text={error} onretry={unread ? readAgain : undefined} />
 		{/if}
 
 		<div class="layout" class:with-place={listed !== null} style:--_filter="{filterHeight}px">
@@ -524,9 +556,6 @@
 			margin-inline: calc(var(--space-3) * -1);
 			padding-inline: var(--space-3);
 		}
-	}
-	.bad {
-		color: var(--color-danger-text);
 	}
 	.layout {
 		display: grid;

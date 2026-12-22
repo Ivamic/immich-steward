@@ -9,6 +9,8 @@ export function errorMessage(error: unknown): string {
 	switch (error.code) {
 		case 'core_unreachable':
 			return m.error_core_unreachable();
+		case 'core_timeout':
+			return m.error_core_timeout();
 		case 'database_shared_memory':
 			return m.error_database_shared_memory();
 		case 'too_many_photos':

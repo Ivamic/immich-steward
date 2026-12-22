@@ -5,6 +5,10 @@
 	import AccountMenu from '#lib/AccountMenu.svelte';
 	import FestiveHat from '#lib/festive/FestiveHat.svelte';
 	import HeaderMenu from '#lib/HeaderMenu.svelte';
+	import { errorMessage } from '#lib/errors.js';
+	import { bulkNotices } from '#lib/gallery/bulk.svelte.js';
+	import { saves } from '#lib/saves.svelte.js';
+	import LoadError from '#lib/ui/LoadError.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { session } from '#lib/session.svelte.js';
@@ -24,9 +28,10 @@
 	import Icon from '#lib/ui/Icon.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
 	import '#lib/styles/index.css';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { page, updated } from '$app/state';
+	import { untrack } from 'svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -38,14 +43,43 @@
 		document.documentElement.lang = getLocale();
 	});
 
+	// Who is signed in could not be asked (the core is starting, or the network is away): said with
+	// a retry, and asked again by itself. Only the core's own word leads to the sign-in page.
+	const ASK_AGAIN_MS = 5000;
+	let unasked = $state<string | null>(null);
+	let askAgain: ReturnType<typeof setTimeout> | undefined;
+
+	async function askWho() {
+		clearTimeout(askAgain);
+		try {
+			session.user = await getMe();
+		} catch (error) {
+			if (!(error instanceof ApiError && error.status === 401)) {
+				// Signed in meanwhile, on the sign-in page: nothing left to ask.
+				if (session.checked) return;
+				unasked = errorMessage(error);
+				askAgain = setTimeout(askWho, ASK_AGAIN_MS);
+				return;
+			}
+			session.user = null;
+		}
+		unasked = null;
+		session.checked = true;
+	}
 	$effect(() => {
-		getMe()
-			.then((user) => (session.user = user))
-			.catch((error) => {
-				session.user = null;
-				if (!(error instanceof ApiError && error.status === 401)) console.error(error);
-			})
-			.finally(() => (session.checked = true));
+		untrack(askWho);
+		return () => clearTimeout(askAgain);
+	});
+
+	// An old tab after an update of the server: the next page it opens is loaded anew. Not while
+	// something is on its way to Immich, which the page here still shows and can undo.
+	onNavigate(({ from, to }) => {
+		if (!updated.current || !to || to.url.pathname === from?.url.pathname) return;
+		if (saves.items.some((save) => save.phase === 'pending' || save.phase === 'saving')) return;
+		if (bulkNotices.busy.size) return;
+		location.href = to.url.href;
+		// Nothing more is drawn here.
+		return new Promise(() => {});
 	});
 
 	// A request finds the session over (it expired, or another tab signed in elsewhere): to the
@@ -54,10 +88,12 @@
 		if (session.checked) session.user = null;
 	});
 
+	/** The pages for anyone. */
+	const open = $derived(page.url.pathname === loginPath || page.url.pathname === aboutPath);
+
 	// Everything except the sign-in page and About (the license and the source code are for
 	// anyone who reaches the app) requires a signed-in user. After signing in, back to the page.
 	$effect(() => {
-		const open = page.url.pathname === loginPath || page.url.pathname === aboutPath;
 		if (session.checked && !session.user && !open) {
 			const back = page.url.pathname + page.url.search;
 			const next = back === resolve('/') ? '' : `?next=${encodeURIComponent(back)}`;
@@ -222,11 +258,13 @@
 		page.route.id?.startsWith('/day') ||
 		page.route.id?.startsWith('/groups')}
 >
-	{#if session.checked}
+	{#if session.checked || (unasked && open)}
 		<!-- Opening or closing the locked folder shows or hides its photos everywhere. -->
 		{#key locked.version}
 			{@render children()}
 		{/key}
+	{:else if unasked}
+		<LoadError text={unasked} onretry={askWho} />
 	{/if}
 </main>
 

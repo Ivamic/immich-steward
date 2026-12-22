@@ -36,6 +36,8 @@ between releases.
 - An answer that is not from Steward, such as a page of a proxy in front of it, is an error, not an
   empty gallery.
 - A page whose code could not be loaded says so in your language, with a button to load it again.
+- **A tab used for long grew heavy.** Each visit to the gallery left its tiles in the memory of the
+  browser when thumbnails were still loading as you left it.
 - The menu item Day could take you to the latest day after you had already gone to another page.
 - The button that sets the place for the photos of a group no longer reads "Set it on 1 photos".
 - A model that breaks down and gives NaN or infinity instead of numbers is told as such in the list

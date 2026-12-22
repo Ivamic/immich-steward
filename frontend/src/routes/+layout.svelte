@@ -3,6 +3,7 @@
 	import favicon from '#lib/assets/favicon.svg';
 	import { ApiError, getMe, logout, whenServerProblem, whenSignedOut } from '#lib/api.js';
 	import AccountMenu from '#lib/AccountMenu.svelte';
+	import FestiveHat from '#lib/festive/FestiveHat.svelte';
 	import HeaderMenu from '#lib/HeaderMenu.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
@@ -151,9 +152,11 @@
 
 <header class="st-header" class:st-header--menu={session.user}>
 	<!-- Signed out, the logo leads back to the sign-in (from About), but is no link on it. -->
-	<Brand
-		href={session.user ? resolve('/') : page.url.pathname !== loginPath ? loginPath : undefined}
-	/>
+	<FestiveHat>
+		<Brand
+			href={session.user ? resolve('/') : page.url.pathname !== loginPath ? loginPath : undefined}
+		/>
+	</FestiveHat>
 	{#if session.user}
 		<nav class="st-header__nav">
 			{#each pages as item (item.href)}

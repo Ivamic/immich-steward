@@ -132,8 +132,10 @@ async function scrollToJuly(page: Page) {
 	await page.mouse.wheel(0, 300);
 	await expect
 		.poll(async () => {
-			const { id } = await photoOnScreen(page);
-			return photos.find((p) => p.id === id)?.local_taken_at;
+			// None for a moment while the months are drawn: asked again (a poll does not outlive an
+			// error).
+			const seen = await photoOnScreen(page).catch(() => null);
+			return photos.find((p) => p.id === seen?.id)?.local_taken_at ?? '';
 		})
 		.toMatch(/^2024-07/);
 }

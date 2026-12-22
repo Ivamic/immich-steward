@@ -5,14 +5,18 @@
 <h1 align="center">Steward for Immich</h1>
 
 <p align="center">
-  Bring deine Fotos ohne GPS zurück auf die Karte — mehrere unabhängige Hinweise, eine Karte, du entscheidest.
+  <b>Finde heraus, wo deine Fotos ohne GPS entstanden sind.</b><br>
+  Steward schlägt den Ort vor, du bestätigst ihn, Immich bekommt den Standort.
 </p>
 
 <p align="center">
   <a href="https://github.com/Ivamic/immich-steward/releases"><img src="https://img.shields.io/github/v/release/Ivamic/immich-steward?include_prereleases&sort=semver" alt="Release"></a>
   <a href="https://github.com/Ivamic/immich-steward/actions/workflows/ci.yml"><img src="https://github.com/Ivamic/immich-steward/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/Ivamic/immich-steward" alt="Lizenz: AGPL-3.0"></a>
-  <img src="https://img.shields.io/badge/self--hosted-Docker%20Compose-2496ED?logo=docker&logoColor=white" alt="Selbst gehostet mit Docker Compose">
+</p>
+
+<p align="center">
+  <a href="#schnellstart">Schnellstart</a> · <a href="docs/README.md">Dokumentation</a> · <a href="CHANGELOG.md">Änderungen</a> · <a href="https://github.com/Ivamic/immich-steward/discussions">Diskussionen</a>
 </p>
 
 <p align="center">
@@ -20,300 +24,160 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-neighbors-route.webp" alt="Fotokarte: die Route zwischen kurz davor und danach aufgenommenen Fotos, mit drei vorgeschlagenen Orten auf der Karte und in der Liste">
+  <img src="docs/images/confirmed-by-details.webp" alt="Fotokarte: ähnliche Fotos desselben Ortes, zu 98 % sicher und durch übereinstimmende Details bestätigt, auf einer Satellitenkarte">
 </p>
 
-> Dies ist eine mit Hilfe von KI erstellte Übersetzung der [englischen README](README.md), die
-> maßgeblich bleibt. Die Dokumentation und der Teil für Entwickler sind vorerst nur auf Englisch.
-> Verbesserungen der Übersetzung sind sehr willkommen.
+> Dies ist eine mit Hilfe von KI erstellte Übersetzung der [englischen README](README.md);
+> maßgeblich ist das englische Original. Die Dokumentation gibt es vorerst nur auf Englisch.
+> Korrekturen der Übersetzung sind willkommen.
 
-> [!IMPORTANT]
-> **Update auf 0.6 von 0.5 oder älter: ein Schritt von Hand, einmalig.**
->
-> **Warum.** Bis 0.5 nannte `compose.yaml` die genaue Version der App, darum brauchte jedes
-> Update auch `git pull`. Ab 0.6 folgt `compose.yaml` der Hauptversion und liest alle
-> Einstellungen aus `.env`: Die Datei bleibt gleich, und jedes weitere Update ist nur noch
-> `docker compose pull` und `docker compose up -d`.
->
-> **Wie.** Im Ordner der App; deine `.env` und deine Daten bleiben, wie sie sind.
->
-> Ohne Worker:
->
-> ```sh
-> curl -L -o compose.yaml https://github.com/Ivamic/immich-steward/releases/latest/download/compose.yaml
-> docker compose pull
-> docker compose up -d
-> ```
->
-> Mit dem Worker auf dem Server:
->
-> ```sh
-> curl -L -o compose.yaml https://github.com/Ivamic/immich-steward/releases/latest/download/compose.yaml
-> docker compose --profile worker pull
-> docker compose --profile worker up -d
-> ```
->
-> Steht in `.env` eine Zeile `STEWARD_VERSION=…`, entferne sie vorher: Sie würde die alte Version festhalten. [Details](docs/updating.md#coming-from-05-or-older) (Englisch).
+Gescannte Abzüge, alte Digitalkameras, Bilder aus Messengern: Sie alle landen ohne Standort in
+[Immich](https://immich.app) und erscheinen nie auf der Karte. In Immich kannst du einen Ort
+eintragen. Steward hilft dir herauszufinden, welcher Ort es war.
+
+Steward ist eine selbst gehostete Begleit-App, die neben deinem Immich-Server läuft.
+
+- **Mehrere Hinweise, eine Karte.** Kurz davor und danach aufgenommene Fotos, ähnliche Fotos deiner
+  eigenen Mediathek, GPS-Tracks und ein neuronales Netz schlagen jeweils einen Ort vor. Du siehst
+  alles zusammen.
+- **Zeigt dir, warum.** Steward findet dasselbe Gebäude auf einem anderen deiner Fotos und zeichnet
+  Linien zwischen den gemeinsamen Details.
+- **Du entscheidest.** Kein Standort wird in Immich geschrieben, bevor du ihn bestätigst, und jeder
+  geschriebene Standort lässt sich rückgängig machen.
+  [Was in Immich geschrieben wird](docs/privacy.md#what-the-app-writes-to-immich)
+- **Privat.** Deine Fotos werden nie an fremde Dienste gesendet: Die neuronalen Netze laufen auf
+  deinen eigenen Computern. [Was deinen Server verlässt](docs/privacy.md)
+- **Für große Archive gemacht.** Setze den Ort vieler Fotos auf einmal, mit Filtern, Gruppen
+  derselben Ansicht und Tastenkürzeln.
+- **Für die ganze Familie.** Alle melden sich mit ihrem eigenen Immich-Konto an und sehen ihre eigene
+  Mediathek.
 
 > [!NOTE]
-> **Ab 0.15.1 führt der Worker einen Cache** dessen, was die Modelle in deinen Fotos gefunden haben
-> (ihre Punkte und Karten von Menschen und Tieren, keine Fotos): Der Abgleich der Details läuft
-> dadurch um ein Vielfaches schneller. Bis zu 512 MB Arbeitsspeicher und 8 GB Platz im Volume der
-> Modelle, nie mehr als ein Drittel des freien Platzes. Fotos aus dem gesperrten Ordner kommen nie
-> auf die Platte. Zum Abschalten in `.env` `STEWARD_WORKER_CACHE_DISK_MB=0` (Platte) und
-> `STEWARD_WORKER_CACHE_MEMORY_MB=0` (Speicher) setzen. [Details](docs/updating.md#the-cache-of-the-worker-from-0151) (Englisch).
+> Steward ist eine frühe Version in aktiver Entwicklung. Rechne mit Fehlern und sichere deine
+> Immich-Mediathek, bevor du Standorte hineinschreibst.
 
-> **Status: in aktiver Entwicklung.** Eine frühe Version: Die Durchsicht von Fotos ohne Standort,
-> Vorschläge aus zeitlich nahen Fotos, GeoCLIP und ähnliche Fotos deiner eigenen Mediathek
-> funktionieren bereits; die anderen Module folgen noch. Rechne mit Fehlern und Änderungen
-> zwischen den Versionen und lege eine Sicherung deiner Immich-Mediathek an, bevor du Standorte
-> hineinschreibst.
+## Sieh, warum ein Vorschlag stimmt
 
-Eine selbst gehostete Begleit-App für [Immich](https://immich.app). Für jedes Foto ohne Standort
-schlagen mehrere Module — zeitlich nahe Fotos, das neuronale Netz GeoCLIP und ähnliche Fotos
-desselben Ortes aus deiner eigenen Mediathek — vor, wo es aufgenommen wurde, alle auf einer
-Karte. Du wählst mit einem Klick oder einer Taste oder setzt den Standort vieler Fotos auf
-einmal. In Immich wird nichts geschrieben, bevor du das tust, und jede Änderung lässt sich
-rückgängig machen.
+<p align="center">
+  <img src="docs/images/shared-details.webp" width="800" alt="Gemeinsame Details zweier Fotos einer Kirche, an einem sonnigen Tag und im Schnee, durch Linien verbunden">
+</p>
 
-Typischer Fall: ein Familienfotoarchiv mit eingescannten Abzügen, alten Digitalkameras ohne GPS
-oder Downloads aus Messengern, die ihre Metadaten verloren haben.
+Dieselbe Kirche, bei Sonne und im Schnee. Wenn hundert Details übereinstimmen, gilt der Vorschlag als
+bestätigt. In der Familienmediathek des Autors lagen solche Vorschläge in 95 von 100 Fällen auf 1 km
+genau richtig.
 
-## Idee
+## Schnellstart
 
-### Den Ort finden
-
-Die App vereint mehrere unabhängige **Module zur Standortbestimmung**. Jedes Modul schlägt einen
-oder mehrere mögliche Orte vor, und alle Vorschläge werden zusammen auf einer Karte gezeigt,
-farblich nach Modul und nummeriert nach Rang. Du siehst sie dir an, wählst einen aus oder setzt
-einen Punkt von Hand.
-
-Verfügbare Module:
-
-- **Zeitliche Nachbarn** — kurz davor und danach aufgenommene Fotos, die schon einen Standort
-  haben. Die Route zwischen ihnen wird auf der Karte gezeichnet, nach Zeit eingefärbt; Kameras
-  mit falsch gehender Uhr lassen sich ausschließen, oder nur die Kamera des Fotos behalten.
-- **GeoCLIP** *(optionaler Worker)* — weltweite Bild-Geolokalisierung durch ein neuronales Netz,
-  lokal auf der CPU des Servers oder auf der GPU eines anderen Computers. Mit Konfidenz
-  angezeigt, mit einem Galeriefilter für seine sicheren Schätzungen. Es kann sich auch nur einen
-  Teil des Fotos ansehen: ein Gebäude hinter einer Menschenmenge, ein Schild, einen Berg am
-  Horizont.
-- **Ähnliche Fotos** *(optionaler Worker)* — Fotos desselben Ortes aus deiner eigenen Mediathek,
-  mit Standort: dieselbe Straße, dasselbe Haus, derselbe Blick oder Raum, aus einem anderen
-  Winkel oder zu einer anderen Jahreszeit. Nutzt [MegaLoc](https://github.com/gmberton/MegaLoc),
-  ein Modell zum Wiedererkennen von Orten; in einer echten Familienmediathek liegt etwa die
-  Hälfte seiner Vorschläge auf 1 km genau richtig, bei den sicheren mehr als acht von zehn. Wie
-  sicher ein Vorschlag ist, hängt auch davon ab, wie weit die ähnlichsten Fotos auseinanderliegen.
-  Die Suche berücksichtigt immer auch die Standorte, die du inzwischen gesetzt hast.
-- **Detailabgleich** *(optionaler Worker)* — sieht sich genauer an, was die ähnlichen Fotos
-  gefunden haben: Er vergleicht das Foto Punkt für Punkt mit den ähnlichsten
-  ([ALIKED](https://github.com/Shiaoming/ALIKED) und
-  [LightGlue](https://github.com/cvg/LightGlue)). Ein Vorschlag, dessen Foto hundert Details mit
-  deinem gemeinsam hat, wird als bestätigt markiert und zuerst gezeigt: In einer echten
-  Familienmediathek lag ein solcher Vorschlag in 95 von 100 Fällen auf 1 km genau richtig. Ein
-  Klick zeigt beide Fotos nebeneinander, mit Linien zwischen den gemeinsamen Details.
-  Menschen und Tiere bleiben beim Vergleich außen vor, damit dieselbe Person oder derselbe Hund
-  auf zwei Fotos keinen Ort bestätigt.
-
-Um einen Ort mit eigenen Augen zu prüfen, lassen sich Satellitenbilder unter der Karte
-anzeigen: Sentinel-2 von EOX (ohne Schlüssel), Esri World Imagery oder MapTiler Satellite (mit
-eigenem Schlüssel). Alle sind aus, bis du einen einschaltest.
-
-**Straßenbilder** *(Beta)*: Fotos der Straße von anderen Leuten, von
-[Panoramax](https://panoramax.fr) und [Mapillary](https://www.mapillary.com) (mit eigenem
-Token), im Umkreis von 100 m um den Punkt, in einem Streifen unter der Karte. Nur die Koordinaten
-des Punkts gehen an sie, und erst wenn du eine Quelle einschaltest. Ein Worker vergleicht sie mit
-deinem Foto: Bilder derselben Szene kommen zuerst, mit Linien zwischen den gemeinsamen Details,
-und aus ihnen ermittelt die App, wohin die Kamera blickte, als Kegel auf der Karte. Dein Foto
-bleibt zu Hause.
-
-**Gruppen** fassen Fotos derselben Ansicht von selbst zusammen, mit und ohne Standort: Liegen die
-Fotos mit Standort an einer Stelle, lässt sich dieser Ort in einem Schritt auf die übrigen
-übertragen, nachdem du ihn auf der Karte geprüft hast. Was im Lauf der Jahre umgezogen ist, zeigt
-sich Monat für Monat, eine unpassende Stelle fällt auf, und Gruppen eines Ortes lassen sich in einem
-Ordner zusammenhalten. Fotos ohne Ortsmerkmale (ein Haustier, ein Dokument) lassen sich markieren,
-damit sie nichts vorschlagen; die App markiert auch solche, die deinen Markierungen ähneln, und
-findet weitere zum Ansehen, nach einer Beschreibung über die intelligente Suche von Immich.
-
-Die Galerie zeigt deine Fotos nach Monat und Tag und markiert die mit einer leichten Antwort: ein
-Foto mit Standort wenige Minuten davor oder danach, eine sichere GeoCLIP-Schätzung, ein ähnliches
-Foto mit Standort. Videos spielen in der Galerie und in der Fotokarte. Alles funktioniert auch
-auf dem Handy.
-
-Zwei Modi, umgeschaltet in der Kopfzeile: **Ansehen**, um die Mediathek anzusehen — alle Fotos,
-die Fotokarte groß mit einer kleinen Karte — und **Arbeiten**, um Orte zu finden. Ein Worker-Modul
-findet einmal die Menschen und Tiere auf jedem Foto und Video; die Galerie
-filtert nach Menschen, Tieren und Fahrzeugen. Die Filter stehen in einem Bereich links, in
-Abschnitten, jeder mit drei Stellungen: *ohne*, *mit* oder *nur*; Filtersätze werden unter einem
-Namen gespeichert. Ähnliche Fotos und der Detailabgleich sehen auch Videos an, über ihr
-Titelbild.
-
-Die Seite **Karte** zeigt deine Fotos mit Standort, auf dem Server nach Orten gezählt; aus der Nähe
-zeigen die Orte ein Foto, und die Fotos im Ausschnitt stehen neben der Karte.
-
-**Der Tag auf der Karte** *(Beta)* legt die Fotos aller Kameras eines Tages auf eine gemeinsame
-Zeit: Das Telefon, das aufgezeichnet hat, wo du warst, zeichnet den Weg, und die Fotos einer Kamera
-ohne GPS bekommen darauf einen Punkt nach ihrer Zeit, gesetzt per Taste oder durch Ziehen auf die
-Karte. Eine Kamera mit falsch gehender Uhr (noch auf der Zeit von zu Hause, ein paar Minuten vor)
-wird mit einer Verschiebung ihrer Uhr ausgerichtet, sofort auf der Karte und auf einer Zeitleiste
-ausprobiert; die Zeit mit der Verschiebung lässt sich per Knopf in Immich schreiben, mit Vorschau
-vorher und Rückgängig danach. Ein nur ungefähr bekanntes Datum oder ein ungefährer Ort lässt sich
-so markieren und führt dann kein anderes Foto mehr in die Irre; ein falsches Datum lässt sich
-korrigieren, so genau es bekannt ist.
-
-**GPS-Tracks** *(Beta)*: Dateien eines Loggers, einer Uhr, einer Handy-App oder von Google Timeline
-(GPX, TCX, KML, GeoJSON, der Timeline-Export des Telefons und das ältere Takeout) werden auf deinem
-Server gelesen, nach dem Gerät, das sie aufgezeichnet hat, ohne einen Punkt doppelt. Auf dem Tag
-erscheint ein Track als Spur und Linie, und ein Foto ohne Ort bekommt den Punkt des Tracks zu seiner
-Zeit; die Verschiebung der Uhr einer Kamera wird aus dem Track selbst gefunden. Die an einem Tag
-mitgenommenen Kameras lassen sich dem Gerät für diesen Tag zuordnen. Die Tage eines Tracks öffnen den
-Tag, mit den Fotos, die noch einen Ort brauchen. Ein Track mit falscher Zeit wird wie die Uhr einer
-Kamera verschoben.
-
-**Deine Fotos in der Nähe** *(Beta)*: deine eigenen Fotos mit Standort nahe einem Punkt werden auf
-einem Worker Detail für Detail mit dem Foto verglichen, sodass eine Aufnahme derselben Stelle von
-einer anderen Seite oder in einer anderen Jahreszeit gefunden wird, auch wo ähnliche Fotos sie
-verfehlen.
-
-### Fotos bearbeiten
-
-Ein Foto lässt sich in der App drehen, um es besser zu sehen; die Module arbeiten mit dem
-gedrehten Foto, und die Drehung kann in Immich gespeichert werden. Fotos, die auf der Seite
-liegen, findet ein Worker-Modul und listet sie gesammelt auf (auf Wunsch so gezeigt, wie sie
-gedreht aussähen), um sie in einem Schritt in Immich zu drehen.
-
-**Alben** von Immich lassen sich aus der Galerie füllen: Wähle Fotos mit beliebigen Filtern und in
-beliebiger Reihenfolge (alle Videos einiger Jahre, älteste zuerst) und füge sie einem vorhandenen
-oder neuen Album hinzu, in einem Schritt, der sich rückgängig machen lässt. Die Seite **Alben**
-zeigt deine und die geteilten Alben; ein Album öffnet sich in der Galerie mit all ihren Filtern,
-eigene lassen sich umbenennen oder löschen.
-
-### Außerdem
-
-Fotos, die ein **Partner** in Immich mit dir teilt, dienen ebenfalls als Vorschläge für deine, wenn
-er die App auf demselben Server nutzt: als zeitliche Nachbarn, ähnliche Fotos und beim Abgleich der
-Details. Sie werden nur gelesen, nie geändert.
-
-Auch Fotos im **gesperrten Ordner** von Immich können mitmachen: einmal mit deinem Immich-Passwort
-verbunden, öffnet sich der Ordner in der App mit deiner PIN; seine Fotos werden nur angezeigt und
-verarbeitet, solange er offen ist. Jeder Punkt öffnet sich mit einem Klick in **Google Maps**
-(Satellit oder Street View).
-
-**Sicherungen** dessen, was du entschieden hast (die geschriebenen Orte und ihr Verlauf,
-Markierungen, Gruppen, Einstellungen), entstehen jede Nacht in einem Ordner neben `compose.yaml`
-und lassen sich jederzeit herunterladen.
-
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Fotokarte: ähnliche Fotos desselben Ortes, zu 98 % sicher und durch übereinstimmende Details bestätigt, auf einer Satellitenkarte"></td>
-    <td width="50%"><img src="docs/images/shared-details.webp" alt="Gemeinsame Details zweier Fotos einer Kirche, an einem sonnigen Tag und im Schnee, durch Linien verbunden"></td>
-  </tr>
-  <tr>
-    <td>Ähnliche Fotos aus deiner eigenen Mediathek finden den Ort, und der Detailabgleich bestätigt ihn: ein Foto einer Uferstraße ohne GPS.</td>
-    <td>Warum es sicher ist: die Details, die beide Fotos teilen, durch Linien verbunden – über Jahreszeiten und Kameras hinweg.</td>
-  </tr>
-  <tr>
-    <td width="50%"><img src="docs/images/several-modules.webp" alt="Ähnliche Fotos, GeoCLIP und zeitliche Nachbarn auf einer Satellitenkarte von Grenoble: Gebiete, die Route zwischen den Fotos davor und danach, eine Heatmap"></td>
-    <td width="50%"><img src="docs/images/group.webp" alt="Eine Gruppe aus 52 Fotos einer Ansicht: 46 mit Standort liegen an einer Stelle, der Ort lässt sich den übrigen 6 zuweisen"></td>
-  </tr>
-  <tr>
-    <td>Mehrere Module zugleich: das GeoCLIP-Gebiet, die Route zwischen den davor und danach aufgenommenen Fotos und die Heatmap der Orte in der Nähe.</td>
-    <td>Gruppen: Fotos einer Ansicht finden sich von selbst; stimmen die Fotos mit Standort überein, bekommen die anderen den Ort in einem Schritt.</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie mit der Filterleiste links: Fotos ohne Menschen, mit und ohne Standort, die Zeichen der Hinweise darauf, die aktiven Filter als Chips darüber, rechts die Zeitleiste"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Die Galerie: die Filter in einer Leiste nach Abschnitten, mit ohne / mit / nur für jede Markierung; aktive Filter sind Chips über den Fotos, rechts die Zeitleiste.</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/map.webp" alt="Europakarte mit Foto-Clustern und derselben Filterleiste: Querformat-Fotos ohne Personen, rechts die Fotos im sichtbaren Bereich"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Die Karte nutzt dieselben Filter: hier Querformat-Fotos ohne Personen, daneben die Fotos des sichtbaren Bereichs.</td>
-  </tr>
-  <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Status: der Server, die Mediathek, die Worker (einer mit Grafikkarte) und der Fortschritt jedes Moduls"></td>
-  </tr>
-  <tr>
-    <td colspan="2">Status: die Mediathek und ihre Synchronisierung, die Worker und was sie tun, der Fortschritt jedes Moduls und eine Pause für die Hintergrundläufe.</td>
-  </tr>
-</table>
-
-## Grundsätze
-
-- **Nichts wird automatisch in Immich geschrieben.** Koordinaten werden erst gesendet, nachdem du
-  einen Standort bestätigt hast, Alben ändern sich nur auf deinen Klick. Jede Änderung lässt sich
-  rückgängig machen. Eines geht von selbst mit einem Standort mit: bei einem Foto, dessen Kamera
-  keine Zeitzone gespeichert hat, sein Datum mit dem Versatz des Ortes, damit Immich weiter die
-  Zeit der Kamera zeigt, statt sie zu verschieben.
-- **Lokal zuerst.** Die Standardmodule laufen auf deiner eigenen Hardware. Module, die Bilder an
-  Dienste Dritter senden, laufen nie automatisch — nur auf ausdrücklichen Wunsch, mit einem
-  klaren Hinweis, was wohin gesendet wird.
-- **Suche in einem Bildbereich.** Führt das ganze Bild in die Irre (zum Beispiel eine
-  Menschenmenge vor einem Denkmal), wähle einen Teil des Bildes und führe die Erkennung nur
-  darauf aus.
-- **Markierung „Kein Standort sinnvoll“.** Markiere Fotos, bei denen ein Standort keinen Sinn
-  ergibt, damit sie nie wieder in deiner Aufgabenliste auftauchen.
-
-## Installation
-
-Steward läuft mit Docker Compose neben deinem Immich-Server (Immich v3.x oder v4.x):
+Du brauchst Docker mit Compose und Immich v3.x oder v4.x.
 
 ```sh
 mkdir immich-steward && cd immich-steward
 curl -L -o compose.yaml https://github.com/Ivamic/immich-steward/releases/latest/download/compose.yaml
 curl -L -o example.env https://github.com/Ivamic/immich-steward/releases/latest/download/example.env
-cp example.env .env      # STEWARD_IMMICH_URL, STEWARD_SECRET_KEY und DB_PASSWORD setzen
+cp example.env .env
+mkdir backups && sudo chown 1000:1000 backups
+```
+
+Setze drei Werte in `.env`:
+
+| Einstellung | Wert |
+|---|---|
+| `STEWARD_IMMICH_URL` | die Adresse von Immich in deinem Netzwerk, z. B. `http://192.168.1.10:2283` (nicht `localhost`) |
+| `STEWARD_SECRET_KEY` | die Ausgabe von `openssl rand -hex 32` |
+| `DB_PASSWORD` | die Ausgabe von `openssl rand -hex 16` |
+
+Dann starte die App:
+
+```sh
 docker compose up -d
 ```
 
-Die Images werden aus der GitHub Container Registry geladen (`ghcr.io/ivamic/immich-steward-core`,
-`amd64` und `arm64`); sie lassen sich auch
-[aus dem Quellcode bauen](docs/updating.md#building-the-images-from-source). Aktualisieren:
-`docker compose pull && docker compose up -d`.
+Öffne `http://<dein-server>:8780` und melde dich mit deinem Immich-Konto an.
 
-Öffne dann `http://<dein-server>:8780` und melde dich mit deinem Immich-Konto an.
+Vorschläge aus zeitlich nahen Fotos funktionieren sofort. Für die neuronalen Netze kommt der
+optionale [Worker](docs/workers.md) dazu: auf demselben Server oder auf einem anderen Computer, mit
+oder ohne Grafikkarte.
 
-GeoCLIP und ähnliche Fotos laufen in einem optionalen Worker-Container (2 bis 4 GB RAM, wenn
-beide Modelle geladen sind): Setze `STEWARD_WORKER_TOKEN` in `.env` und starte mit
-`docker compose --profile worker up -d`.
-Worker können auch auf anderen Computern in deinem Netzwerk laufen: **Status → Gerät
-hinzufügen** zeigt die Befehle zum Kopieren ([mehr](docs/workers.md#a-worker-on-another-computer)).
+[Installation Schritt für Schritt](docs/install.md), auch für Portainer und Synology ·
+[Aktualisieren](docs/updating.md) (von 0.5 oder älter: [ein Schritt von Hand](docs/updating.md#coming-from-05-or-older)) ·
+[Fehlerbehebung](docs/troubleshooting.md)
 
-Die [Dokumentation](docs/README.md) (auf Englisch) erklärt alles Schritt für Schritt:
-[Installation](docs/install.md), [Nutzung der App](docs/usage.md), [Worker](docs/workers.md),
-[Konfiguration](docs/configuration.md), [Aktualisierung](docs/updating.md),
-[Datenschutz](docs/privacy.md) und [Fehlerbehebung](docs/troubleshooting.md).
+## Wie der Ort gefunden wird
 
-## Feedback und Mitwirken
+<p align="center">
+  <img src="docs/images/time-neighbors-route.webp" alt="Fotokarte: die Route zwischen kurz davor und danach aufgenommenen Fotos, mit drei vorgeschlagenen Orten auf der Karte und in der Liste">
+</p>
 
-- **Fehler** — eröffne ein [Issue](https://github.com/Ivamic/immich-steward/issues) mit den
-  Versionen von Steward und Immich und den Schritten zum Nachstellen.
-- **Ideen und Fragen** — starte einen Thread in
-  [Discussions](https://github.com/Ivamic/immich-steward/discussions). Berichte, wie du die App
-  nutzt und bei welchen Fotos sie scheitert, sind ebenfalls willkommen.
-- **Deine Sprache** — die Oberfläche gibt es auf Englisch, Deutsch, Französisch, Italienisch und
-  Russisch. Wenn du eine andere Sprache möchtest, eröffne ein [Issue](https://github.com/Ivamic/immich-steward/issues); Hilfe beim
-  Prüfen der Übersetzung ist besonders willkommen.
-- **Pull Requests** sind willkommen. Bei allem, was über eine kleine Korrektur hinausgeht,
-  besprich es bitte zuerst in einem Issue oder einer Diskussion, damit deine Arbeit zum Projekt
-  passt.
-- **Sicherheitsprobleme** — bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
-- **Vertrauliches** — für alles, was du nicht öffentlich besprechen möchtest, schreib an
-  [ivamic@proton.me](mailto:ivamic@proton.me). Fehler und Fragen gehören besser in Issues und Diskussionen:
-  Die Antwort hilft dann auch anderen.
+| Hinweis | So funktioniert er | Braucht einen Worker |
+|---|---|---|
+| **Zeitliche Nachbarn** | Kurz davor und danach aufgenommene Fotos mit Standort, mit der Route dazwischen | nein |
+| **GPS-Tracks** *(Beta)* | Wo ein Logger, eine Uhr oder ein Telefon zu dieser Zeit war: GPX, TCX, KML, GeoJSON, Google-Zeitachse | nein |
+| **Ähnliche Fotos** | Dieselbe Straße, dasselbe Haus oder dieselbe Ansicht in deiner Mediathek, auch zu einer anderen Jahreszeit | ja |
+| **Detailabgleich** | Vergleicht ähnliche Fotos Punkt für Punkt, um den Ort zu bestätigen | ja; im Hintergrund nur mit Grafikkarte |
+| **GeoCLIP** | Ein neuronales Netz schätzt den Ort, überall auf der Welt | ja |
+
+Passt kein Hinweis? Suche nach einer Adresse oder setze den Punkt selbst auf die Karte.
+[Mehr über Vorschläge](docs/usage.md#suggestions)
+
+## Was die App noch kann
+
+- **[Der Tag](docs/usage.md#the-day-on-the-map)** *(Beta)*: die Fotos all deiner Kameras auf einer
+  Karte und einer Zeitskala, sodass das Telefon zeigt, wo die Kamera war. Berichtigt Kameras mit
+  falsch gestellter Uhr.
+- **[Gruppen](docs/usage.md#groups)**: Fotos einer Ansicht sammeln sich von selbst; setze den Ort für
+  alle in einem Schritt.
+- **[Karte](docs/usage.md#the-map)** und **[Galerie](docs/usage.md#the-gallery)** mit Filtern nach
+  Ort, Menschen, Tieren, Kamera und mehr. Beide funktionieren auch auf dem Telefon.
+- **[Straßenbilder](docs/usage.md#street-level-images)** *(Beta)* von Panoramax und Mapillary, um
+  einen Punkt mit eigenen Augen zu prüfen.
+- **[Alben](docs/usage.md#albums)**: fülle Immich-Alben aus jedem Filter.
+  **[Gedrehte Fotos](docs/usage.md#turned-photos)**: finde und drehe sie.
+- **[Fotos von Partnern](docs/usage.md#photos-of-partners)** und der
+  **[gesperrte Ordner](docs/usage.md#the-locked-folder)** von Immich werden unterstützt.
+
+<details>
+<summary><b>Weitere Screenshots</b></summary>
+
+**Mehrere Hinweise auf einmal:** das GeoCLIP-Gebiet, die Route zwischen den Fotos und eine Heatmap.
+<img src="docs/images/several-modules.webp" alt="Ähnliche Fotos, GeoCLIP und zeitliche Nachbarn auf einer Satellitenkarte von Grenoble: Gebiete, die Route zwischen den Fotos davor und danach, eine Heatmap">
+
+**Gruppen:** 46 Fotos einer Ansicht haben einen Standort, also lässt er sich für die übrigen 6 setzen.
+<img src="docs/images/group.webp" alt="Eine Gruppe aus 52 Fotos einer Ansicht: 46 mit Standort liegen an einer Stelle, der Ort lässt sich den übrigen 6 zuweisen">
+
+**Der Tag:** drei Kameras eines Tages auf einer Karte und einer Zeitskala.
+<img src="docs/images/day.webp" alt="Der Tag auf der Karte: drei verknüpfte Kameras über einer Stadt, eine Zeitskala und die Fotos des Tages">
+
+**Galerie** mit der Filterleiste.
+<img src="docs/images/gallery.webp" alt="Galerie mit der Filterleiste links: Fotos ohne Menschen, mit und ohne Standort, die Zeichen der Hinweise darauf, die aktiven Filter als Chips darüber, rechts die Zeitleiste">
+
+**Karte** der Fotos mit Standort.
+<img src="docs/images/map.webp" alt="Europakarte mit Foto-Clustern und derselben Filterleiste: Querformat-Fotos ohne Personen, rechts die Fotos im sichtbaren Bereich">
+
+**Status:** der Server, die Worker und der Fortschritt jedes Moduls.
+<img src="docs/images/processing.webp" alt="Seite Status: der Server, die Mediathek, die Worker (einer mit Grafikkarte) und der Fortschritt jedes Moduls">
+
+</details>
+
+## Mitwirken
+
+Einen Fehler gefunden? Eröffne ein [Issue](https://github.com/Ivamic/immich-steward/issues). Ideen,
+Fragen und Fotos, bei denen die App scheitert, sind in den
+[Discussions](https://github.com/Ivamic/immich-steward/discussions) willkommen. Auch das Prüfen einer
+Übersetzung hilft sehr: Deutsch, Französisch und Italienisch wurden mit KI erstellt und noch nicht
+von Muttersprachlern geprüft. Du möchtest eine andere Sprache? Eröffne ebenfalls ein Issue.
 
 Schreib am besten auf Englisch; wenn das schwerfällt, geht auch Deutsch.
 
+Wie du die App baust oder einen Pull Request schickst, steht in [CONTRIBUTING.md](CONTRIBUTING.md)
+(auf Englisch). Sicherheitsprobleme melde bitte vertraulich, siehe [SECURITY.md](SECURITY.md).
+
 ## Das Projekt unterstützen
 
-Steward ist kostenlos und wird in der Freizeit entwickelt. Wenn es dir Stunden manueller
-Verschlagwortung erspart hat, kannst du die Entwicklung mit einer Spende in Kryptowährung
-unterstützen. Ein Stern für das Repository, Fehlermeldungen und das Weitererzählen helfen
-ebenfalls.
+Steward ist kostenlos und wird in der Freizeit entwickelt. Ein Stern, eine Fehlermeldung oder eine
+Empfehlung an Freunde hilft.
+
+<details>
+<summary>In Kryptowährung spenden</summary>
 
 | Währung | Netzwerk | Adresse |
 |---|---|---|
@@ -324,6 +188,8 @@ ebenfalls.
 
 Prüfe vor dem Senden bitte das Netzwerk: Über ein anderes Netzwerk gesendete Beträge können
 verloren gehen.
+
+</details>
 
 ## Lizenz
 

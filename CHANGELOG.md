@@ -48,6 +48,12 @@ between releases.
 - Build tools updated: vite (a development server open to the network) and semver. Neither is part
   of the released images.
 
+### Documentation
+
+- The README is much shorter and starts with what Steward does. How to build the app and take part
+  is in the new [CONTRIBUTING.md](CONTRIBUTING.md).
+- Privacy: the list of what the app writes to Immich now names dates, albums and the API key too.
+
 ## [0.19.3] - 2026-12-19
 
 ### Added

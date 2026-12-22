@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
 <!--
   A photo in a grid, the same wherever there is one (D-299). The kind of media is told by the
-  edge of the tile: a video by a dark strip along the bottom with ▶ and its length, a panorama
+  edge of the tile: a video by a dark strip along the top with ▶ and its length, a panorama
   by dark sides, a 360° photo by dark sides too. A Live Photo and a 360° photo also get the
   mark Immich gives them, top right (D-307): a dashed circle around ▶, an arrow around.
   The edge belongs to the tile, not to the picture, so it stays put whether the picture fills
@@ -257,7 +257,8 @@
 	.cell {
 		/* The grid sets the width; the shape of the tile is the view's (square for now). */
 		aspect-ratio: var(--tile-aspect, 1);
-		/* The height of the edge along the bottom, which the markers there stand above. */
+		/* The height of the edge along the top, which the marks there stand below. Along the top, so
+		   that the markers at the bottom are level on all the tiles of a row. */
 		--edge: 0px;
 		--edge-dark: oklch(0.2 0 0);
 	}
@@ -306,10 +307,12 @@
 		pointer-events: none;
 	}
 	.video .edge {
-		inset: auto 0 0 0;
+		inset: 0 0 auto 0;
 		display: flex;
 		align-items: center;
-		justify-content: space-between;
+		/* At the right end: the check is at the left. */
+		justify-content: flex-end;
+		gap: 4px;
 		height: var(--edge);
 		padding: 0 7px;
 		background: var(--edge-dark);
@@ -355,16 +358,16 @@
 		gap: 3px;
 	}
 	.top-end {
-		top: 6px;
+		top: calc(var(--edge) + 6px);
 		right: 6px;
 	}
 	.bottom-start {
 		left: 6px;
-		bottom: calc(var(--edge) + 6px);
+		bottom: 6px;
 	}
 	.bottom-end {
 		right: 6px;
-		bottom: calc(var(--edge) + 6px);
+		bottom: 6px;
 	}
 	.compact .corner {
 		gap: 2px;
@@ -383,16 +386,16 @@
 		height: 10px;
 	}
 	.compact .top-end {
-		top: 3px;
+		top: calc(var(--edge) + 3px);
 		right: 3px;
 	}
 	.compact .bottom-start {
 		left: 3px;
-		bottom: calc(var(--edge) + 3px);
+		bottom: 3px;
 	}
 	.compact .bottom-end {
 		right: 3px;
-		bottom: calc(var(--edge) + 3px);
+		bottom: 3px;
 	}
 
 	/* The colors of the hints, as on the map (`st-tile-marker`, tile.css). */

@@ -1246,11 +1246,11 @@
 	.muted {
 		color: var(--color-text-muted);
 	}
-	/* In the corner of the hints, which a group's tiles do not show; above the strip of a video. */
+	/* In the corner of the hints, which a group's tiles do not show. */
 	.score {
 		position: absolute;
 		left: 6px;
-		bottom: calc(var(--edge, 0px) + 6px);
+		bottom: 6px;
 		padding: 0 var(--space-1);
 		border-radius: var(--radius-sm);
 		background: rgb(0 0 0 / 0.6);

@@ -699,11 +699,11 @@
 		object-fit: cover;
 	}
 	/* The color of the group on the map. */
-	/* The color of the photo's group on the map; above the strip of a video. */
+	/* The color of the photo's group on the map. */
 	.swatch {
 		position: absolute;
 		right: 6px;
-		bottom: calc(var(--edge, 0px) + 6px);
+		bottom: 6px;
 		width: 12px;
 		height: 12px;
 		border: 2px solid var(--gray-0);

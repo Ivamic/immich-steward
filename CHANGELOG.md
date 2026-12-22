@@ -7,6 +7,45 @@ between releases.
 
 ## [Unreleased]
 
+### Added
+
+- **Previews in JPEG XL**, which Immich 4 suggests, are read by the app and by the workers. The
+  workers need an update for it; an older one keeps working with JPEG and WebP previews.
+- Something small for the holidays, through 15 January.
+
+### Changed
+
+- The strip of a video, with its length, runs along the top of the tile. The markers at the bottom,
+  such as the location, are now level on all the tiles of a row.
+- What could not be read is told with a **Try again** button, in the gallery, on the map, on the photo
+  card, the Day, the tracks, the albums and the groups. An answer that does not come within a minute
+  is told too, instead of a page that loads forever.
+- A tab left open during an update of the server loads the new version with the next page opened in
+  it, once nothing is on its way to Immich.
+
+### Fixed
+
+- **A location could be saved to the photo shown before.** When the server was slow and you had gone
+  on to the next photo, the card still worked on the one before until the answer came: a location,
+  a mark, a turn or "Skip" went to it. The card now changes only the photo it shows, and a late
+  answer for another photo is dropped.
+- The gallery could show the photos of the filter chosen before, when its answer came last. The
+  requests nobody waits for any more are cancelled, so they no longer hold up the others.
+- A server that is starting or out of reach is no longer taken for a sign-out: the page says so, and
+  comes back by itself.
+- An answer that is not from Steward, such as a page of a proxy in front of it, is an error, not an
+  empty gallery.
+- A page whose code could not be loaded says so in your language, with a button to load it again.
+- The menu item Day could take you to the latest day after you had already gone to another page.
+- The button that sets the place for the photos of a group no longer reads "Set it on 1 photos".
+- A model that breaks down and gives NaN or infinity instead of numbers is told as such in the list
+  of failed photos, and such numbers can no longer get in the way of writing to the database.
+
+### Security
+
+- Build tools updated: vite (a development server open to the network) and semver. Neither is part
+  of the released images.
+
 ## [0.19.3] - 2026-12-19
 
 ### Added

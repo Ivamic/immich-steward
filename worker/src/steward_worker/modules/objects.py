@@ -24,7 +24,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from steward_worker.modules.base import IMAGE_FORMATS, Objects, PermanentError
+from steward_worker.modules.base import Objects, read_rgb
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
 log = logging.getLogger(__name__)
@@ -229,14 +229,10 @@ class ObjectsModule:
             torch.cuda.empty_cache()
 
     def run(self, image: bytes) -> Objects:
-        from PIL import Image, UnidentifiedImageError
+        from PIL import Image
 
         assert self._segmenter is not None, "load() first"
-        try:
-            with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-                rgb = opened.convert("RGB")
-        except (UnidentifiedImageError, OSError, ValueError) as exc:
-            raise PermanentError(f"cannot read the image: {exc}") from exc
+        rgb = read_rgb(image)
         labels, found = self._segmenter.labels(rgb, fitted(rgb.size, COVER_SIDE))
         groups: dict[str, dict[str, float]] = {}
         for obj in found:

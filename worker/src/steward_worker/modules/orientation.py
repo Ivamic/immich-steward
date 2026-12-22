@@ -15,11 +15,10 @@ downloaded from Hugging Face into its cache (HF_HOME).
 """
 
 import gc
-import io
 import logging
 from typing import Any
 
-from steward_worker.modules.base import IMAGE_FORMATS, Orientation, PermanentError
+from steward_worker.modules.base import Orientation, read_rgb
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
 log = logging.getLogger(__name__)
@@ -95,13 +94,9 @@ class OrientationModule:
     def run(self, image: bytes) -> Orientation:
         import torch
         import torchvision.transforms.functional as tfm
-        from PIL import Image, UnidentifiedImageError
+        from PIL import Image
 
-        try:
-            with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-                photo = opened.convert("RGB")
-        except (UnidentifiedImageError, OSError, ValueError) as exc:
-            raise PermanentError(f"cannot read the image: {exc}") from exc
+        photo = read_rgb(image)
 
         def tensor(picture: Image.Image) -> Any:
             picture = picture.resize((RESIZE, RESIZE), Image.Resampling.BILINEAR)

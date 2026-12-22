@@ -1,13 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Contract of the modules a worker runs."""
 
+import io
+import math
+import struct
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field, is_dataclass
 from typing import Any, Protocol, runtime_checkable
 
-# What the core sends: the previews of Immich (JPEG or WebP) or parts it cut (JPEG). Pillow would
-# try every format it knows otherwise, and the rare ones have had most of the decoder bugs.
-IMAGE_FORMATS = ("JPEG", "WEBP", "PNG")
+# What the core sends: the previews of Immich (JPEG, WebP or JPEG XL) or parts it cut (JPEG).
+# Pillow would try every format it knows otherwise, and the rare ones have had most of the decoder
+# bugs.
+IMAGE_FORMATS = ("JPEG", "WEBP", "PNG", "JXL")
 
 
 @dataclass(frozen=True)
@@ -96,6 +100,47 @@ class Objects:
 
 class PermanentError(Exception):
     """Running the job again cannot help (e.g. the image cannot be decoded)."""
+
+
+class NotFinite(Exception):
+    """The model gave NaN or infinity instead of numbers."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            "the model gave NaN or infinity instead of numbers; if it happens with many photos, "
+            "check the GPU and its driver, or run this module on the CPU"
+        )
+
+
+def read_rgb(image: bytes) -> Any:
+    """A photo as a PIL image in RGB; PermanentError when it cannot be read."""
+    import pillow_jxl  # noqa: F401  (teaches Pillow JPEG XL)
+    from PIL import Image
+
+    try:
+        with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
+            return opened.convert("RGB")
+    # RuntimeError: what the JPEG XL decoder says of a broken file.
+    except (OSError, ValueError, RuntimeError, Image.DecompressionBombError) as exc:
+        raise PermanentError(f"cannot read the image: {exc}") from exc
+
+
+def require_finite(output: Any) -> None:
+    """Raises NotFinite when a number of what a module returned is NaN or infinite."""
+    if isinstance(output, Embedding):
+        if not all(map(math.isfinite, struct.unpack(f"<{output.dim}e", output.data))):
+            raise NotFinite
+    elif isinstance(output, float):
+        if not math.isfinite(output):
+            raise NotFinite
+    elif isinstance(output, dict):
+        for value in output.values():
+            require_finite(value)
+    elif isinstance(output, list | tuple):
+        for value in output:
+            require_finite(value)
+    elif is_dataclass(output) and not isinstance(output, type):
+        require_finite(asdict(output))
 
 
 @dataclass(frozen=True)

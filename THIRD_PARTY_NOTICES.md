@@ -25,6 +25,8 @@ Python packages (in `/app/venv`):
 | cryptography | Apache-2.0 OR BSD-3-Clause |
 | cffi | MIT-0 |
 | Pillow (cutting a part of a photo) | MIT-CMU (HPND) |
+| [pillow-jxl-plugin](https://github.com/Isotr0py/pillow-jpegxl-plugin) (reading JPEG XL; with libjxl, BSD-3-Clause) | GPL-3.0 |
+| packaging | Apache-2.0 OR BSD-2-Clause |
 | greenlet | MIT AND PSF-2.0 |
 | typing_extensions | PSF-2.0 |
 
@@ -58,6 +60,7 @@ Python packages (in `/app/venv`), the main ones:
 | Transformers, Hugging Face Hub, safetensors, tokenizers | Apache-2.0 |
 | NumPy, pandas, NetworkX, Jinja2 | BSD-3-Clause |
 | Pillow | MIT-CMU (HPND) |
+| [pillow-jxl-plugin](https://github.com/Isotr0py/pillow-jpegxl-plugin) (reading JPEG XL; with libjxl, BSD-3-Clause) | GPL-3.0 |
 | Other dependencies (geopy, SymPy, tqdm, regex…) | MIT, BSD, Apache-2.0, MPL-2.0, PSF |
 
 The image contains no NVIDIA libraries. The CLIP ViT-L/14 model (MIT) and the MegaLoc weights

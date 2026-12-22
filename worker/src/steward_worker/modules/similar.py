@@ -10,13 +10,12 @@ from Hugging Face into its cache (HF_HOME).
 """
 
 import gc
-import io
 import logging
 import struct
 from collections.abc import Sequence
 from typing import Any
 
-from steward_worker.modules.base import IMAGE_FORMATS, Embedding, PermanentError
+from steward_worker.modules.base import Embedding, read_rgb
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
 log = logging.getLogger(__name__)
@@ -85,14 +84,7 @@ class SimilarModule:
             torch.cuda.empty_cache()
 
     def run(self, image: bytes) -> Embedding:
-        from PIL import Image, UnidentifiedImageError
-
-        try:
-            with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-                rgb = opened.convert("RGB")
-        except (UnidentifiedImageError, OSError) as exc:
-            raise PermanentError(f"cannot read the image: {exc}") from exc
-        return pack(self.vectors([rgb])[0].tolist())
+        return pack(self.vectors([read_rgb(image)])[0].tolist())
 
     def vectors(self, images: Sequence[Any]) -> Any:
         """The vectors of images already read (PIL images in RGB), one row each, as floats.

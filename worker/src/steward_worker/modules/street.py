@@ -14,7 +14,6 @@ the points of all images agree best, a panorama counting most, as its angles are
 Needs the extras `street` and `cpu` or `cuda`; uses the weights of both modules above.
 """
 
-import io
 import logging
 import math
 from collections.abc import Sequence
@@ -22,7 +21,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from steward_worker.cache import digest
-from steward_worker.modules.base import IMAGE_FORMATS, PermanentError, StreetMatch
+from steward_worker.modules.base import PermanentError, StreetMatch, read_rgb
 from steward_worker.modules.details import DetailsModule, Picture
 from steward_worker.modules.geoclip import ModuleOptions
 from steward_worker.modules.similar import SimilarModule
@@ -261,12 +260,9 @@ def _view_picture(source: str, rgb: Any, view: int) -> Picture:
 
 
 def _read(image: bytes) -> Any:
-    from PIL import Image, UnidentifiedImageError
-
     try:
-        with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-            return opened.convert("RGB")
-    except (UnidentifiedImageError, OSError):
+        return read_rgb(image)
+    except PermanentError:
         return None
 
 

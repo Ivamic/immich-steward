@@ -14,6 +14,7 @@ from steward_worker.modules.base import (
     PermanentError,
     StreetMatch,
     WorkerModule,
+    require_finite,
 )
 from steward_worker.modules.details import DetailsModule
 from steward_worker.modules.geoclip import GeoClipModule, ModuleOptions
@@ -50,4 +51,5 @@ __all__ = [
     "PermanentError",
     "StreetMatch",
     "WorkerModule",
+    "require_finite",
 ]

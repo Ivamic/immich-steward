@@ -17,7 +17,6 @@ from GitHub into the cache of PyTorch (TORCH_HOME) and checked against their SHA
 import contextlib
 import gc
 import hashlib
-import io
 import logging
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
@@ -26,7 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from steward_worker.cache import FeatureCache, digest
-from steward_worker.modules.base import IMAGE_FORMATS, Deferred, PairMatch, PermanentError
+from steward_worker.modules.base import Deferred, PairMatch, PermanentError, read_rgb
 from steward_worker.modules.geoclip import ModuleOptions, resolve_device
 
 log = logging.getLogger(__name__)
@@ -58,13 +57,7 @@ MIN_POINTS = 8
 
 def read(image: bytes) -> Any:
     """A photo as a PIL image in RGB."""
-    from PIL import Image, UnidentifiedImageError
-
-    try:
-        with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-            return opened.convert("RGB")
-    except (UnidentifiedImageError, OSError) as exc:
-        raise PermanentError(f"cannot read the image: {exc}") from exc
+    return read_rgb(image)
 
 
 class Picture:

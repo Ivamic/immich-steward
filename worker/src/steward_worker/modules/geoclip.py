@@ -10,14 +10,13 @@ is downloaded from Hugging Face into its cache (HF_HOME).
 """
 
 import gc
-import io
 import logging
 import warnings
 from dataclasses import dataclass
 from typing import Any
 
 from steward_worker.cache import FeatureCache
-from steward_worker.modules.base import IMAGE_FORMATS, Candidate, PermanentError
+from steward_worker.modules.base import Candidate, NotFinite, read_rgb
 from steward_worker.modules.clustering import cluster_points
 
 log = logging.getLogger(__name__)
@@ -106,19 +105,16 @@ class GeoClipModule:
     def run(self, image: bytes) -> list[Candidate]:
         import torch
         import torch.nn.functional as F
-        from PIL import Image, UnidentifiedImageError
 
         assert self._model is not None, "load() first"
-        try:
-            with Image.open(io.BytesIO(image), formats=IMAGE_FORMATS) as opened:
-                pixels = self._model.image_encoder.preprocess_image(opened.convert("RGB"))
-        except (UnidentifiedImageError, OSError) as exc:
-            raise PermanentError(f"cannot read the image: {exc}") from exc
+        pixels = self._model.image_encoder.preprocess_image(read_rgb(image))
 
         with torch.no_grad():
             features = F.normalize(self._model.image_encoder(pixels.to(self._device)), dim=1)
             logits = self._model.logit_scale.exp() * features @ self._gallery_features.t()
             probs = logits.softmax(dim=-1)[0]
+            if not torch.isfinite(probs).all():
+                raise NotFinite  # before the places are joined and rounded
             top = torch.topk(probs, TOP_K)
         points = self._gallery.index_select(0, top.indices.cpu()).tolist()
         weights = top.values.cpu().tolist()

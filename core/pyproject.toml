@@ -15,6 +15,8 @@ dependencies = [
     "httpx2>=2.13",
     "pgvector>=0.5.1",
     "pillow>=13",
+    # Previews of Immich in JPEG XL.
+    "pillow-jxl-plugin>=1.3.8",
     "pydantic-settings>=2.8",
     "sqlalchemy[asyncio]>=2.0.40",
     "uvicorn>=0.34",

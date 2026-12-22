@@ -4,6 +4,7 @@
 import io
 from collections.abc import Mapping
 
+import pillow_jxl  # noqa: F401  (teaches Pillow JPEG XL)
 from PIL import Image, ImageOps
 
 # The long side of the cut part at most: as big as the preview of a whole photo.
@@ -12,10 +13,11 @@ MAX_SIDE = 1440
 MAX_TURNED_SIDE = 4096
 JPEG_QUALITY = 92
 # What Immich can send: the original only when it is a web image (Immich's own list of them),
-# else its JPEG or WebP copy (HEIC, RAW, TIFF, ...). Multi-picture JPEGs (MPO) open as JPEG.
+# else its JPEG, WebP or JPEG XL copy (HEIC, RAW, TIFF, ...). Multi-picture JPEGs (MPO) open as
+# JPEG.
 # Pillow tries every format it knows otherwise, and the others (TIFF, PDF, EPS, FlashPix, ...)
 # have had most of the decoder bugs.
-FORMATS = ("JPEG", "PNG", "WEBP", "AVIF", "GIF", "BMP")
+FORMATS = ("JPEG", "PNG", "WEBP", "AVIF", "GIF", "BMP", "JXL")
 
 # Turns the user can give a photo, clockwise in degrees.
 TURNS = (0, 90, 180, 270)
@@ -55,8 +57,12 @@ def _opened(content: bytes, turn: int) -> Image.Image:
     try:
         with Image.open(io.BytesIO(content), formats=FORMATS) as image:
             # Originals keep their orientation in EXIF; the user sees the photo turned by it.
-            photo = ImageOps.exif_transpose(image).convert("RGB")
-    except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            # JPEG XL has it in the picture itself: decoded, the photo is turned already, and what
+            # its EXIF says is not to be used.
+            upright = image if image.format == "JXL" else ImageOps.exif_transpose(image)
+            photo = upright.convert("RGB")
+    # RuntimeError: what the JPEG XL decoder says of a broken file.
+    except (OSError, ValueError, RuntimeError, Image.DecompressionBombError) as exc:
         raise UnreadableImage(str(exc)) from exc
     if turn in _TRANSPOSE:
         return photo.transpose(_TRANSPOSE[turn])

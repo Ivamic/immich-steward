@@ -110,23 +110,23 @@ graphics card.
 | **GeoCLIP** | A neural network guesses the place anywhere in the world | yes |
 
 No clue fits? Search for an address or put the point on the map yourself.
-[More about suggestions](docs/usage.md#suggestions)
+[More about suggestions](docs/suggestions.md)
 
 ## What else it can do
 
-- **[The Day](docs/usage.md#the-day-on-the-map)** *(beta)*: the photos of all your cameras on one
+- **[The Day](docs/day.md)** *(beta)*: the photos of all your cameras on one
   map and one time scale, so that the phone shows where the camera was. Fixes cameras with a wrong
   clock.
-- **[Groups](docs/usage.md#groups)**: photos of one view gathered by themselves; set the place on
+- **[Groups](docs/groups.md)**: photos of one view gathered by themselves; set the place on
   all of them in one step.
-- **[Map](docs/usage.md#the-map)** and **[gallery](docs/usage.md#the-gallery)** with filters by
+- **[Map](docs/gallery.md#the-map)** and **[gallery](docs/gallery.md)** with filters by
   place, people, animals, camera and more. Both work on a phone too.
-- **[Street-level images](docs/usage.md#street-level-images)** *(beta)* from Panoramax and
+- **[Street-level images](docs/map-images.md#street-level-images)** *(beta)* from Panoramax and
   Mapillary, to check a point by eye.
-- **[Albums](docs/usage.md#albums)**: fill Immich albums from any filter.
-  **[Turned photos](docs/usage.md#turned-photos)**: find and rotate them.
-- **[Partner photos](docs/usage.md#photos-of-partners)** and the
-  **[locked folder](docs/usage.md#the-locked-folder)** of Immich are supported.
+- **[Albums](docs/albums.md)**: fill Immich albums from any filter.
+  **[Turned photos](docs/groups.md#turned-photos)**: find and rotate them.
+- **[Partner photos](docs/suggestions.md#photos-of-partners)** and the
+  **[locked folder](docs/locked-folder.md)** of Immich are supported.
 
 <details>
 <summary><b>More screenshots</b></summary>

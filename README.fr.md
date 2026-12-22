@@ -117,23 +117,23 @@ ordinateur, avec ou sans carte graphique.
 | **GeoCLIP** | Un réseau de neurones devine le lieu, partout dans le monde | oui |
 
 Aucun indice ne convient ? Cherchez une adresse ou placez vous-même le point sur la carte.
-[En savoir plus sur les suggestions](docs/usage.md#suggestions)
+[En savoir plus sur les suggestions](docs/suggestions.md)
 
 ## Ce qu'elle sait faire d'autre
 
-- **[Le Jour](docs/usage.md#the-day-on-the-map)** *(bêta)* : les photos de tous vos appareils sur une
+- **[Le Jour](docs/day.md)** *(bêta)* : les photos de tous vos appareils sur une
   seule carte et une seule échelle de temps, pour que le téléphone montre où était l'appareil photo.
   Corrige les appareils dont l'horloge était fausse.
-- **[Groupes](docs/usage.md#groups)** : les photos d'une même vue se rassemblent d'elles-mêmes ;
+- **[Groupes](docs/groups.md)** : les photos d'une même vue se rassemblent d'elles-mêmes ;
   donnez le lieu à toutes en une étape.
-- **[Carte](docs/usage.md#the-map)** et **[galerie](docs/usage.md#the-gallery)** avec des filtres par
+- **[Carte](docs/gallery.md#the-map)** et **[galerie](docs/gallery.md)** avec des filtres par
   lieu, personnes, animaux, appareil et plus encore. Les deux fonctionnent aussi sur téléphone.
-- **[Images de rue](docs/usage.md#street-level-images)** *(bêta)* de Panoramax et Mapillary, pour
+- **[Images de rue](docs/map-images.md#street-level-images)** *(bêta)* de Panoramax et Mapillary, pour
   vérifier un point à l'œil.
-- **[Albums](docs/usage.md#albums)** : remplissez les albums d'Immich à partir de n'importe quel
-  filtre. **[Photos tournées](docs/usage.md#turned-photos)** : trouvez-les et redressez-les.
-- **[Les photos des partenaires](docs/usage.md#photos-of-partners)** et le
-  **[dossier verrouillé](docs/usage.md#the-locked-folder)** d'Immich sont pris en charge.
+- **[Albums](docs/albums.md)** : remplissez les albums d'Immich à partir de n'importe quel
+  filtre. **[Photos tournées](docs/groups.md#turned-photos)** : trouvez-les et redressez-les.
+- **[Les photos des partenaires](docs/suggestions.md#photos-of-partners)** et le
+  **[dossier verrouillé](docs/locked-folder.md)** d'Immich sont pris en charge.
 
 <details>
 <summary><b>Plus de captures d'écran</b></summary>

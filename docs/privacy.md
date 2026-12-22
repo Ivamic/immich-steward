@@ -53,13 +53,13 @@ Only what you save or press a button for:
   history of the photo and can be undone.
 - **The date** of a photo. With a location, by itself: Immich moves the time of a photo without a time
   zone to the zone of its new place, and the app writes the date back, so that Immich keeps showing the
-  time of the camera ([details](usage.md#the-photo)). And by a button: a date you set right or the shift
-  of a camera's clock ([The time in Immich](usage.md#the-time-in-immich)), which can be undone, and
-  **Fix in Immich** on the [Status](usage.md#status) page, for photos moved earlier.
+  time of the camera ([details](photo-card.md#when-it-was-taken)). And by a button: a date you set right or the shift
+  of a camera's clock ([The time in Immich](day.md#the-time-in-immich)), which can be undone, and
+  **Fix in Immich** on the [Status](status.md#status) page, for photos moved earlier.
 - **The rotation** of a photo, when you save it from the photo card or turn photos in the list of
-  [turned photos](usage.md#turned-photos).
+  [turned photos](groups.md#turned-photos).
 - **Albums**: photos put into an album or taken out of it, albums made, renamed or deleted. An album you
-  delete is gone from Immich for good; its photos stay in the library ([Albums](usage.md#albums)).
+  delete is gone from Immich for good; its photos stay in the library ([Albums](albums.md)).
 - **An API key** of the app in your account, when you sign in with your Immich password
   ([below](#your-immich-password-and-api-key)).
 

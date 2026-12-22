@@ -117,23 +117,23 @@ oder ohne Grafikkarte.
 | **GeoCLIP** | Ein neuronales Netz schätzt den Ort, überall auf der Welt | ja |
 
 Passt kein Hinweis? Suche nach einer Adresse oder setze den Punkt selbst auf die Karte.
-[Mehr über Vorschläge](docs/usage.md#suggestions)
+[Mehr über Vorschläge](docs/suggestions.md)
 
 ## Was die App noch kann
 
-- **[Der Tag](docs/usage.md#the-day-on-the-map)** *(Beta)*: die Fotos all deiner Kameras auf einer
+- **[Der Tag](docs/day.md)** *(Beta)*: die Fotos all deiner Kameras auf einer
   Karte und einer Zeitskala, sodass das Telefon zeigt, wo die Kamera war. Berichtigt Kameras mit
   falsch gestellter Uhr.
-- **[Gruppen](docs/usage.md#groups)**: Fotos einer Ansicht sammeln sich von selbst; setze den Ort für
+- **[Gruppen](docs/groups.md)**: Fotos einer Ansicht sammeln sich von selbst; setze den Ort für
   alle in einem Schritt.
-- **[Karte](docs/usage.md#the-map)** und **[Galerie](docs/usage.md#the-gallery)** mit Filtern nach
+- **[Karte](docs/gallery.md#the-map)** und **[Galerie](docs/gallery.md)** mit Filtern nach
   Ort, Menschen, Tieren, Kamera und mehr. Beide funktionieren auch auf dem Telefon.
-- **[Straßenbilder](docs/usage.md#street-level-images)** *(Beta)* von Panoramax und Mapillary, um
+- **[Straßenbilder](docs/map-images.md#street-level-images)** *(Beta)* von Panoramax und Mapillary, um
   einen Punkt mit eigenen Augen zu prüfen.
-- **[Alben](docs/usage.md#albums)**: fülle Immich-Alben aus jedem Filter.
-  **[Gedrehte Fotos](docs/usage.md#turned-photos)**: finde und drehe sie.
-- **[Fotos von Partnern](docs/usage.md#photos-of-partners)** und der
-  **[gesperrte Ordner](docs/usage.md#the-locked-folder)** von Immich werden unterstützt.
+- **[Alben](docs/albums.md)**: fülle Immich-Alben aus jedem Filter.
+  **[Gedrehte Fotos](docs/groups.md#turned-photos)**: finde und drehe sie.
+- **[Fotos von Partnern](docs/suggestions.md#photos-of-partners)** und der
+  **[gesperrte Ordner](docs/locked-folder.md)** von Immich werden unterstützt.
 
 <details>
 <summary><b>Weitere Screenshots</b></summary>

@@ -30,7 +30,7 @@ homes.
 | `STEWARD_PORT` | `8780` | The port of the web page on the server. |
 | `STEWARD_IMMICH_PUBLIC_URL` | empty | The address of Immich in your browser, for the **Open in Immich** links, when it differs from `STEWARD_IMMICH_URL` (for example when that one is a container name, or Immich is published under a domain). Empty: the same as `STEWARD_IMMICH_URL`. |
 | `STEWARD_COOKIE_SECURE` | `false` | Set to `true` when the app is opened over HTTPS through a reverse proxy. See [Privacy and security](privacy.md#access-from-outside-your-home-network). |
-| `STEWARD_LOCKED_IDLE_MINUTES` | `15` | The [locked folder](usage.md#the-locked-folder) closes after this many minutes (1 to 60) without a click or key press in the app; not while workers have its photos, up to an hour. |
+| `STEWARD_LOCKED_IDLE_MINUTES` | `15` | The [locked folder](locked-folder.md) closes after this many minutes (1 to 60) without a click or key press in the app; not while workers have its photos, up to an hour. |
 | `STEWARD_BACKUP_DIR` | `/backups` | The folder inside the container for the nightly backups (Settings → Backups, see [Backup](updating.md#backup)); `compose.yaml` mounts `./backups` there. When the folder is missing, there are no nightly backups, only the download. |
 | `STEWARD_ESTIMATED_TAG` | `steward/estimated` | The Immich tag added to every location written by the app, so they can be told from the ones recorded by a camera. `a/b` creates a nested tag. Empty: no tag. |
 
@@ -182,7 +182,7 @@ source is marked in Settings and over the map, and **Auto** takes the next sourc
 | `STEWARD_SIMILAR_WEAK_BELOW` | `0.5` | |
 | `STEWARD_SIMILAR_CONFIDENT_FROM` | `0.8` | Also the limit of the purple badge and the gallery filter *Similar photo with a location*. |
 | `STEWARD_SIMILAR_INCLUDE_ESTIMATED` | `true` | Similar photos also searches among the photos whose location you set in the app. `false`: only among locations recorded by cameras. |
-| `STEWARD_ORIENTATION_MIN_CONFIDENCE` | `0.91` | [Turned photos](usage.md#turned-photos) are listed from this confidence of the orientation module (it rarely goes above 0.93). On a family library of 15 000 photos, from 0.91 about 98 % of the clear cases were really turned; lower finds a few more and more mistakes. |
+| `STEWARD_ORIENTATION_MIN_CONFIDENCE` | `0.91` | [Turned photos](groups.md#turned-photos) are listed from this confidence of the orientation module (it rarely goes above 0.93). On a family library of 15 000 photos, from 0.91 about 98 % of the clear cases were really turned; lower finds a few more and more mistakes. |
 | `STEWARD_ORIENTATION_UPSIDE_DOWN` | `false` | Also list the photos that look upside down. They are rare, and the module mistakes reflections (a view and its reflection in water) for them, so they are off by default. |
 
 These only change what is shown: the modules keep their full results, so a change applies at once,
@@ -190,7 +190,7 @@ without running anything again.
 
 Matching details has no settings here: from how many shared details a suggestion is confirmed and how
 many photos a photo is compared with are personal, in **Settings** of the app
-([usage](usage.md#confirmed-by-details)).
+([usage](suggestions.md#confirmed-by-details)).
 
 ## Workers: the app side
 
@@ -198,7 +198,7 @@ many photos a photo is compared with are personal, in **Settings** of the app
 |---|---|---|
 | `STEWARD_WORKER_TOKEN` | empty | The shared secret of the [workers](workers.md) (`openssl rand -hex 32`). Empty: workers are turned off. Every worker, on the server or elsewhere, must use the same value. |
 | `TZ` | empty (UTC) | The time zone of the server, an IANA name such as `Europe/Berlin` or `America/New_York`. The [worker schedules](workers.md#schedule) go by this clock, and the schedule window shows which zone is used. Empty: UTC, as containers run by default. |
-| `STEWARD_AUTO_MODULES` | `geoclip,similar,details,orientation,objects` | Modules that run automatically in the background on the photos without a location (similar photos also on the ones with a location: they are its search index, and go first; matching details only on a worker with a graphics card). Orientation looks at every photo once, to find the [turned ones](usage.md#turned-photos); people and animals (`objects`) every photo and video once, for the [masks of the details](usage.md#people-and-animals-in-the-details). Empty: modules run only when started with **Run** in a photo card. If you have set this yourself, add `details`, `orientation` and `objects` to it. |
+| `STEWARD_AUTO_MODULES` | `geoclip,similar,details,orientation,objects` | Modules that run automatically in the background on the photos without a location (similar photos also on the ones with a location: they are its search index, and go first; matching details only on a worker with a graphics card). Orientation looks at every photo once, to find the [turned ones](groups.md#turned-photos); people and animals (`objects`) every photo and video once, for the [masks of the details](suggestions.md#people-and-animals-in-the-details). Empty: modules run only when started with **Run** in a photo card. If you have set this yourself, add `details`, `orientation` and `objects` to it. |
 
 ## Worker on the server
 

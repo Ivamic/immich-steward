@@ -115,23 +115,23 @@ grafica.
 | **GeoCLIP** | Una rete neurale indovina il luogo, in tutto il mondo | sì |
 
 Nessun indizio va bene? Cerca un indirizzo o metti tu il punto sulla mappa.
-[Altro sui suggerimenti](docs/usage.md#suggestions)
+[Altro sui suggerimenti](docs/suggestions.md)
 
 ## Che cos'altro sa fare
 
-- **[Il Giorno](docs/usage.md#the-day-on-the-map)** *(beta)*: le foto di tutte le tue fotocamere su una
+- **[Il Giorno](docs/day.md)** *(beta)*: le foto di tutte le tue fotocamere su una
   mappa e una scala del tempo, così il telefono mostra dov'era la fotocamera. Corregge le fotocamere
   con l'orologio sbagliato.
-- **[Gruppi](docs/usage.md#groups)**: le foto di una stessa vista si raccolgono da sole; imposta il
+- **[Gruppi](docs/groups.md)**: le foto di una stessa vista si raccolgono da sole; imposta il
   luogo di tutte in un passaggio.
-- **[Mappa](docs/usage.md#the-map)** e **[galleria](docs/usage.md#the-gallery)** con filtri per luogo,
+- **[Mappa](docs/gallery.md#the-map)** e **[galleria](docs/gallery.md)** con filtri per luogo,
   persone, animali, fotocamera e altro. Entrambe funzionano anche sul telefono.
-- **[Immagini delle strade](docs/usage.md#street-level-images)** *(beta)* da Panoramax e Mapillary, per
+- **[Immagini delle strade](docs/map-images.md#street-level-images)** *(beta)* da Panoramax e Mapillary, per
   controllare un punto a occhio.
-- **[Album](docs/usage.md#albums)**: riempi gli album di Immich a partire da qualsiasi filtro.
-  **[Foto ruotate](docs/usage.md#turned-photos)**: trovale e raddrizzale.
-- **[Le foto dei partner](docs/usage.md#photos-of-partners)** e la
-  **[cartella bloccata](docs/usage.md#the-locked-folder)** di Immich sono supportate.
+- **[Album](docs/albums.md)**: riempi gli album di Immich a partire da qualsiasi filtro.
+  **[Foto ruotate](docs/groups.md#turned-photos)**: trovale e raddrizzale.
+- **[Le foto dei partner](docs/suggestions.md#photos-of-partners)** e la
+  **[cartella bloccata](docs/locked-folder.md)** di Immich sono supportate.
 
 <details>
 <summary><b>Altri screenshot</b></summary>

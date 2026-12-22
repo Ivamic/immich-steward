@@ -112,22 +112,22 @@ docker compose up -d
 | **GeoCLIP** | Нейросеть угадывает место в любой точке мира | да |
 
 Ничего не подошло? Найдите адрес или поставьте точку на карте сами.
-[Подробнее о подсказках](docs/usage.md#suggestions)
+[Подробнее о подсказках](docs/suggestions.md)
 
 ## Что ещё умеет
 
-- **[День](docs/usage.md#the-day-on-the-map)** *(бета)*: фото всех ваших камер на одной карте и одной
+- **[День](docs/day.md)** *(бета)*: фото всех ваших камер на одной карте и одной
   шкале времени, так что телефон показывает, где был фотоаппарат. Исправляет камеры со сбитыми часами.
-- **[Группы](docs/usage.md#groups)**: фото одного вида собираются сами; место ставится всем за один
+- **[Группы](docs/groups.md)**: фото одного вида собираются сами; место ставится всем за один
   шаг.
-- **[Карта](docs/usage.md#the-map)** и **[галерея](docs/usage.md#the-gallery)** с фильтрами по месту,
+- **[Карта](docs/gallery.md#the-map)** и **[галерея](docs/gallery.md)** с фильтрами по месту,
   людям, животным, камере и не только. Обе работают и на телефоне.
-- **[Снимки улиц](docs/usage.md#street-level-images)** *(бета)* из Panoramax и Mapillary, чтобы
+- **[Снимки улиц](docs/map-images.md#street-level-images)** *(бета)* из Panoramax и Mapillary, чтобы
   проверить точку глазами.
-- **[Альбомы](docs/usage.md#albums)**: наполняйте альбомы Immich из любого фильтра.
-  **[Повёрнутые фото](docs/usage.md#turned-photos)**: найдите их и поверните.
-- Поддерживаются **[фото партнёров](docs/usage.md#photos-of-partners)** и
-  **[закрытая папка](docs/usage.md#the-locked-folder)** Immich.
+- **[Альбомы](docs/albums.md)**: наполняйте альбомы Immich из любого фильтра.
+  **[Повёрнутые фото](docs/groups.md#turned-photos)**: найдите их и поверните.
+- Поддерживаются **[фото партнёров](docs/suggestions.md#photos-of-partners)** и
+  **[закрытая папка](docs/locked-folder.md)** Immich.
 
 <details>
 <summary><b>Больше снимков экрана</b></summary>

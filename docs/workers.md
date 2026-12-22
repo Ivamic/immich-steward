@@ -15,11 +15,11 @@ photos taken shortly before and after, and you can pick points on the map yourse
   photos. The search runs when you open a photo, so it always includes the locations you have
   set since.
 - **Matching details** confirms what similar photos found: it compares a photo with its most
-  similar photos point by point ([usage](usage.md#confirmed-by-details)), and, when you press
-  **Compare details**, with your photos near its point ([usage](usage.md#your-photos-nearby)). It suggests no
+  similar photos point by point ([usage](suggestions.md#confirmed-by-details)), and, when you press
+  **Compare details**, with your photos near its point ([usage](map-images.md#your-photos-nearby)). It suggests no
   places itself. By itself it runs only on a worker with a graphics card; a comparison
   started from a photo card runs on any worker. Before it compares, it leaves out the people and
-  animals of both photos ([usage](usage.md#people-and-animals-in-the-details)): it needs a worker
+  animals of both photos ([usage](suggestions.md#people-and-animals-in-the-details)): it needs a worker
   from 0.15 while that is on, an older one gets no comparisons.
 - **People and animals** finds the people, animals and vehicles in every photo and video once
   (YOLO26s-seg of Ultralytics, AGPL-3.0): for the masks of the details and the filter **Little
@@ -28,10 +28,10 @@ photos taken shortly before and after, and you can pick points on the map yourse
   are downloaded once from the [releases of the app](https://github.com/Ivamic/immich-steward/releases/tag/models-1),
   with the extra `details`.
 - **Orientation** finds the photos that lie on their side, for the tab **Turned photos** of the
-  Groups page ([usage](usage.md#turned-photos)). It looks at every photo once and is light: a
+  Groups page ([usage](groups.md#turned-photos)). It looks at every photo once and is light: a
   fraction of a second per photo, also on a CPU.
 - **Street-level images** (*beta*) compares a photo with the street-level images shown under its map
-  ([usage](usage.md#street-level-images)): which of them look most like it, and which show the
+  ([usage](map-images.md#street-level-images)): which of them look most like it, and which show the
   very same scene, point by point. It runs only when you press **Compare with the photo**; the
   images come to the worker through the app. A few seconds on a graphics card, about a minute
   on a CPU.

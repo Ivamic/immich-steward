@@ -7,6 +7,11 @@ between releases.
 
 ## [Unreleased]
 
+### Documentation
+
+- The guide [Using the app](docs/usage.md) is split: a short start with the first photos, and a page
+  for each part of the app. The names of two buttons in it are those of the app again.
+
 ## [0.20.0] - 2026-12-22
 
 ### Added
@@ -584,7 +589,7 @@ for videos.
   masks 2 of 475). A pair compared with masks is confirmed from 80 shared points, one without from
   100; both are settings. The masks are drawn in the window of the shared details. Settings,
   **Compare again** in the card and **Forget the comparisons** on Processing. See
-  [usage](docs/usage.md#people-and-animals-in-the-details).
+  [usage](docs/suggestions.md#people-and-animals-in-the-details).
 - **People and animals** (worker module `objects`): what is in every photo and video, found once,
   in the background. The gallery has the filters **With people** and **With animals**; a photo
   with next to no background says so, and the gallery (Work) has the filter **Little
@@ -1192,7 +1197,7 @@ Satellite imagery under the map, and actions on several photos at once in the ga
   chosen photos, the photos just before and after them, confident module results; photos with a
   location are overwritten only when asked; undone together), **Rotate** them in Immich in the
   background (videos are left as they are), **Skip for now** or **Location not applicable**. See
-  [Using the app](docs/usage.md#several-photos-at-once).
+  [Using the app](docs/gallery.md#several-photos-at-once).
 - A photo whose location you saved a moment ago counts as a **time neighbor** of the next photo
   at once, while its save can still be cancelled.
 

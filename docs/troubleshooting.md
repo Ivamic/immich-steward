@@ -243,7 +243,7 @@ in JPEG XL and the worker is older than 0.20: [update the worker](workers.md) an
 Groups appear once the photos have been compared with each other. The first pass takes about 40 ms
 per photo, more than an hour for 100 000 photos, and goes on in the background; the page shows how far
 it got. Only photos with a vector take part: without a [worker](workers.md) running **Similar photos**
-there are no groups. See [Groups](usage.md#groups).
+there are no groups. See [Groups](groups.md).
 
 ### "This group no longer exists"
 
@@ -274,7 +274,7 @@ spot** and **Spread out on the map** help to find them.
 
 ### "Immich refused password sign-in"
 
-Connecting the [locked folder](usage.md#the-locked-folder) needs a password sign-in to Immich: Immich
+Connecting the [locked folder](locked-folder.md) needs a password sign-in to Immich: Immich
 opens the folder only to a signed-in session, never to an API key. If your Immich allows OAuth only
 (*Administration → Settings → Authentication*), the folder cannot be connected.
 

@@ -147,7 +147,7 @@ locations get the tag `steward/estimated` in Immich, so you can always find them
 
 ## What next
 
-- [Using the app](usage.md): the gallery, the photo card and the keyboard keys.
+- [Using the app](usage.md): the first photos, and a page for each part of the app.
 - [Workers](workers.md): turn on GeoCLIP and similar photos. Without a worker the app suggests
   places from the photos taken shortly before and after (time neighbors) and lets you pick a
   point on the map or search an address.

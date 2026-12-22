@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
 ### Added
 
 - **Previews in JPEG XL**, which Immich 4 suggests, are read by the app and by the workers. The
@@ -1574,7 +1576,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.19.3...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Ivamic/immich-steward/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/Ivamic/immich-steward/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...v0.19.2
 [0.19.1]: https://github.com/Ivamic/immich-steward/compare/v0.19.0...v0.19.1

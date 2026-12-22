@@ -7,6 +7,8 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from steward.finite import dumps
+
 CONNECT_TIMEOUT_S = 3
 
 
@@ -14,6 +16,7 @@ def create_engine(database_url: str) -> AsyncEngine:
     return create_async_engine(
         database_url,
         pool_pre_ping=True,
+        json_serializer=dumps,
         # No JIT: the queries of the gallery are many small lookups by index, and compiling
         # the long expressions of the filters (the clock shifts, D-319) took seconds where the
         # query itself took milliseconds.

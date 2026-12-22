@@ -16,7 +16,7 @@ from typing import Annotated, Any, Literal, NoReturn
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +33,7 @@ from steward import (
 )
 from steward.deps import DbDep, SecretBoxDep, SettingsDep
 from steward.errors import ApiError
+from steward.finite import is_finite
 from steward.images import MAX_SIDE, UnreadableImage, crop, turned
 from steward.immich import ImmichError
 from steward.immich.client import (
@@ -143,13 +144,28 @@ async def _fingerprints(db: AsyncSession, others: list[str]) -> dict[str, str]:
     return {str(asset.id): fingerprint(asset) for asset in assets}
 
 
-class CandidateIn(BaseModel):
+class ResultPart(BaseModel):
+    """A part of what a module found: a model that broke down (half precision on some GPUs)
+    gives NaN or infinity, which no result may have."""
+
+    model_config = ConfigDict(allow_inf_nan=False)
+
+
+class CandidateIn(ResultPart):
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
     score: float = Field(ge=0, le=1)
     radius_m: float | None = Field(default=None, ge=0)
     kind: str = Field(default="point", max_length=32)
     evidence: dict[str, Any] = Field(default_factory=dict)
+
+    @field_validator("evidence")
+    @classmethod
+    def _finite(cls, value: dict[str, Any]) -> dict[str, Any]:
+        # `allow_inf_nan` does not look into values of any type.
+        if not is_finite(value):
+            raise ValueError("NaN or infinity")
+        return value
 
 
 class EmbeddingIn(BaseModel):
@@ -158,7 +174,7 @@ class EmbeddingIn(BaseModel):
     data: str = Field(max_length=(MAX_EMBEDDING_DIM * 2 + 2) // 3 * 4)
 
 
-class PairIn(BaseModel):
+class PairIn(ResultPart):
     other: str = Field(max_length=100)
     matches: int = Field(ge=0, le=100_000)
     inliers: int = Field(ge=0, le=100_000)
@@ -177,19 +193,19 @@ class PairIn(BaseModel):
     masked: bool | None = None
 
 
-class OrientationIn(BaseModel):
+class OrientationIn(ResultPart):
     # The chance of each turn the photo has now: 0, 90 degrees counter-clockwise, 180, 90 clockwise.
     probs: list[float] = Field(min_length=4, max_length=4)
     # How many turns of the photo the module looked at.
     looks: int = Field(default=1, ge=1, le=4)
 
 
-class ObjectGroupIn(BaseModel):
+class ObjectGroupIn(ResultPart):
     count: int = Field(ge=0, le=300)
     cover: float = Field(ge=0, le=1)
 
 
-class FoundIn(BaseModel):
+class FoundIn(ResultPart):
     class_: int = Field(alias="class", ge=0, le=79)
     confidence: float = Field(ge=0, le=1)
     box: list[float] = Field(min_length=4, max_length=4)

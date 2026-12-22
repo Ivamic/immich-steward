@@ -218,6 +218,21 @@ def test_module_errors_are_reported_for_retry() -> None:
     assert hopeless.failures[job]["code"] == "image_invalid"
 
 
+def test_nan_from_a_model_is_told_in_plain_words() -> None:
+    class Broken(StubModule):
+        def run(self, image: bytes) -> list[Candidate]:
+            return [Candidate(1.0, 2.0, 0.5, radius_m=float("nan"))]
+
+    core = FakeCore()
+    job_id = core.add_job()
+    worker, _ = make_worker(core, Broken())
+    asyncio.run(worker.run_once())
+    assert not core.results
+    failure = core.failures[job_id]
+    assert "NaN or infinity" in failure["error"]
+    assert (failure["code"], failure["retry"]) == ("module_error", True)
+
+
 class AcceleratorError(RuntimeError):
     """As torch raises it after the driver reset the GPU (the name is what counts)."""
 

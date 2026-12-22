@@ -42,6 +42,7 @@ from steward_worker.modules import (
     PairModule,
     PermanentError,
     WorkerModule,
+    require_finite,
 )
 from steward_worker.versions import is_newer, update_hint
 
@@ -335,6 +336,7 @@ class Worker:
             else:
                 output = await asyncio.to_thread(module.run, image)
             self._loaded[job.module] = time.monotonic()
+            require_finite(output)
             await self._client.result(job.job_id, module.version, output)
             log.info(
                 "job %s done in %.1f s: %s",

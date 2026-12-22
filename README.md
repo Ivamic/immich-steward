@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-neighbors-route.png" alt="Photo card: the route between photos taken shortly before and after, with three suggested locations on the map and in the list">
+  <img src="docs/images/time-neighbors-route.webp" alt="Photo card: the route between photos taken shortly before and after, with three suggested locations on the map and in the list">
 </p>
 
 > [!IMPORTANT]
@@ -190,15 +190,15 @@ time.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Photo card: similar photos of the same place, 95% confident and confirmed by matching details, on a satellite map"></td>
+    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Photo card: similar photos of the same place, 98% confident and confirmed by matching details, on a satellite map"></td>
     <td width="50%"><img src="docs/images/shared-details.webp" alt="Shared details of two photos of one church, on a sunny day and in snow, joined by lines"></td>
   </tr>
   <tr>
-    <td>Similar photos of your own library find the place, and matching details confirms it: a night photo of an opera house without GPS.</td>
+    <td>Similar photos of your own library find the place, and matching details confirms it: a river embankment photographed without GPS.</td>
     <td>Why it is sure: the details both photos share, joined by lines, across seasons and cameras.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/several-modules.webp" alt="GeoCLIP and time neighbors on one satellite map of Rome: an area, the route between photos before and after, a heat map"></td>
+    <td width="50%"><img src="docs/images/several-modules.webp" alt="Similar photos, GeoCLIP and time neighbors on one satellite map of Grenoble: areas, the route between photos before and after, a heat map"></td>
     <td width="50%"><img src="docs/images/group.webp" alt="A group of 52 photos of one view: 46 with a location lie in one spot, and the place can be set on the other 6"></td>
   </tr>
   <tr>
@@ -206,7 +206,7 @@ time.
     <td>Groups: photos of one view gathered by themselves; when those with a location agree, the place is set on the others in one step.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.webp" alt="Gallery with the filter panel on the left: photos with and without a location, only those confirmed by matching details, the filters on as chips above, the timeline on the right"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Gallery with the filter panel on the left: photos without people, with and without a location, the marks of the hints on them, the filters on as chips above, the timeline on the right"></td>
   </tr>
   <tr>
     <td colspan="2">The gallery: the filters in a panel by sections, with without / with / only for each mark; the filters on are chips above the photos, the timeline is on the right.</td>
@@ -224,7 +224,7 @@ time.
     <td colspan="2">The Day: the photos of every camera of a day on one time. Three cameras that went together are linked, their clocks set three hours back; a photo without GPS gets a point on their way, and street-level images of the spot confirm it.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Status page: the library, three workers (two with a graphics card) and the progress of each of the three modules"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Status page: the server, the library, the workers (one with a graphics card) and the progress of each module"></td>
   </tr>
   <tr>
     <td colspan="2">Status: the library and its sync, the workers and what they do, the progress of each module, with a pause for the background runs.</td>

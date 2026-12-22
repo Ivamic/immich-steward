@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-neighbors-route.png" alt="Scheda della foto: il tragitto tra le foto scattate poco prima e poco dopo, con tre luoghi suggeriti sulla mappa e nell'elenco">
+  <img src="docs/images/time-neighbors-route.webp" alt="Scheda della foto: il tragitto tra le foto scattate poco prima e poco dopo, con tre luoghi suggeriti sulla mappa e nell'elenco">
 </p>
 
 > Questa è una traduzione, realizzata con l'aiuto dell'IA, del [README inglese](README.md), che
@@ -200,15 +200,15 @@ in qualsiasi momento.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Scheda della foto: foto simili dello stesso luogo, affidabili al 95% e confermate dal confronto dei dettagli, su una mappa satellitare"></td>
+    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Scheda della foto: foto simili dello stesso luogo, affidabili al 98% e confermate dal confronto dei dettagli, su una mappa satellitare"></td>
     <td width="50%"><img src="docs/images/shared-details.webp" alt="Dettagli comuni a due foto della stessa chiesa, in una giornata di sole e sotto la neve, uniti da linee"></td>
   </tr>
   <tr>
-    <td>Le foto simili della tua stessa libreria trovano il luogo, e il confronto dei dettagli lo conferma: una foto notturna di un teatro dell'opera senza GPS.</td>
+    <td>Le foto simili della tua stessa libreria trovano il luogo, e il confronto dei dettagli lo conferma: una foto di un lungofiume senza GPS.</td>
     <td>Perché è sicuro: i dettagli che le due foto condividono, uniti da linee, tra stagioni e fotocamere diverse.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/several-modules.webp" alt="GeoCLIP e i vicini nel tempo su una mappa satellitare di Roma: una zona, il tragitto tra le foto di prima e di dopo, una mappa di calore"></td>
+    <td width="50%"><img src="docs/images/several-modules.webp" alt="Foto simili, GeoCLIP e i vicini nel tempo su una mappa satellitare di Grenoble: delle zone, il tragitto tra le foto di prima e di dopo, una mappa di calore"></td>
     <td width="50%"><img src="docs/images/group.webp" alt="Un gruppo di 52 foto della stessa vista: 46 con una posizione stanno in un punto, e la posizione si può dare alle altre 6"></td>
   </tr>
   <tr>
@@ -216,7 +216,7 @@ in qualsiasi momento.
     <td>I gruppi: le foto della stessa vista si raccolgono da sole; quando quelle con una posizione concordano, le altre la ricevono in un solo passo.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galleria con il pannello dei filtri a sinistra: foto con e senza posizione, solo quelle confermate dal confronto dei dettagli, i filtri attivi a pillola sopra, la linea del tempo a destra"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galleria con il pannello dei filtri a sinistra: foto senza persone, con e senza posizione, i segni dei suggerimenti sulle foto, i filtri attivi a pillola sopra, la linea del tempo a destra"></td>
   </tr>
   <tr>
     <td colspan="2">La galleria: i filtri in un pannello per sezioni, con senza / con / solo per ogni segno; i filtri attivi sono pillole sopra le foto, la linea del tempo è a destra.</td>
@@ -228,7 +228,7 @@ in qualsiasi momento.
     <td colspan="2">La mappa usa gli stessi filtri: qui le foto orizzontali senza persone, e accanto le foto dell'area in vista.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Pagina Stato: la libreria, tre worker (due con scheda grafica) e l'avanzamento di ciascuno dei tre moduli"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Pagina Stato: il server, la libreria, i worker (uno con scheda grafica) e l'avanzamento di ciascun modulo"></td>
   </tr>
   <tr>
     <td colspan="2">Stato: la libreria e la sua sincronizzazione, i worker e cosa fanno, l'avanzamento di ogni modulo, con una pausa per le elaborazioni in background.</td>

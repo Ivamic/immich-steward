@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-neighbors-route.png" alt="Fotokarte: die Route zwischen kurz davor und danach aufgenommenen Fotos, mit drei vorgeschlagenen Orten auf der Karte und in der Liste">
+  <img src="docs/images/time-neighbors-route.webp" alt="Fotokarte: die Route zwischen kurz davor und danach aufgenommenen Fotos, mit drei vorgeschlagenen Orten auf der Karte und in der Liste">
 </p>
 
 > Dies ist eine mit Hilfe von KI erstellte Übersetzung der [englischen README](README.md), die
@@ -207,15 +207,15 @@ und lassen sich jederzeit herunterladen.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Fotokarte: ähnliche Fotos desselben Ortes, zu 95 % sicher und durch übereinstimmende Details bestätigt, auf einer Satellitenkarte"></td>
+    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Fotokarte: ähnliche Fotos desselben Ortes, zu 98 % sicher und durch übereinstimmende Details bestätigt, auf einer Satellitenkarte"></td>
     <td width="50%"><img src="docs/images/shared-details.webp" alt="Gemeinsame Details zweier Fotos einer Kirche, an einem sonnigen Tag und im Schnee, durch Linien verbunden"></td>
   </tr>
   <tr>
-    <td>Ähnliche Fotos aus deiner eigenen Mediathek finden den Ort, und der Detailabgleich bestätigt ihn: ein Nachtfoto eines Opernhauses ohne GPS.</td>
+    <td>Ähnliche Fotos aus deiner eigenen Mediathek finden den Ort, und der Detailabgleich bestätigt ihn: ein Foto einer Uferstraße ohne GPS.</td>
     <td>Warum es sicher ist: die Details, die beide Fotos teilen, durch Linien verbunden – über Jahreszeiten und Kameras hinweg.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/several-modules.webp" alt="GeoCLIP und zeitliche Nachbarn auf einer Satellitenkarte von Rom: ein Gebiet, die Route zwischen den Fotos davor und danach, eine Heatmap"></td>
+    <td width="50%"><img src="docs/images/several-modules.webp" alt="Ähnliche Fotos, GeoCLIP und zeitliche Nachbarn auf einer Satellitenkarte von Grenoble: Gebiete, die Route zwischen den Fotos davor und danach, eine Heatmap"></td>
     <td width="50%"><img src="docs/images/group.webp" alt="Eine Gruppe aus 52 Fotos einer Ansicht: 46 mit Standort liegen an einer Stelle, der Ort lässt sich den übrigen 6 zuweisen"></td>
   </tr>
   <tr>
@@ -223,7 +223,7 @@ und lassen sich jederzeit herunterladen.
     <td>Gruppen: Fotos einer Ansicht finden sich von selbst; stimmen die Fotos mit Standort überein, bekommen die anderen den Ort in einem Schritt.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie mit der Filterleiste links: Fotos mit und ohne Standort, nur die durch übereinstimmende Details bestätigten, die aktiven Filter als Chips darüber, rechts die Zeitleiste"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie mit der Filterleiste links: Fotos ohne Menschen, mit und ohne Standort, die Zeichen der Hinweise darauf, die aktiven Filter als Chips darüber, rechts die Zeitleiste"></td>
   </tr>
   <tr>
     <td colspan="2">Die Galerie: die Filter in einer Leiste nach Abschnitten, mit ohne / mit / nur für jede Markierung; aktive Filter sind Chips über den Fotos, rechts die Zeitleiste.</td>
@@ -235,7 +235,7 @@ und lassen sich jederzeit herunterladen.
     <td colspan="2">Die Karte nutzt dieselben Filter: hier Querformat-Fotos ohne Personen, daneben die Fotos des sichtbaren Bereichs.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Status: die Mediathek, drei Worker (zwei mit Grafikkarte) und der Fortschritt jedes der drei Module"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Seite Status: der Server, die Mediathek, die Worker (einer mit Grafikkarte) und der Fortschritt jedes Moduls"></td>
   </tr>
   <tr>
     <td colspan="2">Status: die Mediathek und ihre Synchronisierung, die Worker und was sie tun, der Fortschritt jedes Moduls und eine Pause für die Hintergrundläufe.</td>

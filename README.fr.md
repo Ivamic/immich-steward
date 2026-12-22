@@ -20,7 +20,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/time-neighbors-route.png" alt="Fiche photo : le trajet entre les photos prises juste avant et juste après, avec trois lieux proposés sur la carte et dans la liste">
+  <img src="docs/images/time-neighbors-route.webp" alt="Fiche photo : le trajet entre les photos prises juste avant et juste après, avec trois lieux proposés sur la carte et dans la liste">
 </p>
 
 > Ceci est une traduction, réalisée avec l'aide de l'IA, du [README anglais](README.md), qui fait
@@ -208,15 +208,15 @@ peuvent être téléchargées à tout moment.
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Fiche photo : des photos semblables du même endroit, sûres à 95 % et confirmées par la comparaison des détails, sur une carte satellite"></td>
+    <td width="50%"><img src="docs/images/confirmed-by-details.webp" alt="Fiche photo : des photos semblables du même endroit, sûres à 98 % et confirmées par la comparaison des détails, sur une carte satellite"></td>
     <td width="50%"><img src="docs/images/shared-details.webp" alt="Détails communs à deux photos d'une même église, par beau temps et sous la neige, reliés par des lignes"></td>
   </tr>
   <tr>
-    <td>Les photos semblables de votre propre photothèque trouvent le lieu, et la comparaison des détails le confirme : une photo de nuit d'un opéra, sans GPS.</td>
+    <td>Les photos semblables de votre propre photothèque trouvent le lieu, et la comparaison des détails le confirme : une photo d'un quai, sans GPS.</td>
     <td>Pourquoi c'est sûr : les détails que partagent les deux photos, reliés par des lignes, d'une saison et d'un appareil à l'autre.</td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/images/several-modules.webp" alt="GeoCLIP et les voisins dans le temps sur une carte satellite de Rome : une zone, le trajet entre les photos d'avant et d'après, une carte de chaleur"></td>
+    <td width="50%"><img src="docs/images/several-modules.webp" alt="Les photos semblables, GeoCLIP et les voisins dans le temps sur une carte satellite de Grenoble : des zones, le trajet entre les photos d'avant et d'après, une carte de chaleur"></td>
     <td width="50%"><img src="docs/images/group.webp" alt="Un groupe de 52 photos d'une même vue : 46 avec un lieu sont au même endroit, et le lieu peut être donné aux 6 autres"></td>
   </tr>
   <tr>
@@ -224,7 +224,7 @@ peuvent être téléchargées à tout moment.
     <td>Les groupes : les photos d'une même vue se rassemblent d'elles-mêmes ; quand celles qui ont un lieu concordent, les autres le reçoivent en une étape.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie avec le panneau de filtres à gauche : photos avec et sans lieu, seulement celles confirmées par la comparaison des détails, les filtres actifs en pastilles au-dessus, la frise à droite"></td>
+    <td colspan="2"><img src="docs/images/gallery.webp" alt="Galerie avec le panneau de filtres à gauche : photos sans personnes, avec et sans lieu, les marques des indices sur les photos, les filtres actifs en pastilles au-dessus, la frise à droite"></td>
   </tr>
   <tr>
     <td colspan="2">La galerie : les filtres dans un panneau par sections, avec sans / avec / seulement pour chaque marque ; les filtres actifs sont des pastilles au-dessus des photos, la frise est à droite.</td>
@@ -236,7 +236,7 @@ peuvent être téléchargées à tout moment.
     <td colspan="2">La carte prend les mêmes filtres : ici les photos en paysage sans personnes, et à côté les photos de la zone visible.</td>
   </tr>
   <tr>
-    <td colspan="2"><img src="docs/images/processing.webp" alt="Page État : la photothèque, trois workers (deux avec une carte graphique) et l'avancement de chacun des trois modules"></td>
+    <td colspan="2"><img src="docs/images/processing.webp" alt="Page État : le serveur, la photothèque, les workers (un avec une carte graphique) et l'avancement de chaque module"></td>
   </tr>
   <tr>
     <td colspan="2">État : la photothèque et sa synchronisation, les workers et ce qu'ils font, l'avancement de chaque module, avec une pause pour les traitements en arrière-plan.</td>

@@ -68,15 +68,24 @@ class SPAStaticFiles(StaticFiles):
     """Serves the built web UI; unknown paths fall back to index.html (client-side routing)."""
 
     async def get_response(self, path: str, scope: Scope) -> Response:
+        # `path` is OS-normalized (backslashes on Windows).
+        name = path.replace("\\", "/")
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except HTTPException as exc:
-            # Unknown API paths must stay real 404s, not the UI page.
-            # `path` is OS-normalized (backslashes on Windows).
-            first_segment = path.replace("\\", "/").split("/", 1)[0]
-            if exc.status_code != 404 or first_segment == "api":
+            # Unknown API paths must stay real 404s, not the UI page. So must the code of a page
+            # that is gone after an update: an old tab then knows that it has to load anew.
+            if exc.status_code != 404 or name.split("/", 1)[0] in ("api", "_app"):
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+        # The files named by their content never change; the page that names them is asked for
+        # each time, or a browser would keep the one of the version before for a while.
+        response.headers["Cache-Control"] = (
+            "public, max-age=31536000, immutable"
+            if name.startswith("_app/immutable/")
+            else "no-cache"
+        )
+        return response
 
 
 def configure_logging(level: str) -> None:

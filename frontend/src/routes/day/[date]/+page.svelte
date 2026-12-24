@@ -71,6 +71,7 @@
 		type Scope
 	} from '#lib/day/day.js';
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
+	import { takeOver } from '#lib/day/handover.js';
 	import { errorMessage } from '#lib/errors.js';
 	import LoadError from '#lib/ui/LoadError.svelte';
 	import { galleryChanged } from '#lib/gallery/selection.svelte.js';
@@ -154,6 +155,9 @@
 	// last checked, where a Shift + click range starts.
 	const checked = new SvelteSet<string>();
 	let checkFrom: string | null = null;
+	// Photos another page sent here to look at (the checks): checked from the start, those the
+	// camera placed too, since the user chose them there.
+	const brought = new SvelteSet<string>();
 	// The photos a tile dragged now carries: those checked, if it is one of them.
 	let dragging: string[] = [];
 	// The photo placed last (put on the map or written), and where: "Same place" puts the
@@ -173,6 +177,20 @@
 
 	const camerasByKey = $derived(new Map((day?.cameras ?? []).map((c) => [cameraKey(c), c])));
 
+	function checkBrought(found: Day) {
+		const ids = new Set(takeOver(found.day));
+		if (!ids.size) return;
+		// A copy is shown as the photo that stands for it.
+		const shown = found.photos.filter(
+			(p) => p.partner === null && [p.asset_id, ...p.copies].some((id) => ids.has(id))
+		);
+		for (const p of shown) {
+			brought.add(p.asset_id);
+			checked.add(p.asset_id);
+		}
+		chosen = shown[0]?.asset_id ?? null;
+	}
+
 	let asked = 0;
 	/** The day again, with the shift tried if any; the chosen photo stays chosen. */
 	function load() {
@@ -186,6 +204,7 @@
 				if (waiting.length) setPlaces(found, new Map(waiting.map((w) => [w.assetId, w])));
 				stashPhotos(stash, found);
 				loaded = found;
+				checkBrought(found);
 			})
 			.catch((e) => {
 				if (token === asked) error = errorMessage(e);
@@ -199,6 +218,7 @@
 		error = null;
 		chosen = null;
 		checked.clear();
+		brought.clear();
 		restoreDrafts(date);
 		fitted = false;
 		tuning = null;
@@ -784,7 +804,8 @@
 	}
 
 	/** May go with others onto the map: of the account's own, its place not the camera's. */
-	const movable = (p: DayPhoto) => p.partner === null && p.place !== 'camera';
+	const movable = (p: DayPhoto) =>
+		p.partner === null && (p.place !== 'camera' || brought.has(p.asset_id));
 	// Why some tiles of the list take no check: told under it, only for those it has.
 	const cameraPlaced = $derived(listed.some((p) => p.partner === null && p.place === 'camera'));
 	const partnerPhotos = $derived(listed.some((p) => p.partner !== null));

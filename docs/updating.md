@@ -134,8 +134,8 @@ names as the published ones; `docker compose pull` replaces them with the publis
 The locations themselves are written to Immich and are part of your Immich backup. What lives
 only in the app — the history of the locations written and cleared and of the dates written (and
 with it undo), the shifts of the camera clocks and which of them are already written to Immich,
-the GPS tracks, the directions, the dates set right, the "skipped" and "not applicable" marks, the photos marked as showing no place, the groups you named
-or changed and their folders, the settings — goes into the app's own backups. What the modules
+the GPS tracks, the directions, the dates set right, the "skipped" and "not applicable" marks, the photos marked as showing no place,
+the places you said are right on the Checks page, the groups you named or changed and their folders, the settings — goes into the app's own backups. What the modules
 computed (vectors, suggestions, comparisons) is not in them: after a restore the modules compute
 it again, which takes hours on a large library but loses nothing.
 

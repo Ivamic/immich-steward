@@ -1083,6 +1083,8 @@ export interface AccountSettings {
 	gallery_tile_size: number;
 	gallery_tile_shape: 'square' | '4:3';
 	gallery_tile_fit: 'cover' | 'contain';
+	/** Places to check (D-361): a camera that went between the same two places this often. */
+	check_repeats: number;
 }
 
 export const DETAILS_MODULE = 'details';
@@ -1458,6 +1460,53 @@ export async function keepTurned(ids: string[], kept = true) {
 	);
 	return { changed: sum(answers, (a) => a.changed) };
 }
+
+/** One of the two places a camera jumped between: where most of its photos are. */
+export interface CheckSide {
+	latitude: number;
+	longitude: number;
+	city: string | null;
+	state: string | null;
+	country: string | null;
+	photos: number;
+}
+
+/** A camera that seems to have jumped between two places (D-361); which is wrong is not said. */
+export interface PlaceCase {
+	id: string;
+	camera: string;
+	first_at: string;
+	last_at: string;
+	lasted_s: number;
+	switches: number;
+	distance_m: number;
+	/** A move was too fast for a road; else it may be a walk. */
+	fast: boolean;
+	/** The user said all is right. */
+	ok: boolean;
+	sides: CheckSide[];
+}
+
+export interface CasePhoto {
+	/** 0 the first place, 1 the other. */
+	side: number;
+	latitude: number;
+	longitude: number;
+	item: AssetItem;
+}
+
+export const getPlaceCases = () => request<PlaceCase[]>('GET', '/api/checks/places');
+export const getPlaceCase = (id: string) =>
+	request<PlaceCase & { photos: CasePhoto[] }>('GET', `/api/checks/places/${id}`);
+/** These photos are right where they are (or that is taken back). */
+export const setPlacesOk = (ids: string[], ok: boolean) =>
+	request<void>('PUT', '/api/checks/places/ok', { ids, ok });
+/** Puts the photos at the place of the others, each at the point of the nearest in time. */
+export const movePlaces = (ids: string[], to: string[]) =>
+	request<{ batch_id: string | null; written: number }>('POST', '/api/checks/places/move', {
+		ids,
+		to
+	});
 
 /** An album of Immich: the account's own or one shared with it (D-233). */
 export interface Album {

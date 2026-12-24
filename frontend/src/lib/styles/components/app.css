@@ -128,7 +128,28 @@
 	color: var(--color-accent-text);
 	font-weight: var(--weight-semibold);
 }
-@media (max-width: 72rem) {
+/* Nine pages beside the switches: closer together, before some of it goes into the menu. */
+@media (max-width: 100rem) {
+	.st-header--menu {
+		gap: var(--space-2);
+	}
+	.st-header--menu .st-header__nav {
+		gap: 0;
+	}
+	.st-header--menu .st-header__nav a {
+		padding-inline: var(--space-2);
+	}
+	.st-header--menu .st-brand__for {
+		display: none;
+	}
+}
+/* The language by its icon alone: the longest names of the pages still fit at 1280 px. */
+@media (max-width: 84rem) {
+	.st-header--menu .st-header__wide .st-langsw > button > span {
+		display: none;
+	}
+}
+@media (max-width: 78rem) {
 	.st-header--menu .st-header__wide {
 		display: none;
 	}

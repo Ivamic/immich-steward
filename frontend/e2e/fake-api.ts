@@ -25,6 +25,14 @@ export interface FakePhoto {
 	fields?: Record<string, unknown>;
 }
 
+/** A case of the checks, with its photos. */
+export interface FakeCase {
+	id: string;
+	ok: boolean;
+	photos: { side: number; item: { id: string } }[];
+	[field: string]: unknown;
+}
+
 const CAMERAS = ['Canon|EOS R6', 'Apple|iPhone 15'];
 
 /** Three months of photos, one a day at noon, newest first: every third one with people, every
@@ -86,7 +94,8 @@ const SETTINGS = {
 	filter_sets: [],
 	gallery_tile_size: 3,
 	gallery_tile_shape: 'square',
-	gallery_tile_fit: 'cover'
+	gallery_tile_fit: 'cover',
+	check_repeats: 3
 };
 
 /** The photos the filter of the address keeps: the type, the cameras, people, the stacks, 360°
@@ -223,7 +232,8 @@ export async function fakeCore(
 		street,
 		nearby,
 		days,
-		tracks
+		tracks,
+		checks
 	}: {
 		stacksReadable?: boolean;
 		health?: object;
@@ -232,6 +242,8 @@ export async function fakeCore(
 		street?: { images: object[]; comparison: object };
 		/** The account's own photos near the point (D-318): as found, and once compared. */
 		nearby?: { found: object; compared: object };
+		/** Places to check (D-361): the cases, and what was sent. */
+		checks?: { cases: FakeCase[]; sent: { path: string; body: object }[] };
 		/** The Day on the map (D-319): by date; the latest one with a photo without a location. */
 		days?: {
 			latest: string | null;
@@ -308,6 +320,25 @@ export async function fakeCore(
 		if (nearby && path.startsWith('/api/nearby/')) {
 			if (method === 'POST') nearbyCompared = true;
 			return json(route, nearbyCompared ? nearby.compared : nearby.found);
+		}
+		if (checks && path.startsWith('/api/checks/places')) {
+			const body = route.request().postDataJSON() as { ids: string[]; to: string[]; ok: boolean };
+			if (method !== 'GET') checks.sent.push({ path, body });
+			if (path.endsWith('/ok')) {
+				for (const c of checks.cases)
+					if (c.photos.some((p) => body.ids.includes(p.item.id))) c.ok = body.ok;
+				return route.fulfill({ status: 204 });
+			}
+			if (path.endsWith('/move')) {
+				checks.cases = checks.cases.filter(
+					(c) => !c.photos.some((p) => body.ids.includes(p.item.id))
+				);
+				return json(route, { batch_id: 'batch-1', written: body.ids.length, skipped_located: 0 });
+			}
+			const id = path.split('/')[4];
+			if (!id) return json(route, checks.cases);
+			const found = checks.cases.find((c) => c.id === id);
+			return found ? json(route, found) : json(route, { code: 'check_not_found' }, 404);
 		}
 		if (days && path === '/api/day') return json(route, { day: days.latest });
 		if (days && method === 'PUT' && /^\/api\/day\/\d{4}-\d{2}-\d{2}\/ways$/.test(path)) {

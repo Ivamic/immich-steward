@@ -28,11 +28,12 @@ Many photos of one place? Choose them in the gallery and
 | [GPS tracks](tracks.md) *(beta)* | Tracks of a logger, a watch, a phone or Google Timeline |
 | [Albums](albums.md) | Filling and changing the albums of Immich |
 | [Groups](groups.md) | Photos of one view, photos with no sign of a place, turned photos, folders |
+| [Checks](checks.md) | Places a camera seems to have jumped between |
 | [Status and Settings](status.md) | How the work goes, the workers, pausing, your settings |
 | [The locked folder](locked-folder.md) | Using the photos of the locked folder of Immich |
 
 The pages of the app are at the top: **Gallery**, **Map**, **Day**, **Tracks**, **Albums**,
-**Groups**, **Status** and **Settings**. On the right are the mode, the language and the theme
+**Groups**, **Checks**, **Status** and **Settings**. On the right are the mode, the language and the theme
 (light, dark, or as in your system).
 
 ## View and Work
@@ -47,7 +48,8 @@ app remembers it for your account. On the first visit the app asks which one to 
   location stays), without the filters and badges of the work, its filter panel folded at first
   and with a **Place** section (all, with a location, without one); the card shows the photo or video
   large, with its details and a small map of its place beside it. Turning photos, albums and the
-  actions on several photos stay. **Groups** leaves the menu (a link still opens it);
+  actions on several photos stay. **Groups** and **Checks** leave the menu (a link
+  still opens them);
   **Status** stays, in both modes.
 
 In both modes, **In the timeline** (the calendar button in the card) opens the gallery at

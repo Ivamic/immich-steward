@@ -66,6 +66,17 @@ export interface MapRing {
 	chosen: boolean;
 }
 
+/** One of the places compared (the checks, D-361): a circle with its letter. */
+export interface MapPlace {
+	lat: number;
+	lon: number;
+	letter: string;
+	label: string;
+	/** CSS colors: of the circle and of the letter. */
+	color: string;
+	on: string;
+}
+
 /** A street-level image on the map (D-244): its point, which way it looks, the one picked. */
 export interface StreetMark {
 	/** "source:id". */
@@ -152,7 +163,7 @@ export function shapeSvg(shape: string): string {
  */
 export function markerElement(options: {
 	shape: string;
-	number: number;
+	number: number | string;
 	color: string;
 	on: string;
 	part: boolean;

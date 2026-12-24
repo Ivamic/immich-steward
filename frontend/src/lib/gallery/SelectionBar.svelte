@@ -43,6 +43,7 @@
 		albumId = null,
 		rotation = true,
 		area,
+		main,
 		work,
 		children
 	}: {
@@ -55,6 +56,9 @@
 		/** The bar floats over the middle of this (the gallery beside its filter panel); none: the
 		 * window. */
 		area?: HTMLElement;
+		/** The page has its own work on the locations: its actions instead of those of the gallery;
+		 * a location for all and an album go under "⋯". */
+		main?: Snippet;
 		/** Actions of the page on the photos' own location, after "location not applicable". */
 		work?: Snippet;
 		/** Actions of the page, in a group of their own at the end. */
@@ -341,37 +345,41 @@
 	{#if viewing}
 		<span class="group">{@render album(true)}{@render outward(false)}</span>
 	{:else}
-		<span class="group">
-			<button
-				type="button"
-				class="st-btn st-btn--primary st-btn--sm"
-				disabled={busy}
-				onclick={onlocation}
-			>
-				<Icon name="map-pin" size={14} />
-				{m.selection_location()}
-			</button>
-			<button
-				type="button"
-				class="st-btn st-btn--ghost st-btn--sm"
-				disabled={busy}
-				onclick={() => review('skipped')}
-			>
-				<Icon name="skip-forward" size={14} />
-				{m.photo_skip()}
-			</button>
-			<button
-				type="button"
-				class="st-btn st-btn--ghost st-btn--sm"
-				disabled={busy}
-				onclick={() => review('not_applicable')}
-			>
-				<Icon name="ban" size={14} />
-				{m.photo_not_applicable()}
-			</button>
-			{@render work?.()}
-		</span>
-		<span class="group">{@render album(false)}</span>
+		{#if main}
+			<span class="group">{@render main()}</span>
+		{:else}
+			<span class="group">
+				<button
+					type="button"
+					class="st-btn st-btn--primary st-btn--sm"
+					disabled={busy}
+					onclick={onlocation}
+				>
+					<Icon name="map-pin" size={14} />
+					{m.selection_location()}
+				</button>
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm"
+					disabled={busy}
+					onclick={() => review('skipped')}
+				>
+					<Icon name="skip-forward" size={14} />
+					{m.photo_skip()}
+				</button>
+				<button
+					type="button"
+					class="st-btn st-btn--ghost st-btn--sm"
+					disabled={busy}
+					onclick={() => review('not_applicable')}
+				>
+					<Icon name="ban" size={14} />
+					{m.photo_not_applicable()}
+				</button>
+				{@render work?.()}
+			</span>
+			<span class="group">{@render album(false)}</span>
+		{/if}
 		{#if rotation}<span class="group">{@render turns()}</span>{/if}
 	{/if}
 
@@ -396,6 +404,34 @@
 			{#if more}
 				<div class="more-list" role="menu" aria-label={m.selection_more()}>
 					{#if viewing && rotation}{@render turns()}{/if}
+					{#if main && !viewing}
+						<button
+							type="button"
+							role="menuitem"
+							class="st-btn st-btn--ghost st-btn--sm"
+							disabled={busy}
+							onclick={() => {
+								more = false;
+								onlocation();
+							}}
+						>
+							<Icon name="map-pin" size={14} />
+							{m.selection_location()}
+						</button>
+						<button
+							type="button"
+							role="menuitem"
+							class="st-btn st-btn--ghost st-btn--sm"
+							disabled={busy}
+							onclick={() => {
+								more = false;
+								picking = true;
+							}}
+						>
+							<Icon name="folder-plus" size={14} />
+							{m.album_add()}
+						</button>
+					{/if}
 					{#if !viewing}{@render outward(true)}{/if}
 					{#if !viewing}
 						<button

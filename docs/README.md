@@ -13,7 +13,7 @@ each one was taken, all on one map, and you pick. It runs on your own server, ne
 | You want to… | Read |
 |---|---|
 | Install the app for the first time | [Installation](install.md): step by step, with every command explained |
-| Learn how to work with it | [Using the app](usage.md): the first photos, and a page for each part: [gallery and map](gallery.md), [photo card](photo-card.md), [suggestions](suggestions.md), [images of the place](map-images.md), [Day](day.md), [GPS tracks](tracks.md), [albums](albums.md), [groups](groups.md), [Status and Settings](status.md), [locked folder](locked-folder.md) |
+| Learn how to work with it | [Using the app](usage.md): the first photos, and a page for each part: [gallery and map](gallery.md), [photo card](photo-card.md), [suggestions](suggestions.md), [images of the place](map-images.md), [Day](day.md), [GPS tracks](tracks.md), [albums](albums.md), [groups](groups.md), [checks](checks.md), [Status and Settings](status.md), [locked folder](locked-folder.md) |
 | Turn on GeoCLIP and similar photos, or use another computer or a graphics card to speed them up | [Workers](workers.md) |
 | Look up a setting | [Configuration](configuration.md): every setting in one place |
 | Update to a new version, back up, remove the app | [Updating and maintenance](updating.md) |

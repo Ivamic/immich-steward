@@ -35,7 +35,15 @@
 		type TrackPoint
 	} from '#lib/api.js';
 	import type { LatLon } from '#lib/coords.js';
-	import type { MapCell, MapDot, MapRing, MapViewState, MapWay, StreetMark } from './markers.js';
+	import type {
+		MapCell,
+		MapDot,
+		MapPlace,
+		MapRing,
+		MapViewState,
+		MapWay,
+		StreetMark
+	} from './markers.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import {
 		formatDelta,
@@ -104,7 +112,8 @@
 		ondragpin = null,
 		ondropasset = null,
 		pickedPicture = null,
-		area = null
+		area = null,
+		places = []
 	}: {
 		styleUrl: string;
 		/** The map style for the dark theme; null: `styleUrl`, dimmed. */
@@ -167,6 +176,8 @@
 		/** A circle around a point, in its color: how far the place may be off (the Day: the
 		 * chosen photo, its place right only to a level, or the point offered for it). */
 		area?: { lat: number; lon: number; radius_m: number; color: string } | null;
+		/** Places told apart by a letter (the checks). */
+		places?: MapPlace[];
 	} = $props();
 
 	setWorkerUrl(workerUrl);
@@ -1268,6 +1279,29 @@
 			}
 			overlayVersion++;
 		});
+	});
+
+	$effect(() => {
+		const instance = map;
+		if (!instance) return;
+		const markers = places.map((place) =>
+			new Marker({
+				element: markerElement({
+					shape: 'circle',
+					number: place.letter,
+					color: place.color,
+					on: place.on,
+					part: false,
+					weak: false,
+					label: place.label
+				})
+			})
+				.setLngLat([place.lon, place.lat])
+				.addTo(instance)
+		);
+		return () => {
+			for (const marker of markers) marker.remove();
+		};
 	});
 
 	// The cells are loaded once per page, when the heat map is first turned on.

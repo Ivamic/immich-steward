@@ -17,6 +17,9 @@ between releases.
 - **What is new, in the app**: a few points in your language, offered in the header after an update
   and, from the next version on, before it, with those of the versions you skipped. Later they are in
   **Settings → Updates**. They come with the app, or from the same address the update check asks.
+- **Checks**: a page with the places a camera seems to have jumped between, too fast to be true or
+  over and over. Look at both on the map, put the photos at the right one, open them on the Day, or
+  say that all is right. How many repeated jumps count is a setting.
 
 ### Fixed
 

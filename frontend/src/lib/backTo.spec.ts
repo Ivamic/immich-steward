@@ -12,8 +12,22 @@ describe('the way back from a photo', () => {
 		expect(backPath('candidates:scattered')).toBe('/groups/candidates?tab=scattered');
 	});
 
+	it('leads to the case of the checks', () => {
+		const id = '00000000-0000-4000-8000-000000000001';
+		expect(backPath(`checks:${id}`)).toBe(`/checks?case=${id}`);
+	});
+
 	it('knows no other place', () => {
-		for (const from of [null, '', 'https://example.org', '//example.org', '/groups', 'toString']) {
+		for (const from of [
+			null,
+			'checks:',
+			'checks:../day',
+			'',
+			'https://example.org',
+			'//example.org',
+			'/groups',
+			'toString'
+		]) {
 			expect(backPath(from)).toBeNull();
 		}
 	});

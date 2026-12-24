@@ -119,6 +119,7 @@ No clue fits? Search for an address or put the point on the map yourself.
   clock.
 - **[Groups](docs/groups.md)**: photos of one view gathered by themselves; set the place on
   all of them in one step.
+- **[Checks](docs/checks.md)**: places a camera seems to have jumped between, too fast to be true.
 - **[Map](docs/gallery.md#the-map)** and **[gallery](docs/gallery.md)** with filters by
   place, people, animals, camera and more. Both work on a phone too.
 - **[Street-level images](docs/map-images.md#street-level-images)** *(beta)* from Panoramax and

@@ -142,6 +142,11 @@
 			current: page.route.id?.startsWith('/groups') ?? false
 		},
 		{
+			href: resolve('/checks'),
+			label: m.nav_checks(),
+			current: page.route.id === '/checks'
+		},
+		{
 			href: resolve('/status'),
 			label: m.nav_status(),
 			current: page.route.id === '/status',
@@ -163,7 +168,12 @@
 			page.route.id === '/about' ? m.about_heading() : allPages.find((item) => item.current)?.label;
 		return name ? `${name} · ${m.app_title()}` : m.app_title();
 	});
-	const WORK_PAGES: string[] = [resolve('/groups'), resolve('/day'), resolve('/tracks')];
+	const WORK_PAGES: string[] = [
+		resolve('/groups'),
+		resolve('/checks'),
+		resolve('/day'),
+		resolve('/tracks')
+	];
 
 	// The mode of the account, while signed in.
 	$effect(() => {
@@ -254,6 +264,7 @@
 <main
 	class:wide={page.route.id === '/' ||
 		page.route.id === '/map' ||
+		page.route.id === '/checks' ||
 		page.route.id === '/photo/[id]' ||
 		page.route.id?.startsWith('/day') ||
 		page.route.id?.startsWith('/groups')}

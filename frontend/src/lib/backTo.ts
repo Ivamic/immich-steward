@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The way back from a photo opened on a page of the groups that is no group of its own (turned
-// photos, the trash, the candidates): the photo page takes it in `from`, so that "Back" and Esc
+// photos, the trash, the candidates), or from a case of the checks: the photo page takes it in `from`, so that "Back" and Esc
 // lead there and not to the gallery. Only these pages are known: a link cannot send the user
 // anywhere else.
 
@@ -13,7 +13,8 @@ export type BackTo =
 	| 'turned:kept'
 	| 'trash'
 	| 'candidates'
-	| 'candidates:scattered';
+	| 'candidates:scattered'
+	| `checks:${string}`;
 
 const PAGES = {
 	turned: '/groups/turned',
@@ -24,11 +25,18 @@ const PAGES = {
 	trash: '/groups?view=trash',
 	candidates: '/groups/candidates',
 	'candidates:scattered': '/groups/candidates?tab=scattered'
-} as const satisfies Record<BackTo, string>;
+} as const;
+
+const CASE = /^checks:([0-9a-f-]{36})$/;
 
 /** The path to go back to (for `resolve`), or null when `from` names no known page. */
-export function backPath(from: string | null): (typeof PAGES)[BackTo] | null {
-	return from !== null && Object.hasOwn(PAGES, from) ? PAGES[from as BackTo] : null;
+export function backPath(
+	from: string | null
+): (typeof PAGES)[keyof typeof PAGES] | `/checks?case=${string}` | null {
+	if (from === null) return null;
+	const found = CASE.exec(from);
+	if (found) return `/checks?case=${found[1]}`;
+	return Object.hasOwn(PAGES, from) ? PAGES[from as keyof typeof PAGES] : null;
 }
 
 /** The query of a photo opened from `from`. */

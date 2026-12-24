@@ -86,6 +86,8 @@ export function errorMessage(error: unknown): string {
 			return m.error_immich_error();
 		case 'group_not_found':
 			return m.error_group_not_found();
+		case 'check_not_found':
+			return m.error_check_not_found();
 		case 'groups_busy':
 			return m.error_groups_busy();
 		case 'location_null_island':

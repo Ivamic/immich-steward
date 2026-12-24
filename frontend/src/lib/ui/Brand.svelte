@@ -20,7 +20,7 @@
 	</svg>
 	<span class="name">
 		<span class="word">Steward</span>
-		<span class="for">{m.brand_for_immich()}</span>
+		<span class="for st-brand__for">{m.brand_for_immich()}</span>
 	</span>
 </svelte:element>
 

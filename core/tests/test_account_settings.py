@@ -30,6 +30,7 @@ DEFAULTS = {
     "gallery_tile_size": 3,
     "gallery_tile_shape": "square",
     "gallery_tile_fit": "cover",
+    "check_repeats": 3,
 }
 
 

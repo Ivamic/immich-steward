@@ -989,3 +989,23 @@ class TrackPoint(Base):
     file_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("track_file.id", ondelete="CASCADE"), index=True
     )
+
+
+class PlaceCheckOk(Base):
+    """The user's word that a photo a check asked about (`steward.place_checks`, D-361) is right
+    where it is: not asked about again by that check while it stays there."""
+
+    __tablename__ = "place_check_ok"
+
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("asset.id", ondelete="CASCADE"), primary_key=True
+    )
+    # The check asked.
+    kind: Mapped[str] = mapped_column(String(32), primary_key=True)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    # Where it was then.
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)

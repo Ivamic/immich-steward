@@ -27,6 +27,7 @@ from steward.api import (
     assets,
     auth,
     backups,
+    checks,
     clocks,
     day,
     downloads,
@@ -188,6 +189,7 @@ def create_app(
     app.include_router(nearby.router, prefix="/api")
     app.include_router(clocks.router, prefix="/api")
     app.include_router(day.router, prefix="/api")
+    app.include_router(checks.router, prefix="/api")
     app.include_router(time_writes.router, prefix="/api")
     app.include_router(tracks.router, prefix="/api")
     app.include_router(selection.router, prefix="/api")

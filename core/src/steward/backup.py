@@ -58,6 +58,7 @@ from steward.models import (
     ModuleDisplay,
     ModulePause,
     PartnerAccess,
+    PlaceCheckOk,
     StreetSourceSetting,
     TimeWrite,
     ViewFolder,
@@ -514,6 +515,17 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
         "keep": [
             {"photo": photo(k.asset_id), "created_at": _iso(k.created_at)}
             for k in await db.scalars(select(ViewPhotoKeep).where(ViewPhotoKeep.account_id == aid))
+        ],
+        # The places a check asked about that are right (D-361).
+        "place_checks_ok": [
+            {
+                "photo": photo(c.asset_id),
+                "kind": c.kind,
+                "latitude": c.latitude,
+                "longitude": c.longitude,
+                "created_at": _iso(c.created_at),
+            }
+            for c in await db.scalars(select(PlaceCheckOk).where(PlaceCheckOk.account_id == aid))
         ],
         "kept_turns": [
             photo(asset_id)
@@ -1067,6 +1079,24 @@ async def _restore_account(
                 accuracy=r["accuracy"],
                 source=r["source"],
                 source_ref=r["source_ref"],
+                created_at=_dt(r["created_at"]),
+            ),
+        )
+
+    for r in saved.get("place_checks_ok", []):
+        asset_id = find("checked places", r["photo"])
+        if asset_id is None:
+            continue
+        await add_once(
+            "checked places",
+            PlaceCheckOk,
+            (asset_id, r["kind"]),
+            PlaceCheckOk(
+                asset_id=asset_id,
+                kind=r["kind"],
+                account_id=aid,
+                latitude=r["latitude"],
+                longitude=r["longitude"],
                 created_at=_dt(r["created_at"]),
             ),
         )

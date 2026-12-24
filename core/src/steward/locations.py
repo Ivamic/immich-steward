@@ -191,6 +191,69 @@ async def write_batch(
     return result
 
 
+async def write_each(
+    db: AsyncSession,
+    client: ImmichClient,
+    assets: list[Asset],
+    points: dict[UUID, tuple[float, float]],
+    *,
+    tag: str,
+) -> BatchResult:
+    """Writes to each photo a location of its own (asset id -> point) over the one it has; the
+    changes share a batch, undone together. When Immich fails on the way, what was written is
+    kept in the history before the failure is raised."""
+    if any(is_null_island(*point) for point in points.values()):
+        raise ApiError(422, "location_null_island")
+    targets = [a for a in assets if a.id in points]
+    current = await _read_all(client, targets)
+    at: dict[tuple[float, float], list[Asset]] = {}
+    for asset in targets:
+        at.setdefault(points[asset.id], []).append(asset)
+
+    result = BatchResult(batch_id=None)
+    written: list[Asset] = []
+    failure: ImmichError | None = None
+    for point, group in at.items():
+        try:
+            await client.set_locations([a.immich_id for a in group], *point)
+        except ImmichError as exc:
+            failure = exc
+            break
+        written += group
+    if written:
+        ids = [a.immich_id for a in written]
+        tagged = await _change_tags(client, tag, ids, add=True) if tag else set()
+        result.batch_id = uuid.uuid4()
+        far: list[UUID] = []
+        for asset in written:
+            exif = current[asset.immich_id].exif_info
+            latitude, longitude = points[asset.id]
+            db.add(
+                LocationChange(
+                    asset_id=asset.id,
+                    prev_latitude=exif.latitude if exif else None,
+                    prev_longitude=exif.longitude if exif else None,
+                    latitude=latitude,
+                    longitude=longitude,
+                    source="manual",
+                    tag_added=asset.immich_id in tagged,
+                    status="applied",
+                    batch_id=result.batch_id,
+                )
+            )
+            if _set_local_location(asset, latitude, longitude):
+                far.append(asset.id)
+            asset.review_status = "new"
+            asset.place_mark = None
+        await directions.forget_many(db, far)
+        result.written = len(written)
+        await embeddings.refresh_located(db, account_id=written[0].account_id)
+        await db.commit()
+    if failure is not None:
+        raise failure
+    return result
+
+
 @dataclass
 class BatchUndo:
     undone: int = 0

@@ -80,6 +80,10 @@ DEFAULTS: dict[str, Any] = {
     "gallery_tile_size": 3,
     "gallery_tile_shape": "square",
     "gallery_tile_fit": "cover",
+    # Places to check (`steward.place_checks`, D-361): a camera that went between the same two
+    # places at least this many times is asked about, however slowly. Measured: from 3 a couple
+    # of walks besides the mistakes, from 2 every way there and back.
+    "check_repeats": 3,
 }
 # Settings whose change rebuilds the groups.
 GROUP_RULE = (

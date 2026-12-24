@@ -28,6 +28,7 @@ from steward.models import (
     LocationChange,
     LocationClear,
     ModuleRun,
+    PlaceCheckOk,
     TimeWrite,
     ViewFolder,
     ViewGroup,
@@ -133,6 +134,16 @@ def decide(client: TestClient, photos: dict[str, uuid.UUID]) -> None:
         db.add(AssetDirection(asset_id=a, heading=90.0, accuracy=30.0, source="manual"))
         db.add(ViewPhotoTrash(asset_id=c, account_id=account.id))
         db.add(ViewPhotoKeep(asset_id=b, account_id=account.id))
+        # Asked about by a check, and right (D-361).
+        db.add(
+            PlaceCheckOk(
+                asset_id=b,
+                kind="camera_jump",
+                account_id=account.id,
+                latitude=3.0,
+                longitude=4.0,
+            )
+        )
         db.add(AccountSetting(account_id=account.id, key="details_first", value={"value": False}))
         folder = ViewFolder(account_id=account.id, name="Home")
         db.add(folder)
@@ -170,6 +181,7 @@ def forget(client: TestClient) -> None:
             ViewFolder,
             CameraClock,
             DayWayCamera,
+            PlaceCheckOk,
         ):
             await db.execute(delete(model))
         await db.execute(
@@ -205,6 +217,7 @@ def counts(client: TestClient) -> dict[str, int]:
             ViewFolder,
             CameraClock,
             DayWayCamera,
+            PlaceCheckOk,
         ):
             result[model.__tablename__] = await db.scalar(select(func.count()).select_from(model))
         result["dates_marked"] = await db.scalar(
@@ -260,6 +273,7 @@ def test_a_backup_brings_back_what_the_user_decided(
     assert report.added["groups"] == 1
     assert (report.added["date marks"], report.added["camera clocks"]) == (2, 1)
     assert report.added["ways gone along"] == 1
+    assert report.added["checked places"] == before["place_check_ok"] == 1
     assert before["camera_clock"] == before["dates_marked"] == before["places_marked"] == 1
     assert before["dates_fixed"] == 1
 
@@ -302,6 +316,7 @@ def test_everything_in_the_database_is_saved_or_known_not_to_be() -> None:
         "module_display",
         "module_pause",
         "partner_access",
+        "place_check_ok",
         "street_source_setting",
         "time_write",
         "track_device",

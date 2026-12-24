@@ -59,6 +59,7 @@ class AccountSettings(BaseModel):
     gallery_tile_size: int
     gallery_tile_shape: TileShape
     gallery_tile_fit: TileFit
+    check_repeats: int
 
 
 class AccountSettingsIn(BaseModel):
@@ -94,6 +95,7 @@ class AccountSettingsIn(BaseModel):
     gallery_tile_size: int | None = Field(default=None, ge=0, le=4)
     gallery_tile_shape: TileShape | None = None
     gallery_tile_fit: TileFit | None = None
+    check_repeats: int | None = Field(default=None, ge=2, le=10)
 
 
 @router.get("")

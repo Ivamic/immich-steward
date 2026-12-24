@@ -17,6 +17,9 @@ map and street sources) stay encrypted as they are in the database: they open on
 - A restore is a command (`python -m steward.backup restore FILE`), run after the first sync of
   the accounts. It adds what is missing and leaves what is there: running it again is harmless,
   and is how the marks waiting for the modules (a photo kept as it is turned) get in later.
+
+Everything in the database is either saved here or named in `LEFT_OUT` or `ASSET_LEFT_OUT` with
+why it need not be: a test fails for a table or a column of the photos that is neither.
 """
 
 import argparse
@@ -34,7 +37,7 @@ from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from steward import __version__, camera_clock, embeddings, tracks
@@ -48,12 +51,15 @@ from steward.models import (
     CameraClock,
     DayWayCamera,
     LocationChange,
+    LocationClear,
     MapAuto,
     MapSourceSetting,
     MapTileUsage,
     ModuleDisplay,
     ModulePause,
+    PartnerAccess,
     StreetSourceSetting,
+    TimeWrite,
     ViewFolder,
     ViewGroup,
     ViewGroupMember,
@@ -74,6 +80,73 @@ FILE_PATTERN = re.compile(r"^steward-backup-(\d{4})-(\d{2})-(\d{2})-(\d{2})(\d{2
 RETRY_AFTER_ERROR = timedelta(hours=1)
 # Settings of the installation that are no decision: state of the app itself.
 APP_KEYS_LEFT_OUT = {KEY}
+
+# The tables not saved, and why a restore loses nothing without them.
+LEFT_OUT = {
+    "locked_folder": "a session of Immich: connected again with the PIN code",
+    "auth_session": "sessions of the app: signed in again",
+    "album": "read from Immich",
+    "asset_album": "read from Immich",
+    "job": "work under way",
+    "module_run": "computed",
+    "detail_match": "computed",
+    "asset_objects": "computed",
+    "embedding": "computed",
+    "similar_hint": "computed",
+    "view_neighbor": "computed",
+}
+# The same for the columns of a photo.
+ASSET_LEFT_OUT = {
+    "read from Immich": {
+        "id",
+        "account_id",
+        "type",
+        "visibility",
+        "is_trashed",
+        "original_file_name",
+        "file_created_at",
+        "time_zone",
+        "camera_make",
+        "camera_model",
+        "lens_model",
+        "width",
+        "height",
+        "duration_s",
+        "live_video_id",
+        "projection",
+        "stack_id",
+        "stack_primary",
+        "latitude",
+        "longitude",
+        "city",
+        "state",
+        "country",
+        "checksum",
+        "thumbhash",
+        "is_edited",
+        "immich_updated_at",
+        "synced_at",
+        "added_at",
+    },
+    "work under way": {"turning_job_id"},
+}
+ASSET_SAVED = {
+    "immich_id",
+    "review_status",
+    "date_mark",
+    "date_fixed_from",
+    "date_fixed_zone",
+    "place_mark",
+    # `clocks_known`
+    "local_taken_at",
+    "immich_local_at",
+    "taken_at",
+    "clock_zone",
+    "written_shift_s",
+}
+# The clocks a sync cannot tell again by the photo alone: Immich shows the time Steward wrote, or
+# one it moved to the zone of the place.
+CLOCKS_SAVED = (camera_clock.WRITTEN, camera_clock.GPS)
 
 
 # --- Settings and state --------------------------------------------------------------------------
@@ -305,6 +378,59 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
                 .order_by(CameraClock.created_at)
             )
         ],
+        # What the cameras showed where Immich shows another time, and the shift written there: a
+        # sync into an empty database would take the time written for the clock, and the shift
+        # would be written again on top of it.
+        "clocks_known": [
+            {
+                "photo": str(a.immich_id),
+                "clock": a.local_taken_at.isoformat(),
+                "zone": a.clock_zone,
+                "written_shift_s": a.written_shift_s,
+                "shown": a.immich_local_at.isoformat(),
+                "taken_at": _iso(a.taken_at),
+            }
+            for a in await db.scalars(
+                select(Asset)
+                .where(
+                    Asset.account_id == aid,
+                    or_(Asset.clock_zone.in_(CLOCKS_SAVED), Asset.written_shift_s.is_not(None)),
+                )
+                .order_by(Asset.local_taken_at, Asset.id)
+            )
+        ],
+        # The dates written in Immich, and what they replaced: the history behind undo.
+        "time_writes": [
+            {
+                "id": str(w.id),
+                "batch_id": str(w.batch_id),
+                "photo": photo(w.asset_id),
+                "camera": w.camera,
+                "shift_s": w.shift_s,
+                "written": w.written,
+                "before": w.before,
+                "written_taken_at": _iso(w.written_taken_at),
+                "before_shown": _iso(w.before_shown),
+                "before_taken_at": _iso(w.before_taken_at),
+                "before_time_zone": w.before_time_zone,
+                "before_clock_zone": w.before_clock_zone,
+                "before_shift_s": w.before_shift_s,
+                "created_at": _iso(w.created_at),
+                "undone_at": _iso(w.undone_at),
+            }
+            for w in await db.scalars(
+                select(TimeWrite).where(TimeWrite.account_id == aid).order_by(TimeWrite.created_at)
+            )
+        ],
+        # Partners whose photos the user left out of the suggestions (D-269).
+        "partners_unused": [
+            str(immich_user_id)
+            for immich_user_id in await db.scalars(
+                select(Account.immich_user_id)
+                .join(PartnerAccess, PartnerAccess.partner_id == Account.id)
+                .where(PartnerAccess.account_id == aid, PartnerAccess.used.is_(False))
+            )
+        ],
         # The cameras that went along the way of another camera on a day (D-336).
         "ways_along": [
             {
@@ -341,6 +467,29 @@ async def _export_account(db: AsyncSession, account: Account) -> dict[str, Any]:
                 select(LocationChange)
                 .where(LocationChange.asset_id.in_(mine))
                 .order_by(LocationChange.created_at)
+            )
+        ],
+        # The locations cleared, to put them back (D-356).
+        "location_clears": [
+            {
+                "id": str(c.id),
+                "batch_id": str(c.batch_id),
+                "photo": photo(c.asset_id),
+                "day": c.day.isoformat() if c.day else None,
+                "latitude": c.latitude,
+                "longitude": c.longitude,
+                "place_mark": c.place_mark,
+                "left_latitude": c.left_latitude,
+                "left_longitude": c.left_longitude,
+                "change_ids": c.change_ids,
+                "untagged": c.untagged,
+                "created_at": _iso(c.created_at),
+                "undone_at": _iso(c.undone_at),
+            }
+            for c in await db.scalars(
+                select(LocationClear)
+                .where(LocationClear.account_id == aid)
+                .order_by(LocationClear.created_at)
             )
         ],
         "directions": [
@@ -575,6 +724,10 @@ class Report:
     waiting: dict[str, int] = field(default_factory=dict)
     accounts_missing: list[str] = field(default_factory=list)
     workers_missing: list[str] = field(default_factory=list)
+    # Dates changed in Immich since the backup: what it knew of their clocks no longer holds.
+    dates_changed: int = 0
+    # Accounts with shifts of clocks in a backup that does not tell which were written in Immich.
+    writes_unknown: list[str] = field(default_factory=list)
 
     def count(self, kind: str, what: str, n: int = 1) -> None:
         bucket = getattr(self, what)
@@ -592,6 +745,18 @@ class Report:
             out.append(line)
         for kind, n in sorted(self.waiting.items()):
             out.append(f"{kind}: {n} wait for the modules — run the restore again later")
+        if self.dates_changed:
+            out.append(
+                f"camera clocks of photos: {self.dates_changed} left as they are, their dates "
+                "were changed in Immich since the backup"
+            )
+        if self.writes_unknown:
+            out.append(
+                "WARNING: this backup was made before 0.21 and does not tell which dates were "
+                "already written to Immich with the shift of a camera clock. If you wrote dates, "
+                "do not write them again: they would be shifted twice. Accounts: "
+                + ", ".join(self.writes_unknown)
+            )
         if self.accounts_missing:
             out.append(
                 "accounts not signed in yet (sign in, let the sync finish, run again): "
@@ -758,6 +923,16 @@ async def _restore_account(
         else:
             report.count("date marks", "present")
 
+    for r in saved.get("clocks_known", []):
+        asset_id = find("camera clocks of photos", r["photo"])
+        if asset_id is None:
+            continue
+        asset = await db.get(Asset, asset_id)
+        assert asset is not None
+        _restore_clock_known(asset, r, report)
+    if saved.get("camera_clocks") and "clocks_known" not in saved:
+        report.writes_unknown.append(saved.get("name") or saved["immich_user_id"])
+
     rough = False
     for r in saved.get("place_marks", []):
         asset_id = find("place marks", r["photo"])
@@ -778,6 +953,24 @@ async def _restore_account(
 
     await _restore_clocks(db, aid, saved.get("camera_clocks", []), report)
     await _restore_ways_along(db, aid, saved.get("ways_along", []), report)
+    for immich_user_id in saved.get("partners_unused", []):
+        access = await db.scalar(
+            select(PartnerAccess)
+            .join(Account, Account.id == PartnerAccess.partner_id)
+            .where(
+                PartnerAccess.account_id == aid,
+                Account.immich_user_id == uuid.UUID(immich_user_id),
+            )
+        )
+        if access is None:
+            # Not signed in yet, or no longer sharing: a restore run again later finds them.
+            if immich_user_id not in report.accounts_missing:
+                report.accounts_missing.append(immich_user_id)
+        elif access.used:
+            access.used = False
+            report.count("partners left out", "added")
+        else:
+            report.count("partners left out", "present")
     # The GPS tracks (D-329): the files not there yet, with their devices.
     await tracks.restore(db, aid, saved.get("tracks", []), report.count)
 
@@ -803,6 +996,60 @@ async def _restore_account(
                 undone_at=_dt(r["undone_at"]),
                 batch_id=uuid.UUID(r["batch_id"]) if r["batch_id"] else None,
                 clock_shift_s=r.get("clock_shift_s"),
+            ),
+        )
+
+    for r in saved.get("location_clears", []):
+        asset_id = find("locations cleared", r["photo"])
+        if asset_id is None:
+            continue
+        await add_once(
+            "locations cleared",
+            LocationClear,
+            uuid.UUID(r["id"]),
+            LocationClear(
+                id=uuid.UUID(r["id"]),
+                account_id=aid,
+                batch_id=uuid.UUID(r["batch_id"]),
+                asset_id=asset_id,
+                day=date.fromisoformat(r["day"]) if r["day"] else None,
+                latitude=r["latitude"],
+                longitude=r["longitude"],
+                place_mark=r["place_mark"],
+                left_latitude=r["left_latitude"],
+                left_longitude=r["left_longitude"],
+                change_ids=r["change_ids"],
+                untagged=r["untagged"],
+                created_at=_dt(r["created_at"]),
+                undone_at=_dt(r["undone_at"]),
+            ),
+        )
+
+    for r in saved.get("time_writes", []):
+        asset_id = find("dates written", r["photo"])
+        if asset_id is None:
+            continue
+        await add_once(
+            "dates written",
+            TimeWrite,
+            uuid.UUID(r["id"]),
+            TimeWrite(
+                id=uuid.UUID(r["id"]),
+                account_id=aid,
+                batch_id=uuid.UUID(r["batch_id"]),
+                asset_id=asset_id,
+                camera=r["camera"],
+                shift_s=r["shift_s"],
+                written=r["written"],
+                before=r["before"],
+                written_taken_at=_dt(r["written_taken_at"]),
+                before_shown=_dt(r["before_shown"]),
+                before_taken_at=_dt(r["before_taken_at"]),
+                before_time_zone=r["before_time_zone"],
+                before_clock_zone=r["before_clock_zone"],
+                before_shift_s=r["before_shift_s"],
+                created_at=_dt(r["created_at"]),
+                undone_at=_dt(r["undone_at"]),
             ),
         )
 
@@ -877,6 +1124,33 @@ async def _restore_account(
         )
     await db.flush()
     await _restore_groups(db, aid, saved.get("groups", []), find, report)
+
+
+def _restore_clock_known(asset: Asset, saved: dict[str, Any], report: Report) -> None:
+    """The clock of the camera and the shift written in Immich, as long as Immich still has the
+    date it had then. A date set right (D-335) keeps its own time, already restored: only the
+    shift written before is told of it."""
+    kind = "camera clocks of photos"
+    clock = datetime.fromisoformat(saved["clock"])
+    shift_s = saved["written_shift_s"]
+    fixed = asset.clock_zone == camera_clock.FIXED
+    if asset.written_shift_s == shift_s and (
+        fixed or (asset.clock_zone == saved["zone"] and asset.local_taken_at == clock)
+    ):
+        report.count(kind, "present")
+    elif asset.immich_local_at != datetime.fromisoformat(saved["shown"]) or asset.taken_at != _dt(
+        saved["taken_at"]
+    ):
+        report.dates_changed += 1
+    elif asset.written_shift_s is not None or fixed != (saved["zone"] == camera_clock.FIXED):
+        # Written, or set right, since the backup: what is there is newer.
+        report.count(kind, "present")
+    else:
+        asset.written_shift_s = shift_s
+        if not fixed:
+            asset.clock_zone = saved["zone"]
+            asset.local_taken_at = clock
+        report.count(kind, "added")
 
 
 async def _restore_ways_along(

@@ -22,10 +22,13 @@ from steward.models import (
     Asset,
     AssetDirection,
     AssetOrientation,
+    Base,
     CameraClock,
     DayWayCamera,
     LocationChange,
+    LocationClear,
     ModuleRun,
+    TimeWrite,
     ViewFolder,
     ViewGroup,
     ViewGroupMember,
@@ -156,6 +159,8 @@ def forget(client: TestClient) -> None:
     async def work(db: Any) -> None:
         for model in (
             LocationChange,
+            LocationClear,
+            TimeWrite,
             AssetDirection,
             ViewPhotoTrash,
             ViewPhotoKeep,
@@ -176,6 +181,7 @@ def forget(client: TestClient) -> None:
                 clock_zone=None,
                 date_fixed_from=None,
                 date_fixed_zone=None,
+                written_shift_s=None,
             )
         )
         await db.commit()
@@ -188,6 +194,8 @@ def counts(client: TestClient) -> dict[str, int]:
         result = {}
         for model in (
             LocationChange,
+            LocationClear,
+            TimeWrite,
             AssetDirection,
             ViewPhotoTrash,
             ViewPhotoKeep,
@@ -272,6 +280,46 @@ def test_a_backup_brings_back_what_the_user_decided(
     assert counts(app_client) == before
     assert not report.added
     assert report.present["location history"] == 2
+
+
+def test_everything_in_the_database_is_saved_or_known_not_to_be() -> None:
+    """New here? Save it in `steward.backup` and restore it, unless Immich or the modules bring
+    it back by themselves: then name it in `LEFT_OUT` / `ASSET_LEFT_OUT` with why."""
+    saved = {
+        "account",  # by its Immich id: the user signs in again
+        "asset",  # by its Immich id: the columns below
+        "account_setting",
+        "app_setting",
+        "asset_direction",
+        "asset_orientation",  # only what the user keeps as it is turned
+        "camera_clock",
+        "day_way_camera",
+        "location_change",
+        "location_clear",
+        "map_auto",
+        "map_source_setting",
+        "map_tile_usage",
+        "module_display",
+        "module_pause",
+        "partner_access",
+        "street_source_setting",
+        "time_write",
+        "track_device",
+        "track_device_camera",
+        "track_file",
+        "track_point",
+        "view_folder",
+        "view_group",
+        "view_group_member",
+        "view_photo_keep",
+        "view_photo_trash",
+        "worker",
+    }
+    assert saved.isdisjoint(backup.LEFT_OUT)
+    assert saved | set(backup.LEFT_OUT) == set(Base.metadata.tables)
+    left_out = set().union(*backup.ASSET_LEFT_OUT.values())
+    assert backup.ASSET_SAVED.isdisjoint(left_out)
+    assert backup.ASSET_SAVED | left_out == set(Asset.__table__.columns.keys())
 
 
 def test_photos_and_accounts_not_there_are_reported(

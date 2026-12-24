@@ -7,6 +7,17 @@ between releases.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A restored backup knows which dates are already written to Immich.** Backups left out the dates
+  written with the shift of a camera clock: after the database was lost and restored, the Day
+  showed those photos shifted twice and offered to write the shift again, on top of the first. The
+  dates written and what they replaced are now in the backup, so undo works after a restore too.
+  Backups made before do not have them; the restore says so, and the dates of the same photos must
+  not be written again after it.
+- Partners left out of the suggestions stay so after a restore.
+- The Day no longer shows a location as set in Steward after it was changed in Immich.
+
 ### Documentation
 
 - The guide [Using the app](docs/usage.md) is split: a short start with the first photos, and a page

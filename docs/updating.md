@@ -132,8 +132,9 @@ names as the published ones; `docker compose pull` replaces them with the publis
 ## Backup
 
 The locations themselves are written to Immich and are part of your Immich backup. What lives
-only in the app — the history of the locations written (and with it undo), the directions, the
-"skipped" and "not applicable" marks, the photos marked as showing no place, the groups you named
+only in the app — the history of the locations written and cleared and of the dates written (and
+with it undo), the shifts of the camera clocks and which of them are already written to Immich,
+the GPS tracks, the directions, the dates set right, the "skipped" and "not applicable" marks, the photos marked as showing no place, the groups you named
 or changed and their folders, the settings — goes into the app's own backups. What the modules
 computed (vectors, suggestions, comparisons) is not in them: after a restore the modules compute
 it again, which takes hours on a large library but loses nothing.
@@ -189,6 +190,10 @@ running it again is harmless. It lists what it could not place: accounts not sig
 photos not found (e.g. still in a closed locked folder). Photos kept "as they are" in the list of
 turned photos wait for the orientation module: run the restore again after it has looked at the
 library.
+
+A backup made before 0.21 does not tell which dates were already written to Immich with the shift
+of a camera clock (the restore says so). After restoring one, do not write the dates of the same
+photos again: they would be shifted twice.
 
 ### The whole database
 

@@ -2,14 +2,17 @@
 <!-- The version of the app and the check for a newer one: for the whole installation. -->
 <script lang="ts">
 	import { displayVersion } from '#lib/versions.js';
-	import { checkUpdates, setUpdates, type Updates } from '#lib/api.js';
+	import { checkUpdates, setUpdates, type Updates, type VersionNews } from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import { updates } from '#lib/updates.svelte.js';
+	import Icon from '#lib/ui/Icon.svelte';
+	import WhatsNewDialog from '#lib/WhatsNewDialog.svelte';
 
 	let busy = $state(false);
 	let error = $state<string | null>(null);
+	let shown = $state<{ news: VersionNews[]; update: boolean } | null>(null);
 
 	const when = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -42,7 +45,21 @@
 	<p class="hint">{m.updates_hint()}</p>
 	{#if updates.info}
 		{@const info = updates.info}
-		<p>{m.updates_current({ version: displayVersion(info.current) })}</p>
+		<div class="row">
+			<span>{m.updates_current({ version: displayVersion(info.current) })}</span>
+			{#if info.installed_news.length}
+				<button
+					type="button"
+					class="st-btn st-btn--sm"
+					onclick={() => {
+						shown = { news: info.installed_news, update: false };
+						updates.markSeen();
+					}}
+				>
+					<Icon name="sparkles" size={14} />{m.whats_new_installed()}
+				</button>
+			{/if}
+		</div>
 		<label class="st-check">
 			<input
 				type="checkbox"
@@ -57,7 +74,15 @@
 			{#if info.checked_at}
 				<span>
 					{result(info)}
-					{#if info.newer && info.url}
+					{#if info.newer && info.news.length}
+						<button
+							type="button"
+							class="st-btn st-btn--sm"
+							onclick={() => (shown = { news: info.news, update: true })}
+						>
+							{m.updates_whats_new()}
+						</button>
+					{:else if info.newer && info.url}
 						<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- release notes on GitHub -->
 						<a href={info.url} target="_blank" rel="noopener">{m.updates_whats_new()}</a>
 					{/if}
@@ -80,6 +105,10 @@
 		<p class="error" role="alert">{error}</p>
 	{/if}
 </section>
+
+{#if shown}
+	<WhatsNewDialog {...shown} onclose={() => (shown = null)} />
+{/if}
 
 <style>
 	section {

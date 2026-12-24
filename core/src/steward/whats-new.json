@@ -1,0 +1,39 @@
+{
+  "versions": [
+    {
+      "version": "0.21.0",
+      "items": {
+        "en": [
+          "Clear locations on the Day: only those set in Steward, or all but those the camera recorded. It can be undone.",
+          "A track can also place photos that already have a location, once you confirm.",
+          "Backups now keep the dates written to Immich. Make a new backup after this update.",
+          "What is new in a version is shown here, in the app."
+        ],
+        "de": [
+          "Orte auf der Seite „Tag“ entfernen: nur die in Steward gesetzten oder alle außer den von der Kamera aufgezeichneten. Das lässt sich rückgängig machen.",
+          "Ein Track kann auch Fotos platzieren, die schon einen Ort haben, sobald Sie es bestätigen.",
+          "Sicherungen enthalten jetzt die in Immich geschriebenen Datumsangaben. Erstellen Sie nach diesem Update eine neue Sicherung.",
+          "Was in einer Version neu ist, steht jetzt hier in der App."
+        ],
+        "fr": [
+          "Effacer les lieux sur la page « Jour » : seulement ceux définis dans Steward, ou tous sauf ceux enregistrés par l’appareil photo. Cela peut être annulé.",
+          "Une trace peut aussi placer les photos qui ont déjà un lieu, une fois que vous confirmez.",
+          "Les sauvegardes conservent désormais les dates écrites dans Immich. Faites une nouvelle sauvegarde après cette mise à jour.",
+          "Les nouveautés d’une version sont affichées ici, dans l’application."
+        ],
+        "it": [
+          "Cancellare i luoghi nella pagina «Giorno»: solo quelli impostati in Steward, o tutti tranne quelli registrati dalla fotocamera. Si può annullare.",
+          "Una traccia può posizionare anche le foto che hanno già un luogo, dopo la conferma.",
+          "I backup ora conservano le date scritte in Immich. Dopo questo aggiornamento conviene crearne uno nuovo.",
+          "Le novità di una versione sono mostrate qui, nell’app."
+        ],
+        "ru": [
+          "На «Дне» можно сбросить места: только поставленные в Steward или все, кроме записанных камерой. Сброс можно отменить.",
+          "По треку можно расставить и фото, у которых место уже есть, — после вашего подтверждения.",
+          "Резервные копии теперь хранят даты, записанные в Immich. Сделайте новую копию после этого обновления.",
+          "Что нового в версии, теперь видно здесь, в приложении."
+        ]
+      }
+    }
+  ]
+}

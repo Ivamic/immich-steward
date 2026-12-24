@@ -906,6 +906,13 @@ export interface Pause {
 }
 
 /** Whether a newer release of the app is out; the check is for the whole installation. */
+/** What is new in a version, in a few points of plain text by language; English is always there. */
+export interface VersionNews {
+	version: string;
+	items: Record<string, string[]>;
+	seen: boolean;
+}
+
 export interface Updates {
 	enabled: boolean;
 	current: string;
@@ -916,8 +923,14 @@ export interface Updates {
 	checked_at: string | null;
 	/** Why the last check failed: "unreachable", "http_<status>" or "bad_answer". */
 	error: string | null;
+	/** The versions after the running one; empty when it could not be read. */
+	news: VersionNews[];
+	/** The running version and those before it. */
+	installed_news: VersionNews[];
 }
 
+/** The account has seen what is new in the running version. */
+export const markNewsSeen = () => request<Updates>('POST', '/api/updates/seen');
 export const getUpdates = () => request<Updates>('GET', '/api/updates');
 /** Turns the automatic check on (it checks at once, if due) or off. */
 export const setUpdates = (enabled: boolean) =>

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Whether a newer release of the app is out, shared by the badge in the header and the section in
 // Settings. The badge can be closed: it stays closed for that version, in this browser.
-import { getUpdates, type Updates } from '#lib/api.js';
+import { getUpdates, markNewsSeen, type Updates, type VersionNews } from '#lib/api.js';
 
 const DISMISSED_KEY = 'steward-update-dismissed';
 
@@ -22,6 +22,18 @@ class UpdateState {
 		const info = this.info;
 		if (!info?.enabled || !info.newer || !info.latest) return null;
 		return info.latest === this.dismissed ? null : info.latest;
+	}
+
+	/** What is new since the account last looked, once the app was updated. */
+	get unseen(): VersionNews[] {
+		return this.info?.installed_news.filter((news) => !news.seen) ?? [];
+	}
+
+	/** Not offered again, on any device of the account; at once here. */
+	markSeen() {
+		if (!this.unseen.length) return;
+		for (const news of this.info?.installed_news ?? []) news.seen = true;
+		markNewsSeen().catch(() => {});
 	}
 
 	load() {

@@ -16,6 +16,7 @@ from uuid import UUID
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from steward import __version__, whats_new
 from steward.crypto import SecretBox, hash_token
 from steward.errors import ApiError
 from steward.immich import (
@@ -183,7 +184,10 @@ async def sign_in(
     account.email = user.email
     account.api_key_encrypted = box.encrypt(api_key)
     account.last_login_at = now
+    is_new = account.id is None
     await db.flush()
+    if is_new:
+        db.add(whats_new.start(account, __version__))
 
     token = secrets.token_urlsafe(32)
     db.add(AuthSession(token_hash=hash_token(token), account_id=account.id, expires_at=now + ttl))

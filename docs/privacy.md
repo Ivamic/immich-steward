@@ -32,7 +32,8 @@
   updates there. Those of matching details (ALIKED and LightGlue) are downloaded once from
   GitHub (`github.com`) and checked against their checksums.
 - **The update check**: twice a day the app server asks GitHub (`api.github.com`) for the number
-  of the latest release, to show "Version X is out" in the header. GitHub sees the IP address of
+  of the latest release, to show "Version X is out" in the header, and, when there is a newer one,
+  for the few lines on what is new in it. GitHub sees the IP address of
   the server and the app's version; no photos or data are sent. It is on by default; turn it off
   in **Settings → Updates** (for the whole installation).
 - **Search by description** (*Maybe no sign of a place*) sends the text you search for to your

@@ -11,6 +11,8 @@ from steward.updates import is_newer, version_key
 
 def release(tag: str) -> httpx2.MockTransport:
     def handler(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path.endswith("/whats-new.json"):
+            return httpx2.Response(404)  # as in the releases before 0.21
         assert request.url == updates.LATEST_RELEASE_URL
         assert request.headers["User-Agent"] == f"immich-steward/{__version__}"
         url = f"https://github.com/Ivamic/immich-steward/releases/tag/{tag}"
@@ -57,6 +59,8 @@ def test_a_newer_release_is_found_and_kept(signed_in: TestClient) -> None:
         "url": None,
         "checked_at": None,
         "error": None,
+        "news": [],
+        "installed_news": [],
     }
     signed_in.app.state.update_transport = release("v99.0.0")  # type: ignore[attr-defined]
 

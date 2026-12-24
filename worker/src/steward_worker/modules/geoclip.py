@@ -11,6 +11,7 @@ is downloaded from Hugging Face into its cache (HF_HOME).
 
 import gc
 import logging
+import os
 import warnings
 from dataclasses import dataclass
 from typing import Any
@@ -66,6 +67,10 @@ class GeoClipModule:
         self._gallery_features: Any = None
 
     def load(self) -> None:
+        # Since 5.25 transformers fetches code from Hugging Face and runs it in place of layers of
+        # a model ("kernels") unless told not to. Only weights are ever downloaded here.
+        os.environ["USE_HUB_KERNELS"] = "NO"
+
         import torch
         import torch.nn.functional as F
 

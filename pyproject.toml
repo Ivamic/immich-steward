@@ -5,9 +5,11 @@
 members = ["core", "worker"]
 
 [tool.uv]
-# geoclip 1.2.3 caps Pillow below 13 ahead of time; it only opens images with it. Pillow 13 fixes
-# security issues in the decoders, so it is used anyway (drop this once geoclip allows it).
-override-dependencies = ["pillow>=13"]
+# geoclip 1.3.0 caps huggingface-hub below 2 ahead of time; it only downloads files with it. The fixed
+# transformers needs 2.x, so it is used anyway (drop this once geoclip allows it).
+override-dependencies = ["huggingface-hub>=2.4"]
+# Comes with geoclip; older ones have CVE-2026-145808.
+constraint-dependencies = ["transformers>=5.25"]
 
 [tool.uv.sources]
 steward = { workspace = true }

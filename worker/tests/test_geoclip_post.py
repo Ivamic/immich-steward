@@ -1,11 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Post-processing of GeoCLIP predictions (no model needed)."""
 
+import os
+import sys
+
 import pytest
 
 from steward_worker.modules import AVAILABLE, ModuleOptions
 from steward_worker.modules.clustering import cluster_points, distance_m
-from steward_worker.modules.geoclip import MAX_RADIUS_M, MIN_RADIUS_M, to_candidates
+from steward_worker.modules.geoclip import (
+    MAX_RADIUS_M,
+    MIN_RADIUS_M,
+    GeoClipModule,
+    to_candidates,
+)
 
 ROME = (41.9, 12.5)
 NEAR_ROME = (41.95, 12.45)  # ~7 km away
@@ -45,3 +53,12 @@ def test_candidates_drop_noise_and_bound_the_radius() -> None:
 def test_module_is_registered_without_importing_torch() -> None:
     module = AVAILABLE["geoclip"](ModuleOptions(threads=1, device="cpu"))
     assert (module.id, module.version) == ("geoclip", "1")
+
+
+def test_no_code_from_hugging_face(monkeypatch: pytest.MonkeyPatch) -> None:
+    """transformers would fetch kernels and run them: off before it is imported."""
+    monkeypatch.setenv("USE_HUB_KERNELS", "YES")
+    monkeypatch.setitem(sys.modules, "torch", None)
+    with pytest.raises(ImportError):
+        GeoClipModule(ModuleOptions(device="cpu")).load()
+    assert os.environ["USE_HUB_KERNELS"] == "NO"

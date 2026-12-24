@@ -26,6 +26,12 @@ between releases.
 - Partners left out of the suggestions stay so after a restore.
 - The Day no longer shows a location as set in Steward after it was changed in Immich.
 
+### Security
+
+- Workers: Transformers 5.27, for CVE-2026-145808. The part of it concerned, a server for models, was
+  never started by the worker. New versions of Transformers also fetch code from Hugging Face and run
+  it unless told not to; the worker tells them not to and downloads only the weights of the models.
+
 ### Documentation
 
 - The guide [Using the app](docs/usage.md) is split: a short start with the first photos, and a page

@@ -1814,7 +1814,7 @@
 								<h2>{m.photo_history()}</h2>
 								<ol>
 									{#each asset.location_history as change (change.id)}
-										<li class:undone={change.status === 'undone'}>
+										<li class:undone={change.status !== 'applied'}>
 											<span class="st-coords coords">
 												{formatCoordinates({ lat: change.latitude, lon: change.longitude })}
 											</span>
@@ -1837,7 +1837,8 @@
 															})
 														})
 													: m.photo_history_was_empty()}
-												{#if change.status === 'undone'}· {m.photo_history_undone()}{/if}
+												{#if change.status === 'undone'}· {m.photo_history_undone()}{:else if change.status === 'cleared'}·
+													{m.photo_history_cleared()}{/if}
 											</span>
 										</li>
 									{/each}

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+from steward import day as days
 from steward import (
     details,
     embeddings,
@@ -253,8 +254,12 @@ async def undo_location(
     return BatchUndone(undone=undone.undone, changed=undone.changed, failed=undone.failed)
 
 
+# A whole day at once, as many photos as the Day shows: undone as one.
+DayIds = Annotated[list[UUID], Field(min_length=1, max_length=days.MOST)]
+
+
 class ClearPreviewIn(BaseModel):
-    ids: AssetIds
+    ids: DayIds
 
 
 class ClearPreviewOut(BaseModel):
@@ -264,8 +269,8 @@ class ClearPreviewOut(BaseModel):
 
 
 class ClearIn(BaseModel):
-    ids: AssetIds
-    # Always chosen by the user, never taken for granted (D-354): only the locations set in
+    ids: DayIds
+    # Always chosen by the user, never taken for granted (D-356): only the locations set in
     # Steward, or all but those the camera recorded.
     what: location_clear.What
     # The page of the Day it is asked for on.

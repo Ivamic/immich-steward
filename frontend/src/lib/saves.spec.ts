@@ -97,6 +97,19 @@ describe('Saves', () => {
 		expect(api.save).toHaveBeenCalledTimes(2);
 	});
 
+	it('sends what waits at once and waits for what is on its way', async () => {
+		const api = fakeApi();
+		const saves = new Saves(api);
+		saves.schedule('a', 'IMG_1.JPG', point);
+		saves.schedule('b', 'IMG_2.JPG', point);
+		const first = saves.send(saves.items[0].key);
+		await saves.finish();
+		expect(saves.items.map((save) => save.phase)).toEqual(['saved', 'saved']);
+		await first;
+		await vi.advanceTimersByTimeAsync(GRACE_MS);
+		expect(api.save).toHaveBeenCalledTimes(2);
+	});
+
 	it('keeps a failed save for retry, then undoes it', async () => {
 		const api = fakeApi();
 		api.save.mockRejectedValueOnce(new ApiError(502, 'immich_unreachable'));

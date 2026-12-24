@@ -50,7 +50,8 @@ where.
 Only what you save or press a button for:
 
 - **The location** of a photo, and the tag `steward/estimated`. Every location written is kept in the
-  history of the photo and can be undone.
+  history of the photo and can be undone. On the Day, locations can also be
+  [cleared](day.md#clearing-locations), after you choose which; this can be undone too.
 - **The date** of a photo. With a location, by itself: Immich moves the time of a photo without a time
   zone to the zone of its new place, and the app writes the date back, so that Immich keeps showing the
   time of the camera ([details](photo-card.md#when-it-was-taken)). And by a button: a date you set right or the shift

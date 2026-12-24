@@ -760,6 +760,134 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 		.toEqual([{ id: 'c1', latitude: 38.714, longitude: -9.141, via: 'day_track' }]);
 });
 
+test('photos with a location go on the track too, only when asked to', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const located: object[] = [];
+	const phone = 'Apple\u001fiPhone 15 Pro';
+	const at = { latitude: 38.7, longitude: -9.15, radius_m: 30, track_id: 'd1' };
+	const [p1, c1, ...rest] = day.photos;
+	const tracked = {
+		...day,
+		// One recorded by the camera, one set in Steward.
+		photos: [p1, c1, { ...rest[0], place: 'steward', place_source: 'manual' }, rest[1]],
+		over: [
+			{ ...at, asset_id: 'p1', distance_m: 1400 },
+			{ ...at, asset_id: 'p2', distance_m: 2400 }
+		],
+		tracks: [
+			{
+				device_id: 'd1',
+				name: 'OsmAnd~',
+				cameras: [phone],
+				likely: [],
+				points: [
+					{ time: '2024-05-14T08:30:00', latitude: 38.7, longitude: -9.15, accuracy: 10 },
+					{ time: '2024-05-14T11:30:00', latitude: 38.7, longitude: -9.151, accuracy: 10 }
+				],
+				runs: [['2024-05-14T08:30:00', '2024-05-14T11:30:00']],
+				files: [{ id: 'f1', name: 'walk.gpx', shift_s: 0 }]
+			}
+		],
+		track_offset_s: 3600,
+		track_offset_rough: false
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': tracked }, located }
+	});
+	await page.goto('/day/2024-05-14');
+	await page.getByRole('button', { name: 'Links', exact: true }).click();
+	const links = page.getByRole('dialog', { name: 'Who was together today' });
+	const also = links.getByRole('checkbox', {
+		name: 'Also photos that already have a location (2)'
+	});
+	await expect(also).not.toBeChecked();
+	await expect(links.getByRole('button', { name: /Place on the map \(0\)/ })).toBeDisabled();
+	await also.check();
+	await expect(links).toContainText('The camera recorded it for 1 of them.');
+	await links.getByRole('button', { name: /Place on the map \(2\)/ }).click();
+	// Drafts first: nothing is written until they are confirmed.
+	await expect(page.getByText('Not confirmed: 2')).toBeVisible();
+	expect(located).toEqual([]);
+	await page.getByRole('button', { name: /Confirm all/ }).click();
+	await expect.poll(() => located.length, { timeout: 15_000 }).toBe(2);
+	expect(located).toContainEqual({ id: 'p1', latitude: 38.7, longitude: -9.15, via: 'day_track' });
+});
+
+test('locations of the day are cleared after a choice, and put back', async ({ page }) => {
+	await page.setViewportSize({ width: 1400, height: 900 });
+	const clear = {
+		preview: { located: 2, steward: 1 },
+		result: { emptied: 1, restored: 0, kept: 1, failed: 0 },
+		latest: null,
+		asked: [] as object[],
+		undone: [] as string[]
+	};
+	const located: object[] = [];
+	const [p1, c1, p2, c2] = day.photos;
+	const shown = {
+		...day,
+		photos: [
+			p1,
+			{ ...c1, copies: ['c1-copy'] },
+			{ ...p2, place: 'steward', place_source: 'manual' },
+			c2
+		]
+	};
+	await fakeCore(page, undefined, {
+		days: { latest: '2024-05-14', by: { '2024-05-14': shown }, located, clear }
+	});
+	await page.goto('/day/2024-05-14');
+
+	// A place saved a moment ago is sent before the clear, not after it.
+	await page.getByTitle('IMG_0050.JPG · 10:00').first().click();
+	await page.getByRole('button', { name: 'Set here' }).click();
+	expect(located).toEqual([]);
+	await page.getByRole('button', { name: 'Clear locations…' }).click();
+	const dialog = page.getByRole('dialog', { name: 'Clear locations' });
+	await expect(dialog).toContainText('without the cameras hidden: 4');
+	await expect(dialog.getByRole('radio')).toHaveCount(2);
+	expect(located).toHaveLength(1);
+
+	// Nothing is chosen beforehand.
+	const go = dialog.getByRole('button', { name: 'Clear', exact: true });
+	await expect(go).toBeDisabled();
+	for (const radio of await dialog.getByRole('radio').all()) await expect(radio).not.toBeChecked();
+	await dialog.getByRole('radio', { name: /Only those set in Steward \(1\)/ }).check();
+	await go.click();
+	await expect(dialog).toContainText('Without a location now: 1.');
+	expect(clear.asked).toEqual([
+		{ ids: ['p1', 'c1', 'c1-copy', 'p2', 'c2'], what: 'steward', day: '2024-05-14' }
+	]);
+	// To clear more, chosen anew.
+	await expect(go).toBeDisabled();
+
+	// Offered again when the day is opened later.
+	await page.reload();
+	await page.getByRole('button', { name: 'Clear locations…' }).click();
+	await dialog.getByRole('button', { name: 'Undo' }).click();
+	await expect(dialog).toContainText('Put back: 1.');
+	expect(clear.undone).toEqual(['k1']);
+	await expect(dialog.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+	await dialog.getByRole('button', { name: 'Close' }).last().click();
+
+	// With photos checked, only those.
+	await page
+		.getByTitle('PHONE_2.HEIC · 11:00')
+		.first()
+		.click({ modifiers: ['ControlOrMeta'] });
+	await page.getByRole('button', { name: 'Clear locations…' }).click();
+	await expect(dialog).toContainText('The photos checked: 1');
+	await dialog.getByRole('radio', { name: /All but those/ }).check();
+	await go.click();
+	await expect
+		.poll(() => clear.asked.at(-1))
+		.toEqual({
+			ids: ['p2'],
+			what: 'not_camera',
+			day: '2024-05-14'
+		});
+});
+
 test('own photos near the pin of the chosen photo are on the Day too, one picked a draft', async ({
 	page
 }) => {

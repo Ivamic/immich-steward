@@ -81,6 +81,25 @@ day.
 Every place is saved as in the card: a few seconds to cancel, then **Undo** and the location
 history of the photo. Nothing is placed by itself.
 
+## Clearing locations
+
+**Clear locations…** beside the date takes the locations away from the photos checked in the list, or,
+with none checked, from all your photos of the day (those of the cameras you hid are left out). Copies
+of a file laid on one tile are cleared with it. A partner's photos are never touched. Choose what to
+clear; nothing is chosen beforehand:
+
+- **Only those set in Steward**: a photo that had a location before Steward set one gets that back, the
+  others are left without one. A location changed in Immich afterwards is not Steward's any more, and stays.
+- **All but those the camera recorded**: also those set in Immich or in another app. A photo with a
+  location in its file keeps it, or gets it back if another was set over it.
+
+The window then says how many photos are without a location, how many are back to the one before, and how
+many were left as they were. **Undo** puts back all of the last clear of the day, also when you come back
+to the day later; photos placed again since are left as they are.
+
+A location that is in the file itself cannot be cleared: Immich reads it from the file again. To replace
+such locations by those of a track, see [Tracks on the Day](tracks.md#tracks-on-the-day).
+
 ## Keys
 
 | Key | Action |

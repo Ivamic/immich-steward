@@ -434,7 +434,7 @@ export interface LocationChange {
 	prev_longitude: number | null;
 	/** "manual" or the id of a location module. */
 	source: string;
-	status: 'applied' | 'undone';
+	status: 'applied' | 'undone' | 'cleared';
 }
 
 /** Which way the camera looked (D-245), kept in the app: degrees clockwise from true north,
@@ -1325,6 +1325,43 @@ export async function undoSelectionLocation(batchIds: string[]): Promise<Selecti
 		failed: sum(answers, (a) => a.failed)
 	};
 }
+
+/** What a clear takes away (D-356): the locations set in Steward, or all but the camera's. */
+export type ClearWhat = 'steward' | 'not_camera';
+
+export interface ClearPreview {
+	/** With a location, and with one set in Steward. */
+	located: number;
+	steward: number;
+}
+
+export interface LocationsCleared {
+	/** Without a location now; with the camera's again, or the one before Steward's. */
+	emptied: number;
+	restored: number;
+	kept: number;
+	failed: number;
+}
+
+export interface LatestClear {
+	batch_id: string;
+	at: string;
+	photos: number;
+}
+
+export const previewClear = (ids: string[]) =>
+	request<ClearPreview>('POST', '/api/selection/location/clear/preview', { ids });
+export const clearLocations = (ids: string[], what: ClearWhat, day: string) =>
+	request<LocationsCleared>('POST', '/api/selection/location/clear', { ids, what, day });
+/** The last clear asked for on this day that can still be undone. */
+export const getLatestClear = (day: string) =>
+	request<LatestClear | null>(
+		'GET',
+		`/api/selection/location/clear/latest?${new URLSearchParams({ day })}`
+	);
+export const undoClear = (batchId: string) =>
+	request<SelectionUndone>('POST', '/api/selection/location/clear/undo', { batch_id: batchId });
+
 export async function setSelectionReview(ids: string[], status: ReviewStatus) {
 	const answers = await inBatches(ids, (part) =>
 		request<{ changed: number }>('PUT', '/api/selection/review', { ids: part, status })
@@ -2158,6 +2195,9 @@ export interface Day {
 	suggestions: DaySuggestion[];
 	/** Set on the way, the way elsewhere now (the clocks changed): to set again (D-328). */
 	moved: DayMoved[];
+	/** With a location, a track of their camera has them elsewhere (D-356): set on it only when
+	 * asked to. */
+	over?: DayMoved[];
 	cuts: DayCut[];
 	/** Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
 	 * many more of the day have their date marked wrong or rough, left out. */

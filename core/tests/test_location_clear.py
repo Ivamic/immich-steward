@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Locations cleared on the Day, and put back (D-356)."""
 
+import uuid
 from typing import Any
 
 import pytest
@@ -93,6 +94,10 @@ def test_only_those_set_in_steward(
     ids = [p[0] for p in photos.values()]
     preview = signed_in.post("/api/selection/location/clear/preview", json={"ids": ids}).json()
     assert preview == {"located": 3, "steward": 2}
+    # A whole day is more than can be chosen by hand.
+    many = [*ids, *(str(uuid.uuid4()) for _ in range(2500))]
+    whole = signed_in.post("/api/selection/location/clear/preview", json={"ids": many})
+    assert whole.json() == preview
 
     result = clear(signed_in, photos, "steward")
     assert counts(result) == (1, 1, 1, 0)

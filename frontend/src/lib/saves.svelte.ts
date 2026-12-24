@@ -104,6 +104,9 @@ export class Saves {
 	// Not reactive on purpose: timers never drive the UI.
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	#timers = new Map<number, ReturnType<typeof setTimeout>>();
+	// Those being sent, to wait for.
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	#sending = new Set<Promise<void>>();
 	#nextKey = 1;
 	#count = 0;
 
@@ -178,7 +181,20 @@ export class Saves {
 	}
 
 	/** Sends a pending (or failed) save now. */
-	async send(key: number, keepalive = false) {
+	send(key: number, keepalive = false): Promise<void> {
+		const sending = this.#send(key, keepalive).finally(() => this.#sending.delete(sending));
+		this.#sending.add(sending);
+		return sending;
+	}
+
+	/** Sends every pending save now and waits until all are in Immich (or failed): what comes
+	 * next must not be overtaken by them. */
+	async finish() {
+		for (const item of this.items) if (item.phase === 'pending') void this.send(item.key);
+		await Promise.all(this.#sending);
+	}
+
+	async #send(key: number, keepalive: boolean) {
 		const save = this.#get(key);
 		if (!save || (save.phase !== 'pending' && save.phase !== 'failed')) return;
 		this.#clearTimer(key);

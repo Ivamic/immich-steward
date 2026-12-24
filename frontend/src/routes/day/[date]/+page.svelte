@@ -29,6 +29,7 @@
 	import { formatCoordinates, parseCoordinates, type LatLon } from '#lib/coords.js';
 	import ClockPanel from '#lib/day/ClockPanel.svelte';
 	import DayCalendar from '#lib/day/DayCalendar.svelte';
+	import DayClear from '#lib/day/DayClear.svelte';
 	import DayLinks from '#lib/day/DayLinks.svelte';
 	import { laneGroups, members, sharedWays } from '#lib/day/links.js';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
@@ -72,6 +73,7 @@
 	import { lightSpans, timeMs } from '#lib/day/sun.js';
 	import { errorMessage } from '#lib/errors.js';
 	import LoadError from '#lib/ui/LoadError.svelte';
+	import { galleryChanged } from '#lib/gallery/selection.svelte.js';
 	import PhotoPeek from '#lib/gallery/PhotoPeek.svelte';
 	import PlacePrecision from '#lib/gallery/PlacePrecision.svelte';
 	import PhotoTile from '#lib/gallery/PhotoTile.svelte';
@@ -899,6 +901,7 @@
 		of.rough = of.rough.map(set);
 		of.suggestions = of.suggestions.filter((s) => !by.has(s.asset_id));
 		of.moved = of.moved.filter((s) => !by.has(s.asset_id));
+		of.over = of.over?.filter((s) => !by.has(s.asset_id));
 	}
 
 	// Coordinates typed or pasted for the chosen photo: a place not confirmed yet, there.
@@ -919,6 +922,28 @@
 		mapView?.flyTo(point);
 		// Enter next confirms it, as for any place not confirmed yet.
 		input.blur();
+	}
+
+	/** The window to take locations away (D-356), and what it is about: the photos checked, else
+	 * the account's own of the day (those of the cameras hidden left out). */
+	let clearing = $state<{ ids: string[]; shown: number; checked: boolean } | null>(null);
+	const clearable = $derived(
+		[...everyPhoto, ...(day?.rough ?? [])].filter((p) => p.partner === null)
+	);
+	function openClear() {
+		const some = clearable.filter((p) => checked.has(p.asset_id));
+		const photos = some.length ? some : clearable;
+		clearing = {
+			ids: photos.flatMap((p) => [p.asset_id, ...p.copies]),
+			shown: photos.length,
+			checked: some.length > 0
+		};
+	}
+	function clearedSome() {
+		for (const id of clearing?.ids ?? []) placedHere.delete(id);
+		checked.clear();
+		galleryChanged();
+		load();
 	}
 
 	let reviewingMoved = $state(false);
@@ -981,9 +1006,26 @@
 	const trackOffers = (trackId: string, camera: string): DaySuggestion[] =>
 		byTrack.filter((o) => o.track === trackId && o.camera === camera).map((o) => o.s);
 
+	/** Where a track has the photos of a camera that already have a location (D-356): taken along
+	 * only when the user says so. */
+	const overTrack = $derived(
+		(day?.over ?? []).flatMap((s) => {
+			const of = byId.get(s.asset_id);
+			return s.track_id && of && of.partner === null && !drafts.has(s.asset_id)
+				? [{ s, track: s.track_id, camera: of.camera, recorded: of.place === 'camera' }]
+				: [];
+		})
+	);
+	const trackPoints = (trackId: string, camera: string, over: boolean) => [
+		...trackOffers(trackId, camera),
+		...(over
+			? overTrack.filter((o) => o.track === trackId && o.camera === camera).map((o) => o.s)
+			: [])
+	];
+
 	/** The photos of the camera on the track: pins not confirmed yet, saved with "Confirm all". */
-	function placeByTrack(trackId: string, camera: string) {
-		for (const s of trackOffers(trackId, camera))
+	function placeByTrack(trackId: string, camera: string, over: boolean) {
+		for (const s of trackPoints(trackId, camera, over))
 			drafts.set(s.asset_id, {
 				point: { lat: s.latitude, lon: s.longitude },
 				mark: null,
@@ -1225,6 +1267,14 @@
 			<input type="checkbox" bind:checked={pinPhoto} />
 			{m.day_pin_photo()}
 		</label>
+		<button
+			type="button"
+			class="st-btn st-btn--ghost st-btn--sm"
+			disabled={!clearable.length}
+			onclick={openClear}
+		>
+			<Icon name="map-pin-off" size={14} />{m.day_clear()}
+		</button>
 		<a
 			class="st-btn st-btn--ghost st-btn--sm"
 			href={resolve('/tracks')}
@@ -1840,12 +1890,18 @@
 		onchange={load}
 		onclose={() => (linking = false)}
 		bind:shared={sharedWay}
-		toPlace={(trackId, camera) => trackOffers(trackId, camera).length}
-		onplace={(trackId, camera) => {
-			placeByTrack(trackId, camera);
+		toPlace={(trackId, camera, over) => trackPoints(trackId, camera, over).length}
+		overTracks={overTrack.length}
+		overCamera={overTrack.filter((o) => o.recorded).length}
+		onplace={(trackId, camera, over) => {
+			placeByTrack(trackId, camera, over);
 			linking = false;
 		}}
 	/>
+{/if}
+
+{#if clearing}
+	<DayClear {date} {...clearing} onchange={clearedSome} onclose={() => (clearing = null)} />
 {/if}
 
 {#if leavingDrafts}

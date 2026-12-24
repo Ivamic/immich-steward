@@ -58,6 +58,10 @@ linked with a track, **Place on the map** puts each of its photos without a loca
 track was at its time, as pins not confirmed yet: look them over, move one if need be, then
 **Confirm all**.
 
+**Also photos that already have a location** (off at first) takes those along: when the track is more
+precise than the phone, for example. The window says how many there are, and for how many the camera
+recorded the location. They too are only pins until you confirm them, and each can be undone after.
+
 A track of the day has a lane of its own on the time scale, filled where it has points, and a
 thin line on the map, broken where it has none for more than five minutes. A photo without a
 location of a camera joined to it is offered the point of the track at its time: the clock of its camera with its shift,

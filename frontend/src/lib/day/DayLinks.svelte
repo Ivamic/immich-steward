@@ -21,6 +21,8 @@
 		onchange,
 		onclose,
 		toPlace,
+		overTracks = 0,
+		overCamera = 0,
 		onplace,
 		shared = $bindable(true)
 	}: {
@@ -31,10 +33,14 @@
 		disabled?: boolean;
 		onchange: () => void;
 		onclose: () => void;
-		/** How many photos of the camera without a location the track gives a point. */
-		toPlace: (trackId: string, camera: string) => number;
+		/** How many photos of the camera without a location the track gives a point; `over`: with
+		 * those that already have one (D-356). */
+		toPlace: (trackId: string, camera: string, over: boolean) => number;
+		/** How many of those there are over all the tracks, and with the camera's own location. */
+		overTracks?: number;
+		overCamera?: number;
 		/** Those points as pins not confirmed yet. */
-		onplace: (trackId: string, camera: string) => void;
+		onplace: (trackId: string, camera: string, over: boolean) => void;
 		/** The linked cameras also as one line on the map, through all their photos. */
 		shared?: boolean;
 	} = $props();
@@ -93,6 +99,8 @@
 	}
 
 	const tracks = $derived(day.tracks ?? []);
+	// Asked for anew each time the window opens.
+	let over = $state(false);
 </script>
 
 {#snippet name(one: Member)}
@@ -223,20 +231,32 @@
 	{#if tracks.length}
 		<section aria-label={m.day_links_tracks()}>
 			<h3>{m.day_links_tracks()}</h3>
+			{#if overTracks}
+				<label class="st-check st-check--sm">
+					<input type="checkbox" bind:checked={over} {disabled} />
+					{m.day_track_over({ count: String(overTracks) })}
+				</label>
+				{#if over}
+					<p class="warn" role="status">
+						{m.day_track_over_hint()}
+						{#if overCamera}{m.day_track_over_camera({ count: String(overCamera) })}{/if}
+					</p>
+				{/if}
+			{/if}
 			<ul class="rows">
 				{#each tracks as track (track.device_id)}
 					{@const one = find({ device_id: track.device_id })}
 					<li class="track">
 						{@render name(one)}
 						{#each track.cameras as camera (camera)}
-							{@const count = toPlace(track.device_id, camera)}
+							{@const count = toPlace(track.device_id, camera, over)}
 							{@const of = all.find((c) => c.own && c.member.camera === camera)}
 							<button
 								type="button"
 								class="st-btn st-btn--sm"
 								title={m.day_track_place_hint()}
 								disabled={disabled || !count}
-								onclick={() => onplace(track.device_id, camera)}
+								onclick={() => onplace(track.device_id, camera, over)}
 							>
 								<Icon name="map-pin" size={14} />{of?.label ?? camera}: {m.day_track_place({
 									count: String(count)
@@ -383,6 +403,11 @@
 		flex-wrap: wrap;
 		gap: var(--space-2);
 		margin-left: auto;
+	}
+	.warn {
+		margin: var(--space-1) 0;
+		color: var(--color-warning-text);
+		font-size: var(--text-sm);
 	}
 	.error {
 		color: var(--color-danger-text);

@@ -249,6 +249,14 @@ export async function fakeCore(
 			suggestions?: Record<string, object[]>;
 			/** The locations written one photo at a time, as sent (with the photo's id). */
 			located?: object[];
+			/** Clearing locations (D-356): the counts, the answers, and what was asked for. */
+			clear?: {
+				preview: { located: number; steward: number };
+				result: object;
+				latest: { batch_id: string; at: string; photos: number } | null;
+				asked: object[];
+				undone: string[];
+			};
 			/** The shift of a clock found by a track (D-329), for any camera. */
 			fit?: object | null;
 			/** The cameras set to go along the way of another camera, or not (D-336), as sent. */
@@ -542,6 +550,20 @@ export async function fakeCore(
 			return p ? json(route, detail(p, photos)) : json(route, { code: 'not_found' }, 404);
 		}
 		// A place for several photos, kept off those that have one unless overwriting.
+		const clear = days?.clear;
+		if (clear && path.startsWith('/api/selection/location/clear')) {
+			if (path.endsWith('/preview')) return json(route, clear.preview);
+			if (path.endsWith('/latest')) return json(route, clear.latest);
+			const sent = route.request().postDataJSON();
+			if (path.endsWith('/undo')) {
+				clear.undone.push(sent.batch_id);
+				clear.latest = null;
+				return json(route, { undone: 1, changed: 0, failed: 0 });
+			}
+			clear.asked.push(sent);
+			clear.latest = { batch_id: 'k1', at: '2024-06-01T10:00:00Z', photos: 1 };
+			return json(route, { batch_id: 'k1', ...clear.result });
+		}
 		if (path === '/api/selection/location' && method === 'POST') {
 			const body = route.request().postDataJSON() as {
 				ids: string[];

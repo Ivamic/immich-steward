@@ -7,6 +7,14 @@ between releases.
 
 ## [Unreleased]
 
+### Added
+
+- **Clear locations on the Day**: of the photos checked, or of the whole day. Either only those set in
+  Steward, with the location from before back, or all but those the camera recorded. The clear is undone
+  as a whole, also later.
+- **Place on the map** by a track can also take the photos that already have a location, as pins to
+  confirm. It is off until you check it, and says for how many the camera recorded the location.
+
 ### Fixed
 
 - **A restored backup knows which dates are already written to Immich.** Backups left out the dates

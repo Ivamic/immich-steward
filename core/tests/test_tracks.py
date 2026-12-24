@@ -766,3 +766,26 @@ def test_a_track_in_a_group_of_the_day(
         ("2024-05-15", [CANON_ID]),
         ("2024-05-14", []),
     ]
+
+
+def test_the_track_has_the_photos_with_a_location_too(
+    signed_in: TestClient,
+    library: Library,  # noqa: F811
+) -> None:
+    [loaded] = load(signed_in, gpx())
+    # Not joined to the camera: nothing is said of its photos.
+    assert day(signed_in)["over"] == []
+    join(signed_in, loaded["device_id"])
+    found = day(signed_in)
+    # 12:07 by its clock: the track is north of the place the camera recorded.
+    [over] = found["over"]
+    assert over["asset_id"] == library["IMG_0100.JPG"]
+    assert over["track_id"] == loaded["device_id"]
+    assert over["latitude"] == pytest.approx(35.0 + 0.02 * 187 / 240, abs=1e-6)
+    assert over["distance_m"] > 500
+    # Only told apart: not among the points offered to the photos to place.
+    assert over["asset_id"] not in {s["asset_id"] for s in found["suggestions"]}
+    # Set on the track: there already, nothing more to say.
+    point = {"latitude": over["latitude"], "longitude": over["longitude"], "via": "day_track"}
+    assert signed_in.put(f"/api/assets/{over['asset_id']}/location", json=point).is_success
+    assert day(signed_in)["over"] == []

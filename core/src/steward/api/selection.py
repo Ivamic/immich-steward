@@ -2,7 +2,7 @@
 """Actions on several photos chosen in the gallery (D-149): suggestions for them, one location
 for all (undone together), skip / not applicable, and turning them in Immich in the background."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -14,6 +14,7 @@ from steward import (
     details,
     embeddings,
     jobs,
+    location_clear,
     locations,
     locked,
     module_display,
@@ -245,6 +246,110 @@ async def undo_location(
     batch = await locations.batch_assets(db, account.id, body.batch_id)
     async with _immich(settings, factory, box, account, db, batch) as client:
         undone = await locations.undo_batch(
+            db, client, account.id, body.batch_id, tag=settings.estimated_tag
+        )
+    await details.after_location(db, batch)
+    await time_fix.queue(db, batch)
+    return BatchUndone(undone=undone.undone, changed=undone.changed, failed=undone.failed)
+
+
+class ClearPreviewIn(BaseModel):
+    ids: AssetIds
+
+
+class ClearPreviewOut(BaseModel):
+    # Of the photos: with a location, and with one set in Steward.
+    located: int
+    steward: int
+
+
+class ClearIn(BaseModel):
+    ids: AssetIds
+    # Always chosen by the user, never taken for granted (D-354): only the locations set in
+    # Steward, or all but those the camera recorded.
+    what: location_clear.What
+    # The page of the Day it is asked for on.
+    day: date | None = None
+
+
+class ClearedOut(BaseModel):
+    batch_id: UUID | None
+    # Without a location now; with the one the camera recorded, or the one before Steward's.
+    emptied: int
+    restored: int
+    # Left as they were: not set in Steward, or recorded by the camera.
+    kept: int
+    failed: int
+
+
+class LatestClearOut(BaseModel):
+    batch_id: UUID
+    at: datetime
+    photos: int
+
+
+@router.post("/location/clear/preview")
+async def preview_clear(
+    body: ClearPreviewIn, account: CurrentAccount, db: DbDep
+) -> ClearPreviewOut:
+    """How many locations a clear is about, nothing written."""
+    assets = await _own_assets(db, account, body.ids)
+    located, steward = await location_clear.count(db, assets)
+    return ClearPreviewOut(located=located, steward=steward)
+
+
+@router.post("/location/clear")
+async def clear_location(
+    body: ClearIn,
+    account: CurrentAccount,
+    db: DbDep,
+    settings: SettingsDep,
+    factory: ImmichFactoryDep,
+    box: SecretBoxDep,
+) -> ClearedOut:
+    """Takes the locations away from the chosen photos of the account (D-356); undone together
+    with `/location/clear/undo`."""
+    assets = await _own_assets(db, account, body.ids)
+    async with _immich(settings, factory, box, account, db, assets) as client:
+        done = await location_clear.clear(
+            db, client, account.id, assets, body.what, tag=settings.estimated_tag, day=body.day
+        )
+    if done.changed:
+        await details.after_location(db, done.changed)
+        await time_fix.queue(db, done.changed)
+    return ClearedOut(
+        batch_id=done.batch_id,
+        emptied=done.emptied,
+        restored=done.restored,
+        kept=done.kept,
+        failed=done.failed,
+    )
+
+
+@router.get("/location/clear/latest")
+async def latest_clear(day: date, account: CurrentAccount, db: DbDep) -> LatestClearOut | None:
+    """The last clear asked for on this day that can still be undone."""
+    found = await location_clear.latest(db, account.id, day)
+    if found is None:
+        return None
+    batch_id, at, photos = found
+    return LatestClearOut(batch_id=batch_id, at=at, photos=photos)
+
+
+@router.post("/location/clear/undo")
+async def undo_clear(
+    body: BatchUndoIn,
+    account: CurrentAccount,
+    db: DbDep,
+    settings: SettingsDep,
+    factory: ImmichFactoryDep,
+    box: SecretBoxDep,
+) -> BatchUndone:
+    batch = await location_clear.batch_assets(db, account.id, body.batch_id)
+    for asset in batch:
+        await locked.check_shown(db, asset)
+    async with _immich(settings, factory, box, account, db, batch) as client:
+        undone = await location_clear.undo(
             db, client, account.id, body.batch_id, tag=settings.estimated_tag
         )
     await details.after_location(db, batch)

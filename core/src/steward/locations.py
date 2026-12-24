@@ -296,6 +296,23 @@ async def history(db: AsyncSession, asset: Asset) -> list[LocationChange]:
     )
 
 
+async def last_applied(db: AsyncSession, asset_ids: list[UUID]) -> dict[UUID, LocationChange]:
+    """The last location this app wrote to each photo, of those not undone or cleared."""
+    if not asset_ids:
+        return {}
+    rows = await db.scalars(
+        select(LocationChange)
+        .where(LocationChange.asset_id.in_(asset_ids), LocationChange.status == "applied")
+        .order_by(LocationChange.created_at)
+    )
+    return {change.asset_id: change for change in rows}
+
+
+def is_at(change: LocationChange, latitude: float | None, longitude: float | None) -> bool:
+    """The photo is still where the change put it."""
+    return _same(latitude, change.latitude) and _same(longitude, change.longitude)
+
+
 def is_null_island(latitude: float, longitude: float) -> bool:
     return latitude == 0 and longitude == 0
 

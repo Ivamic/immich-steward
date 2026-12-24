@@ -32,11 +32,11 @@ from sqlalchemy import ColumnElement, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from steward import camera_clock, clocks, locked, partners, place_marks, tracks
+from steward import camera_clock, clocks, locations, locked, partners, place_marks, tracks
 from steward.clocks import Clocks, Period
 from steward.dates import OF_THE_DAY, is_fixed, is_timed, timed
 from steward.errors import ApiError
-from steward.models import Asset, DayWayCamera, LocationChange, TrackDevice, TrackDeviceCamera
+from steward.models import Asset, DayWayCamera, TrackDevice, TrackDeviceCamera
 from steward.modules.time_neighbors import (
     BASE_RADIUS_M,
     MAX_RADIUS_M,
@@ -293,6 +293,8 @@ class Day:
     last: date | None = None
     # The photos set on the way that the way has left behind (`left_behind`).
     moved: list[Moved] = field(default_factory=list)
+    # The photos with a location that a track they went with puts elsewhere (`track_over`).
+    over: list[Moved] = field(default_factory=list)
     # The tracks of the account over the day (D-329), and the offset from UTC they are laid on
     # the time of the day with: `utc_offset_s`, else what the tracks tell (`tracks.offset_of`;
     # `track_offset_rough`: only by the longitude).
@@ -361,7 +363,7 @@ async def load(
     ).all()
     assets = [a for a in rows if not is_scanner(a.camera_make, a.camera_model)]
     offsets = _offsets(assets)
-    places = await _places(db, [a.id for a in assets if a.latitude is not None])
+    places = await _places(db, [a for a in assets if a.latitude is not None])
     day_start = datetime.combine(day, time())
     day_end = day_start + timedelta(days=1)
     photos: list[DayPhoto] = []
@@ -437,6 +439,7 @@ async def load(
         rough=rough,
         undated=undated,
         moved=left_behind(shown, account_id, on_track, along),
+        over=track_over(shown, on_track),
         tracks=[
             DayTrack(w, w.cameras_on(day), _likely(w, offset_s, shown, account_id, day))
             for w in ways
@@ -504,18 +507,17 @@ async def latest_unlocated(db: AsyncSession, account_id: uuid.UUID) -> date | No
 
 
 async def _places(
-    db: AsyncSession, located: list[uuid.UUID]
+    db: AsyncSession, located: list[Asset]
 ) -> dict[uuid.UUID, tuple[str, int | None]]:
     """Of the photos with a location, those whose location this app wrote: what put it there,
-    and the shift of the clock it was set on the way of the Day with (D-337)."""
-    if not located:
-        return {}
-    rows = await db.execute(
-        select(LocationChange.asset_id, LocationChange.source, LocationChange.clock_shift_s)
-        .where(LocationChange.asset_id.in_(located), LocationChange.status == "applied")
-        .order_by(LocationChange.created_at)
-    )
-    return {asset_id: (source, shift_s) for asset_id, source, shift_s in rows}
+    and the shift of the clock it was set on the way of the Day with (D-337). One moved in Immich
+    since is no longer ours."""
+    last = await locations.last_applied(db, [a.id for a in located])
+    return {
+        a.id: (last[a.id].source, last[a.id].clock_shift_s)
+        for a in located
+        if a.id in last and locations.is_at(last[a.id], a.latitude, a.longitude)
+    }
 
 
 def merge_copies(photos: list[DayPhoto]) -> list[DayPhoto]:
@@ -919,6 +921,37 @@ def left_behind(
                     point.radius_m,
                     far,
                     point.track_id,
+                )
+            )
+    return found
+
+
+# Nearer than this, a photo is where the track has it already.
+ON_TRACK_M = 1.0
+
+
+def track_over(photos: list[DayPhoto], on_track: OnTrack | None) -> list[Moved]:
+    """Where the tracks have the photos of the day that already have a location, the camera's
+    too: to set them on the track instead, only when the user asks for it (D-356)."""
+    if on_track is None:
+        return []
+    found: list[Moved] = []
+    for photo in photos:
+        if photo.latitude is None or photo.longitude is None or photo.overlap:
+            continue
+        spot = on_track(photo)
+        if spot is None:
+            continue
+        far = distance_m(photo.latitude, photo.longitude, spot.latitude, spot.longitude)
+        if far > ON_TRACK_M:
+            found.append(
+                Moved(
+                    photo.asset_id,
+                    spot.latitude,
+                    spot.longitude,
+                    spot.radius_m,
+                    far,
+                    spot.track_id,
                 )
             )
     return found

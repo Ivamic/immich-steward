@@ -367,7 +367,7 @@ class LocationChangeItem(BaseModel):
     prev_latitude: float | None
     prev_longitude: float | None
     source: str
-    status: Literal["applied", "undone"]
+    status: Literal["applied", "undone", "cleared"]
 
     @classmethod
     def of(cls, change: LocationChange) -> "LocationChangeItem":

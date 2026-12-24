@@ -9,6 +9,7 @@ from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -248,7 +249,7 @@ class LocationChange(Base):
     source: Mapped[str] = mapped_column(String(32))
     # This write added the "estimated" tag, so undoing it removes the tag.
     tag_added: Mapped[bool] = mapped_column(Boolean, default=False)
-    # applied | undone
+    # applied | undone | cleared (taken away with others by `LocationClear`)
     status: Mapped[str] = mapped_column(String(16), default="applied")
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     undone_at: Mapped[datetime | None]
@@ -257,6 +258,36 @@ class LocationChange(Base):
     clock_shift_s: Mapped[int | None]
     # The changes of one write to several photos, undone together.
     batch_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+
+
+class LocationClear(Base):
+    """A location taken away from a photo (D-356), and what is needed to put it back. The photos
+    cleared at once share `batch_id`."""
+
+    __tablename__ = "location_clear"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    account_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("account.id", ondelete="CASCADE"), index=True
+    )
+    batch_id: Mapped[uuid.UUID] = mapped_column(index=True)
+    asset_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("asset.id", ondelete="CASCADE"), index=True
+    )
+    # The page of the Day it was asked for on, which offers to undo it.
+    day: Mapped[date | None] = mapped_column(Date)
+    # The location taken away, and how exact it was.
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    place_mark: Mapped[str | None] = mapped_column(String(8))
+    # What Immich had after it: none, the place of the camera, or the one before Steward's.
+    left_latitude: Mapped[float | None] = mapped_column(Float)
+    left_longitude: Mapped[float | None] = mapped_column(Float)
+    # The `LocationChange`s it made "cleared", and whether the "estimated" tag went with them.
+    change_ids: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    untagged: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(default=utcnow)
+    undone_at: Mapped[datetime | None]
 
 
 class Album(Base):

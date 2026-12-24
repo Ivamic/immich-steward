@@ -180,6 +180,9 @@ class DayOut(BaseModel):
     suggestions: list[SuggestionOut]
     # Set on the way, the way elsewhere now (the clocks changed): to set again (D-328).
     moved: list[MovedOut]
+    # With a location, a track of their camera has them elsewhere: set on it only when asked to,
+    # over the location of the camera too (D-356).
+    over: list[MovedOut]
     cuts: list[CutOut]
     # Photos whose date is right only to the day (D-320): of the day, at no time of it; and how
     # many more of the day have their date marked wrong or rough, left out.
@@ -329,6 +332,7 @@ async def get_day(
         undated=found.undated,
         suggestions=[SuggestionOut(**s.__dict__) for s in found.suggestions],
         moved=[MovedOut(**m.__dict__) for m in found.moved],
+        over=[MovedOut(**m.__dict__) for m in found.over],
         cuts=[CutOut(**c.__dict__) for c in found.cuts],
         utc_offset_s=found.utc_offset_s,
         previous=found.previous,

@@ -113,6 +113,8 @@ class FakeImmich:
     edit_thumbnails_late: bool = False
     # Immich's metadata job turns exactly (0, 0) into "no location".
     clears_null_island: bool = True
+    # Asset id -> the location in its file, which that job brings back instead (D-356).
+    file_locations: dict[str, dict[str, float]] = field(default_factory=dict)
     # As Immich takes a location (D-322): the zone of the place and its offset in seconds. A
     # photo without a zone of its own is then moved to it, its clock taken for UTC.
     zone_of_place: tuple[str, int] | None = None
@@ -252,6 +254,7 @@ class FakeImmich:
             point = {"latitude": body["latitude"], "longitude": body["longitude"]}
             if self.clears_null_island and point == {"latitude": 0, "longitude": 0}:
                 point = {"latitude": None, "longitude": None}
+                point |= self.file_locations.get(asset_id, {})
             asset["exifInfo"] |= point
             self._take_zone(asset)
         return _json(asset)
@@ -290,11 +293,14 @@ class FakeImmich:
         """PATCH /assets: Immich answers 204 and ignores ids it does not know."""
         self.bulk_location_writes += 1
         point = {"latitude": body["latitude"], "longitude": body["longitude"]}
-        if self.clears_null_island and point == {"latitude": 0, "longitude": 0}:
+        cleared = self.clears_null_island and point == {"latitude": 0, "longitude": 0}
+        if cleared:
             point = {"latitude": None, "longitude": None}
         for asset_id in body["ids"]:
             if asset_id in self.assets:
                 self.assets[asset_id]["exifInfo"] |= point
+                if cleared:
+                    self.assets[asset_id]["exifInfo"] |= self.file_locations.get(asset_id, {})
                 self._take_zone(self.assets[asset_id])
         return httpx2.Response(204)
 

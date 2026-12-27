@@ -7,6 +7,8 @@ between releases.
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-27
+
 ### Added
 
 - **Clear locations on the Day**: of the photos checked, or of the whole day. Either only those set in
@@ -1626,7 +1628,8 @@ taken close in time.
   ([docs/install.md](docs/install.md)).
 - English and Russian user interface.
 
-[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Ivamic/immich-steward/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Ivamic/immich-steward/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Ivamic/immich-steward/compare/v0.19.3...v0.20.0
 [0.19.3]: https://github.com/Ivamic/immich-steward/compare/v0.19.2...v0.19.3
 [0.19.2]: https://github.com/Ivamic/immich-steward/compare/v0.19.1...v0.19.2

@@ -12,10 +12,10 @@ between releases.
 - **Clear locations on the Day**: of the photos checked, or of the whole day. Either only those set in
   Steward, with the location from before back, or all but those the camera recorded. The clear is undone
   as a whole, also later.
-- **Place on the map** by a track can also take the photos that already have a location, as pins to
-  confirm. It is off until you check it, and says for how many the camera recorded the location, and
-  how many photos of each camera were taken while the track was not recording.
-- **Place photos by the track**: a pin on the lane of a track on the Day, not only in **Links**.
+- **Place photos by the track**: a window of its own, opened by the pin on the lane of a track on the
+  Day. It lists the photos by camera, says what the track cannot place and why, and shows the chosen
+  ones on the map before anything is saved. Photos that already have a location can be taken too:
+  they are off until you check them, with how far the track moves them.
 - **What is new, in the app**: a few points in your language, offered in the header after an update
   and, from the next version on, before it, with those of the versions you skipped. Later they are in
   **Settings → Updates**. They come with the app, or from the same address the update check asks.

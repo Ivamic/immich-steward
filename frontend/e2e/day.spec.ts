@@ -671,11 +671,11 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 
 	// The Canon went with the track this day: linked, for the day only (D-337).
 	await page.getByRole('button', { name: 'Time of the track OsmAnd~' }).click();
-	const links = page.getByRole('dialog', { name: 'Who was together today' });
-	await expect(links).toContainText('No camera joined: the track gives no point yet.');
-	await links.getByRole('checkbox', { name: 'Canon EOS 600D' }).check();
-	await links.getByRole('checkbox', { name: 'OsmAnd~' }).check();
-	await links.getByRole('button', { name: 'Link the checked (2)' }).click();
+	const place = page.getByRole('dialog', { name: 'Place photos by the track' });
+	await expect(place).toContainText('Which camera went with the track?');
+	await expect(place).toContainText('Seems so: its photos lie on the track.');
+	await expect(place.getByRole('button', { name: 'Show on the map (0)' })).toBeDisabled();
+	await place.getByRole('button', { name: 'Canon EOS 600D went along' }).click();
 	await expect
 		.poll(() => grouped)
 		.toEqual([
@@ -689,7 +689,7 @@ test('a photo is set on a GPS track of the day, and the shift found by the track
 		]);
 
 	// The time of the track is off by an hour: its file shifted, as a clock.
-	const shift = links.getByRole('textbox', { name: 'Time shift of walk.gpx' });
+	const shift = place.getByRole('textbox', { name: 'Time shift of walk.gpx' });
 	await expect(shift).toHaveValue('+0:00');
 	await shift.fill('+1:00');
 	await shift.press('Enter');
@@ -743,16 +743,26 @@ test('the photos of a camera joined to a track are put on it as drafts, then con
 		days: { latest: '2024-05-14', by: { '2024-05-14': tracked }, located }
 	});
 	await page.goto('/day/2024-05-14');
+	// From the window of links too.
 	await page.getByRole('button', { name: 'Links', exact: true }).click();
-	const links = page.getByRole('dialog', { name: 'Who was together today' });
-	await links.getByRole('button', { name: 'Canon EOS 600D: Place on the map (1)' }).click();
-	// A pin not confirmed yet; the button stays, with nothing more to place.
-	await expect(page.getByText('Not confirmed: 1')).toBeVisible();
-	await page.getByRole('button', { name: 'Links', exact: true }).click();
-	await expect(
-		links.getByRole('button', { name: 'Canon EOS 600D: Place on the map (0)' })
-	).toBeDisabled();
-	await links.getByRole('button', { name: 'Close' }).first().click();
+	await page
+		.getByRole('dialog', { name: 'Who was together today' })
+		.getByRole('button', { name: 'Place photos by the track OsmAnd~' })
+		.click();
+	const place = page.getByRole('dialog', { name: 'Place photos by the track' });
+	await expect(place).toContainText('recorded 8:30 AM–10:30 AM');
+	// Those without a location are chosen from the start.
+	const free = place.getByRole('checkbox', { name: 'Without a location: 1' });
+	await expect(free).toBeChecked();
+	await free.uncheck();
+	await expect(place.getByRole('button', { name: 'Show on the map (0)' })).toBeDisabled();
+	await free.check();
+	await place.getByRole('button', { name: 'Show on the map (1)' }).click();
+	// A pin not confirmed yet; nothing more to place then.
+	await expect(page.getByText('On the map, not saved yet: 1.')).toBeVisible();
+	await page.getByRole('button', { name: 'Place photos by the track OsmAnd~' }).click();
+	await expect(place.getByRole('button', { name: 'Show on the map (0)' })).toBeDisabled();
+	await place.getByRole('button', { name: 'Cancel' }).click();
 	expect(located).toEqual([]);
 	await page.getByRole('button', { name: /Confirm all/ }).click();
 	await expect
@@ -797,20 +807,16 @@ test('photos with a location go on the track too, only when asked to', async ({ 
 	await page.goto('/day/2024-05-14');
 	// From the lane of the track itself.
 	await page.getByRole('button', { name: 'Place photos by the track OsmAnd~' }).click();
-	const links = page.getByRole('dialog', { name: 'Who was together today' });
-	await expect(links).toContainText('the track can place 2');
-	await expect(links).toContainText('To take along the 2, tick the box above.');
-	const also = links.getByRole('checkbox', {
-		name: 'Also photos that already have a location (2)'
-	});
-	await expect(also).not.toBeChecked();
-	await expect(links.getByRole('button', { name: /Place on the map \(0\)/ })).toBeDisabled();
-	await also.check();
-	await expect(links).toContainText('The camera recorded it for 1 of them.');
-	await expect(links).not.toContainText('tick the box above');
-	await links.getByRole('button', { name: /Place on the map \(2\)/ }).click();
+	const place = page.getByRole('dialog', { name: 'Place photos by the track' });
+	const over = place.getByRole('checkbox', { name: /With a location: 2/ });
+	await expect(over).not.toBeChecked();
+	await expect(place).toContainText('The track moves them by up to 2.4 km.');
+	await expect(place).toContainText('The camera recorded it for 1 of them.');
+	await expect(place.getByRole('button', { name: 'Show on the map (0)' })).toBeDisabled();
+	await over.check();
+	await place.getByRole('button', { name: 'Show on the map (2)' }).click();
 	// Drafts first: nothing is written until they are confirmed.
-	await expect(page.getByText('Not confirmed: 2')).toBeVisible();
+	await expect(page.getByText('On the map, not saved yet: 2.')).toBeVisible();
 	expect(located).toEqual([]);
 	await page.getByRole('button', { name: /Confirm all/ }).click();
 	await expect.poll(() => located.length, { timeout: 15_000 }).toBe(2);

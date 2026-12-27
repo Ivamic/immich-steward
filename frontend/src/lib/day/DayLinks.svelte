@@ -4,21 +4,12 @@
      group; out of a group, a camera keeps to its own way. Groups hold for the day only; places
      already set stay when a group is undone (they follow a change of the clock only). -->
 <script lang="ts">
-	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import {
-		setDayGroup,
-		type Day,
-		type DayCamera,
-		type DayMember,
-		type DayTrack
-	} from '#lib/api.js';
+	import { setDayGroup, type Day, type DayCamera, type DayMember } from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
-	import TrackShift from '#lib/tracks/TrackShift.svelte';
-	import { onTrack } from './day.js';
 	import { memberKey, members, type Member } from './links.js';
 
 	let {
@@ -28,11 +19,7 @@
 		disabled = false,
 		onchange,
 		onclose,
-		toPlace,
-		overTracks = 0,
-		overCamera = 0,
 		onplace,
-		toTracks = false,
 		shared = $bindable(true)
 	}: {
 		day: Day;
@@ -42,16 +29,8 @@
 		disabled?: boolean;
 		onchange: () => void;
 		onclose: () => void;
-		/** How many photos of the camera without a location the track gives a point; `over`: with
-		 * those that already have one (D-356). */
-		toPlace: (trackId: string, camera: string, over: boolean) => number;
-		/** How many of those there are over all the tracks, and with the camera's own location. */
-		overTracks?: number;
-		overCamera?: number;
-		/** Those points as pins not confirmed yet. */
-		onplace: (trackId: string, camera: string, over: boolean) => void;
-		/** Opened to place photos by a track: at the tracks, when a camera is linked with one. */
-		toTracks?: boolean;
+		/** Placing photos by a track: its own window. */
+		onplace: (trackId: string) => void;
 		/** The linked cameras also as one line on the map, through all their photos. */
 		shared?: boolean;
 	} = $props();
@@ -110,28 +89,6 @@
 	}
 
 	const tracks = $derived(day.tracks ?? []);
-	// Asked for anew each time the window opens.
-	let over = $state(false);
-
-	let tracksAt: HTMLElement | undefined = $state();
-	onMount(() => {
-		if (toTracks && tracks.some((track) => track.cameras.length))
-			tracksAt?.scrollIntoView({ block: 'start' });
-	});
-
-	/** Of the photos of the camera with a location: what the track has for them, and why it has
-	 * nothing for the others. */
-	function about(track: DayTrack, camera: string): string {
-		const of = onTrack(day, track, camera);
-		const parts = [
-			of.over && m.day_track_located_over({ count: String(of.over) }),
-			of.there && m.day_track_located_there({ count: String(of.there) }),
-			of.outside && m.day_track_located_outside({ count: String(of.outside) })
-		].filter(Boolean);
-		return of.located && parts.length
-			? m.day_track_located({ count: String(of.located), parts: parts.join(', ') })
-			: '';
-	}
 </script>
 
 {#snippet name(one: Member)}
@@ -260,56 +217,20 @@
 	{/if}
 
 	{#if tracks.length}
-		<section aria-label={m.day_links_tracks()} bind:this={tracksAt}>
+		<section aria-label={m.day_links_tracks()}>
 			<h3>{m.day_links_tracks()}</h3>
-			{#if overTracks}
-				<label class="st-check st-check--sm">
-					<input type="checkbox" bind:checked={over} {disabled} />
-					{m.day_track_over({ count: String(overTracks) })}
-				</label>
-				{#if over}
-					<p class="warn" role="status">
-						{m.day_track_over_hint()}
-						{#if overCamera}{m.day_track_over_camera({ count: String(overCamera) })}{/if}
-					</p>
-				{/if}
-			{/if}
 			<ul class="rows">
 				{#each tracks as track (track.device_id)}
-					{@const one = find({ device_id: track.device_id })}
-					<li class="track">
-						{@render name(one)}
-						{#each track.cameras as camera (camera)}
-							{@const count = toPlace(track.device_id, camera, over)}
-							{@const of = all.find((c) => c.own && c.member.camera === camera)}
-							<button
-								type="button"
-								class="st-btn st-btn--sm"
-								title={m.day_track_place_hint()}
-								disabled={disabled || !count}
-								onclick={() => onplace(track.device_id, camera, over)}
-							>
-								<Icon name="map-pin" size={14} />{of?.label ?? camera}: {m.day_track_place({
-									count: String(count)
-								})}
-							</button>
-							{@const more = over ? 0 : toPlace(track.device_id, camera, true) - count}
-							{@const why = about(track, camera)}
-							{#if more || why}
-								<p class="muted about">
-									{why}
-									{#if more}{m.day_track_over_more({ count: String(more) })}{/if}
-								</p>
-							{/if}
-						{:else}
-							<span class="muted">{m.day_track_none_joined()}</span>
-						{/each}
-						<!-- Its time, if it is off (D-334): the shift of each file it comes from that day. -->
-						<span class="shifts">
-							{#each track.files as file (file.id)}
-								<TrackShift {file} named={track.files.length > 1} {disabled} {onchange} />
-							{/each}
-						</span>
+					<li>
+						{@render name(find({ device_id: track.device_id }))}
+						<button
+							type="button"
+							class="st-btn st-btn--sm"
+							aria-label={m.day_track_lane_place_named({ track: track.name })}
+							onclick={() => onplace(track.device_id)}
+						>
+							<Icon name="map-pin" size={14} />{m.day_track_lane_place()}
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -436,22 +357,6 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
-	}
-	/* Under the button of its camera, on a line of its own. */
-	.about {
-		flex-basis: 100%;
-		margin: 0;
-	}
-	.shifts {
-		display: inline-flex;
-		flex-wrap: wrap;
-		gap: var(--space-2);
-		margin-left: auto;
-	}
-	.warn {
-		margin: var(--space-1) 0;
-		color: var(--color-warning-text);
-		font-size: var(--text-sm);
 	}
 	.error {
 		color: var(--color-danger-text);

@@ -21,8 +21,8 @@ by hand, for that day only: **Links** over the time scale opens a window with
   of the whole group; the × beside a member takes it out, **Unlink all** undoes the group;
 - **On their own**: check two or more (a group too, with the box in front of it) and **Link the
   checked**; one of them has to be a camera of yours;
-- **Tracks**: for each camera linked with a track, **Place on the map** puts its photos without a
-  location on the track as pins to confirm, and **Time shift** moves the time of a track file.
+- **Tracks**: a button for each track opens its window, to
+  [place photos by it](tracks.md#tracks-on-the-day).
 
 To place a day that was partly together and partly apart, link the cameras, place the photos of
 the part together, then unlink them and place the rest on their own ways. Places already set stay
@@ -50,7 +50,7 @@ lays them: with the shifts of the clocks, without the cameras you hid.
 - **The time scale** below has a lane per camera, night and twilight behind it as the sun was
   where the photos were. The wheel zooms it; a zoomed scale moves by dragging. Each lane has
   buttons: the crosshair shows only that camera (again: all of them), the clock opens the clock
-  of the camera (of a track: its time shift, in **Links**), and the eye hides the camera on the
+  of the camera (of a track: its time, beside the pin that places photos by it), and the eye hides the camera on the
   Day (its photos are left out of the ways and the points offered) or shows it again; **Show all**
   brings back the hidden ones. "10/100" says how many of its photos have a location. The lanes of
   linked cameras and tracks stand together, with a bracket on the left; its link opens a menu to

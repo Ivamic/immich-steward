@@ -51,17 +51,21 @@ A track belongs to your account (partners do not see it) and goes into the backu
 
 ## Tracks on the Day
 
-A track gives points only to the photos of the cameras linked with it that day, in **Links** over
-the time scale (see [Who was together](day.md#who-was-together)). A camera whose photos with a location already lie
-on the track at their times is offered there under **Seem to have been together**. For a camera
-linked with a track, **Place on the map** puts each of its photos without a location where the
-track was at its time, as pins not confirmed yet: look them over, move one if need be, then
-**Confirm all**. The pin on the lane of a track opens the window right there.
+The pin on the lane of a track opens **Place photos by the track**:
 
-**Also photos that already have a location** (off at first) takes those along: when the track is more
-precise than the phone, for example. The window says how many there are, and for how many the camera
-recorded the location; under each camera it says how many of its photos were taken while the track
-was not recording, and so stay where they are. They too are only pins until you confirm them, and each can be undone after.
+- The photos of the cameras that went with the track are listed by camera. Those **without a
+  location** are checked from the start.
+- Those **with a location** are taken only when you check them: when the track is more precise than
+  the phone, for example. The window says how far the track moves them, and for how many the camera
+  recorded the location.
+- Photos on the track already, and those taken while it was not recording, are only counted.
+- **Show on the map** puts the checked ones where the track was at their time, as pins not saved
+  yet: look them over, move one if need be, then **Confirm all**. Each can be undone after.
+- **Another camera went along too?** links a camera with the track for that day: a track gives
+  points only to the cameras linked with it. A camera whose photos already lie on the track at their
+  times comes first. It is then linked with the others of the track too, as in **Links** (see
+  [Who was together](day.md#who-was-together)).
+- **Is the time of the track off?** shifts it, see [The time of a track](#the-time-of-a-track).
 
 A track of the day has a lane of its own on the time scale, filled where it has points, and a
 thin line on the map, broken where it has none for more than five minutes. A break of up to an hour with the track going on
@@ -89,7 +93,8 @@ track, and let the track tell the shift.
 
 A logger keeps the time of the satellites, but a file can still be off: a
 format without a zone read in the wrong one, a device whose clock was set by hand. **Time shift**
-in the row of the track (one per file of the day) and in the row of a file on the Tracks page
+in the window of the track on the Day (one per file, the clock on its lane opens it) and in the row
+of a file on the Tracks page
 shifts all the points of the file, typed as the shift of a camera's clock (`+1:00`, `-0:30`,
 `+2d 3:00`). The points move at once; a point landing on a second the device already has from
 another file is left out, and the page says how many.

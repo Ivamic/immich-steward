@@ -498,30 +498,41 @@ export function trackLanes(
 /** A time just before or after a run still takes its end (as the core has it, `tracks.EDGE`). */
 const TRACK_EDGE_MS = 60_000;
 
-/** What a track has for the photos of a camera that already have a location: how many there are,
- * how many it puts elsewhere (`over`), how many it has where they are, and how many were taken
- * while it was not recording. */
+/** What a track has for the photos of a camera that already have a location: how many it
+ * puts elsewhere (`over`) and how many it has where they are; and how many photos of the camera,
+ * with a location or not, were taken while it was not recording (`outside`). */
 export function onTrack(
 	day: Day,
 	track: DayTrack,
 	camera: string
-): { located: number; over: number; there: number; outside: number } {
+): { over: number; there: number; outside: number } {
 	const spans = track.runs.map(([from, to]) => [
 		timeMs(from) - TRACK_EDGE_MS,
 		timeMs(to) + TRACK_EDGE_MS
 	]);
 	const by = new Map((day.over ?? []).map((s) => [s.asset_id, s.track_id]));
-	const found = { located: 0, over: 0, there: 0, outside: 0 };
+	const found = { over: 0, there: 0, outside: 0 };
 	for (const p of day.photos) {
-		if (p.camera !== camera || p.partner !== null || p.overlap || !located(p)) continue;
-		found.located++;
+		if (p.camera !== camera || p.partner !== null || p.overlap) continue;
 		const t = timeMs(p.time);
 		if (by.get(p.asset_id) === track.device_id) found.over++;
 		else if (!spans.some(([from, to]) => t >= from && t <= to)) found.outside++;
 		// Of two tracks, the one nearer in time: this one leaves the photo to it.
-		else if (!by.has(p.asset_id)) found.there++;
+		else if (located(p) && !by.has(p.asset_id)) found.there++;
 	}
 	return found;
+}
+
+/** When a track was recording on the day itself, by its time. */
+export function recorded(day: Day, track: DayTrack): { from: number; to: number }[] {
+	const dayFrom = timeMs(`${day.day}T00:00:00`);
+	const dayTo = dayFrom + 86_400_000;
+	return track.runs
+		.map(([from, to]) => ({
+			from: Math.max(timeMs(from), dayFrom),
+			to: Math.min(timeMs(to), dayTo)
+		}))
+		.filter((run) => run.from <= run.to && run.from < dayTo);
 }
 
 /** The lines of the tracks of the day, broken where a track breaks off; pale outside the day. */

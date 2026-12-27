@@ -15,6 +15,7 @@ import {
 	shiftText,
 	suggest,
 	onTrack,
+	recorded,
 	trackColors,
 	trackLanes,
 	trackOf,
@@ -301,6 +302,7 @@ describe('the GPS tracks of a day (D-329)', () => {
 				at('edge', '2024-05-14T00:03:40'),
 				at('break', '2024-05-14T00:10:00'),
 				at('evening', '2024-05-14T20:00:00'),
+				// Without a location: counted only when the track has nothing for it.
 				at('none', '2024-05-14T00:01:00', { latitude: null, longitude: null }),
 				at('another', '2024-05-14T00:01:00', { camera: 'x' })
 			],
@@ -316,11 +318,15 @@ describe('the GPS tracks of a day (D-329)', () => {
 			]
 		};
 		expect(onTrack(of, of.tracks![0], photo.camera)).toEqual({
-			located: 5,
 			over: 1,
 			there: 2,
 			outside: 2
 		});
+		// Of the evening before, only from midnight on.
+		expect(recorded(of, of.tracks![0])).toEqual([
+			{ from: Date.parse('2024-05-14T00:00:00Z'), to: Date.parse('2024-05-14T00:03:00Z') },
+			{ from: Date.parse('2024-05-14T00:23:00Z'), to: Date.parse('2024-05-14T00:23:00Z') }
+		]);
 	});
 
 	it('are where the map of the day opens, with no photo located', () => {

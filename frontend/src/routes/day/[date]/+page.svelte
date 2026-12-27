@@ -34,6 +34,7 @@
 	import { laneGroups, members, sharedWays } from '#lib/day/links.js';
 	import DayTimeline from '#lib/day/DayTimeline.svelte';
 	import TimeWrite from '#lib/day/TimeWrite.svelte';
+	import TrackPlace from '#lib/day/TrackPlace.svelte';
 	import DaySuggestions from '#lib/day/DaySuggestions.svelte';
 	import TrackFit from '#lib/day/TrackFit.svelte';
 	import PhotoTime from '#lib/day/PhotoTime.svelte';
@@ -60,6 +61,7 @@
 		suggest as suggestOn,
 		toPlace,
 		trackColors,
+		trackKey,
 		trackLanes,
 		trackOf,
 		trackWays,
@@ -969,7 +971,7 @@
 
 	let reviewingMoved = $state(false);
 	/** The window of who was together on the day (D-337). */
-	let linking = $state<false | 'links' | 'tracks'>(false);
+	let linking = $state(false);
 	/** The lanes of the scale, each on its own way again (D-337). */
 	async function unlink(keys: string[]) {
 		if (!day) return;
@@ -1037,22 +1039,28 @@
 				: [];
 		})
 	);
-	const trackPoints = (trackId: string, camera: string, over: boolean) => [
-		...trackOffers(trackId, camera),
-		...(over
-			? overTrack.filter((o) => o.track === trackId && o.camera === camera).map((o) => o.s)
-			: [])
-	];
+	/** The window of placing photos by a track; `time`: opened for the time of the track. */
+	let trackPlacing = $state<{ key: string; time: boolean } | null>(null);
+	const placingTrack = $derived(
+		day?.tracks?.find((track) => trackKey(track) === trackPlacing?.key) ?? null
+	);
+	/** The drafts came from a track, many at once: what to do with them is said in full. */
+	let draftsByTrack = $state(false);
 
-	/** The photos of the camera on the track: pins not confirmed yet, saved with "Confirm all". */
-	function placeByTrack(trackId: string, camera: string, over: boolean) {
-		for (const s of trackPoints(trackId, camera, over))
+	/** The photos on the track: pins not confirmed yet, saved with "Confirm all". */
+	function placeByTrack(points: { asset_id: string; latitude: number; longitude: number }[]) {
+		for (const s of points)
 			drafts.set(s.asset_id, {
 				point: { lat: s.latitude, lon: s.longitude },
 				mark: null,
 				via: 'day_track'
 			});
+		draftsByTrack = true;
+		trackPlacing = null;
 	}
+	$effect(() => {
+		if (!drafts.size) draftsByTrack = false;
+	});
 
 	/** The point offered for the chosen photo, as it is; the next photo to place is chosen. */
 	function placeOffered() {
@@ -1346,7 +1354,11 @@
 						{#if drafts.size}
 							<!-- Places set on the map and not confirmed: written only when confirmed. -->
 							<div class="drafts" role="status">
-								<span>{m.day_drafts({ count: String(drafts.size) })}</span>
+								<span
+									>{draftsByTrack
+										? m.day_drafts_by_track({ count: String(drafts.size) })
+										: m.day_drafts({ count: String(drafts.size) })}</span
+								>
 								<button
 									type="button"
 									class="st-btn st-btn--primary st-btn--sm"
@@ -1886,8 +1898,8 @@
 					ondrag={(key, seconds) => {
 						if (tuned && cameraKey(tuned) === key) tryShift(tunedShift + seconds);
 					}}
-					onlinks={() => (linking = 'links')}
-					ontrack={() => (linking = 'tracks')}
+					onlinks={() => (linking = true)}
+					ontrack={(key, time) => (trackPlacing = { key, time })}
 					linked={day.groups?.length ?? 0}
 					groups={laneGroups(day)}
 					onunlink={unlink}
@@ -1912,14 +1924,31 @@
 		onchange={load}
 		onclose={() => (linking = false)}
 		bind:shared={sharedWay}
-		toTracks={linking === 'tracks'}
-		toPlace={(trackId, camera, over) => trackPoints(trackId, camera, over).length}
-		overTracks={overTrack.length}
-		overCamera={overTrack.filter((o) => o.recorded).length}
-		onplace={(trackId, camera, over) => {
-			placeByTrack(trackId, camera, over);
+		onplace={(device_id) => {
 			linking = false;
+			trackPlacing = { key: trackKey({ device_id }), time: false };
 		}}
+	/>
+{/if}
+
+{#if day && trackPlacing && placingTrack}
+	{@const id = placingTrack.device_id}
+	<TrackPlace
+		{day}
+		track={placingTrack}
+		label={cameraLabel}
+		{colors}
+		time={trackPlacing.time}
+		disabled={clockBusy}
+		free={(camera) => trackOffers(id, camera)}
+		over={(camera) => overTrack.filter((o) => o.track === id && o.camera === camera)}
+		onplace={placeByTrack}
+		onlinks={() => {
+			trackPlacing = null;
+			linking = true;
+		}}
+		onchange={load}
+		onclose={() => (trackPlacing = null)}
 	/>
 {/if}
 

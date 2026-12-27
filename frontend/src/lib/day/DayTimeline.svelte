@@ -60,8 +60,8 @@
 		ondrag?: ((key: string, seconds: number) => void) | null;
 		/** The window of who was together on the day (D-337), and how many groups there are. */
 		onlinks?: (() => void) | null;
-		/** Placing photos by a track: the same window, at its tracks. */
-		ontrack?: (() => void) | null;
+		/** The window of placing photos by the track of a lane; `time`: for the time of the track. */
+		ontrack?: ((key: string, time: boolean) => void) | null;
 		linked?: number;
 		/** The group of each lane linked with others (D-337): its number and its lanes. */
 		groups?: Map<string, { index: number; keys: string[] }>;
@@ -442,19 +442,17 @@
 								class="st-iconbtn icon"
 								title={m.day_track_lane_place()}
 								aria-label={m.day_track_lane_place_named({ track: lane.label })}
-								onclick={ontrack}
+								onclick={() => ontrack(lane.key, false)}
 							>
 								<Icon name="map-pin" size={13} />
 							</button>
-						{/if}
-						{#if onlinks}
-							<!-- The time of a track is shifted with its files, in the window of links. -->
+							<!-- The time of a track is shifted with its files, in the same window. -->
 							<button
 								type="button"
 								class="st-iconbtn icon"
 								title={m.day_track_clock()}
 								aria-label={m.day_track_clock_named({ track: lane.label })}
-								onclick={onlinks}
+								onclick={() => ontrack(lane.key, true)}
 							>
 								<Icon name="clock" size={13} />
 							</button>

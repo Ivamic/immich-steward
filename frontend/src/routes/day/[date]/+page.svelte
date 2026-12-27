@@ -969,7 +969,7 @@
 
 	let reviewingMoved = $state(false);
 	/** The window of who was together on the day (D-337). */
-	let linking = $state(false);
+	let linking = $state<false | 'links' | 'tracks'>(false);
 	/** The lanes of the scale, each on its own way again (D-337). */
 	async function unlink(keys: string[]) {
 		if (!day) return;
@@ -1886,7 +1886,8 @@
 					ondrag={(key, seconds) => {
 						if (tuned && cameraKey(tuned) === key) tryShift(tunedShift + seconds);
 					}}
-					onlinks={() => (linking = true)}
+					onlinks={() => (linking = 'links')}
+					ontrack={() => (linking = 'tracks')}
 					linked={day.groups?.length ?? 0}
 					groups={laneGroups(day)}
 					onunlink={unlink}
@@ -1911,6 +1912,7 @@
 		onchange={load}
 		onclose={() => (linking = false)}
 		bind:shared={sharedWay}
+		toTracks={linking === 'tracks'}
 		toPlace={(trackId, camera, over) => trackPoints(trackId, camera, over).length}
 		overTracks={overTrack.length}
 		overCamera={overTrack.filter((o) => o.recorded).length}

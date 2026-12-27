@@ -604,6 +604,29 @@ def test_a_spot_between_the_points_and_where_the_track_breaks_off() -> None:
     assert tracks.spot(points, DAY + timedelta(minutes=20)) is None
 
 
+def test_a_break_at_one_place_is_a_stay() -> None:
+    def way(minutes: int, north: float) -> tracks.Way:
+        later = DAY + timedelta(minutes=minutes)
+        points = [
+            tracks.WayPoint(DAY, 35.0, 139.0, None),
+            tracks.WayPoint(later, 35.0 + north, 139.0, None),
+        ]
+        return tracks.Way(uuid.uuid4(), "Logger", {}, points)
+
+    at = DAY + timedelta(minutes=10)
+    # Some 33 m apart after 40 minutes: it stayed there, the circle by the time to the nearer point.
+    stay = way(40, 0.0003)
+    spot = tracks.spot(stay.points, at)
+    assert spot is not None
+    assert spot.latitude == pytest.approx(35.000075)
+    assert spot.radius_m == pytest.approx(15.0 + 1.5 * 600)
+    assert stay.runs() == [(DAY, DAY + timedelta(minutes=40))]
+    # Farther on, or longer than an hour: where it was is not known.
+    for broken in (way(40, 0.001), way(61, 0.0)):
+        assert tracks.spot(broken.points, at) is None
+        assert len(broken.runs()) == 2
+
+
 def test_the_time_of_a_file_is_shifted(signed_in: TestClient) -> None:
     [first] = load(signed_in, gpx(minutes=60), name="first.gpx")
     [second] = load(signed_in, gpx(start=DAY + timedelta(hours=1), minutes=60), name="second.gpx")

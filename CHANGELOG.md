@@ -13,13 +13,20 @@ between releases.
   Steward, with the location from before back, or all but those the camera recorded. The clear is undone
   as a whole, also later.
 - **Place on the map** by a track can also take the photos that already have a location, as pins to
-  confirm. It is off until you check it, and says for how many the camera recorded the location.
+  confirm. It is off until you check it, and says for how many the camera recorded the location, and
+  how many photos of each camera were taken while the track was not recording.
+- **Place photos by the track**: a pin on the lane of a track on the Day, not only in **Links**.
 - **What is new, in the app**: a few points in your language, offered in the header after an update
   and, from the next version on, before it, with those of the versions you skipped. Later they are in
   **Settings → Updates**. They come with the app, or from the same address the update check asks.
 - **Checks**: a page with the places a camera seems to have jumped between, too fast to be true or
   over and over. Look at both on the map, put the photos at the right one, open them on the Day, or
   say that all is right. How many repeated jumps count is a setting.
+
+### Changed
+
+- A break of up to an hour in a GPS track that goes on within 50 m of where it stopped counts as a
+  stay: photos taken then get a point too.
 
 ### Fixed
 

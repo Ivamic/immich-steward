@@ -14,6 +14,7 @@ import {
 	scopeRange,
 	shiftText,
 	suggest,
+	onTrack,
 	trackColors,
 	trackLanes,
 	trackOf,
@@ -277,6 +278,49 @@ describe('the GPS tracks of a day (D-329)', () => {
 		expect(lines.map((l) => l.key)).toEqual(['track|d1|0', 'track|d1|1']);
 		expect(lines[0].points.map((p) => p.overlap)).toEqual([true, undefined, undefined]);
 		expect(lines[1].points).toHaveLength(1);
+	});
+
+	it('say what they have for the photos of a camera with a location', () => {
+		const [photo] = tracked.photos;
+		const at = (asset_id: string, time: string, more: object = {}) => ({
+			...photo,
+			asset_id,
+			time,
+			partner: null,
+			overlap: false,
+			latitude: 38.7,
+			longitude: -9.14,
+			...more
+		});
+		const of: Day = {
+			...tracked,
+			photos: [
+				at('elsewhere', '2024-05-14T00:01:00'),
+				at('there', '2024-05-14T00:02:00'),
+				// Within a minute of the end of a run, then in the break.
+				at('edge', '2024-05-14T00:03:40'),
+				at('break', '2024-05-14T00:10:00'),
+				at('evening', '2024-05-14T20:00:00'),
+				at('none', '2024-05-14T00:01:00', { latitude: null, longitude: null }),
+				at('another', '2024-05-14T00:01:00', { camera: 'x' })
+			],
+			over: [
+				{
+					asset_id: 'elsewhere',
+					latitude: 38.71,
+					longitude: -9.14,
+					radius_m: 15,
+					distance_m: 1100,
+					track_id: 'd1'
+				}
+			]
+		};
+		expect(onTrack(of, of.tracks![0], photo.camera)).toEqual({
+			located: 5,
+			over: 1,
+			there: 2,
+			outside: 2
+		});
 	});
 
 	it('are where the map of the day opens, with no photo located', () => {

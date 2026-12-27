@@ -795,8 +795,11 @@ test('photos with a location go on the track too, only when asked to', async ({ 
 		days: { latest: '2024-05-14', by: { '2024-05-14': tracked }, located }
 	});
 	await page.goto('/day/2024-05-14');
-	await page.getByRole('button', { name: 'Links', exact: true }).click();
+	// From the lane of the track itself.
+	await page.getByRole('button', { name: 'Place photos by the track OsmAnd~' }).click();
 	const links = page.getByRole('dialog', { name: 'Who was together today' });
+	await expect(links).toContainText('the track can place 2');
+	await expect(links).toContainText('To take along the 2, tick the box above.');
 	const also = links.getByRole('checkbox', {
 		name: 'Also photos that already have a location (2)'
 	});
@@ -804,6 +807,7 @@ test('photos with a location go on the track too, only when asked to', async ({ 
 	await expect(links.getByRole('button', { name: /Place on the map \(0\)/ })).toBeDisabled();
 	await also.check();
 	await expect(links).toContainText('The camera recorded it for 1 of them.');
+	await expect(links).not.toContainText('tick the box above');
 	await links.getByRole('button', { name: /Place on the map \(2\)/ }).click();
 	// Drafts first: nothing is written until they are confirmed.
 	await expect(page.getByText('Not confirmed: 2')).toBeVisible();

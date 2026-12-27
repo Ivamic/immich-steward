@@ -4,13 +4,21 @@
      group; out of a group, a camera keeps to its own way. Groups hold for the day only; places
      already set stay when a group is undone (they follow a change of the clock only). -->
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { setDayGroup, type Day, type DayCamera, type DayMember } from '#lib/api.js';
+	import {
+		setDayGroup,
+		type Day,
+		type DayCamera,
+		type DayMember,
+		type DayTrack
+	} from '#lib/api.js';
 	import { errorMessage } from '#lib/errors.js';
 	import { m } from '#lib/paraglide/messages.js';
 	import Dialog from '#lib/ui/Dialog.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import TrackShift from '#lib/tracks/TrackShift.svelte';
+	import { onTrack } from './day.js';
 	import { memberKey, members, type Member } from './links.js';
 
 	let {
@@ -24,6 +32,7 @@
 		overTracks = 0,
 		overCamera = 0,
 		onplace,
+		toTracks = false,
 		shared = $bindable(true)
 	}: {
 		day: Day;
@@ -41,6 +50,8 @@
 		overCamera?: number;
 		/** Those points as pins not confirmed yet. */
 		onplace: (trackId: string, camera: string, over: boolean) => void;
+		/** Opened to place photos by a track: at the tracks, when a camera is linked with one. */
+		toTracks?: boolean;
 		/** The linked cameras also as one line on the map, through all their photos. */
 		shared?: boolean;
 	} = $props();
@@ -101,6 +112,26 @@
 	const tracks = $derived(day.tracks ?? []);
 	// Asked for anew each time the window opens.
 	let over = $state(false);
+
+	let tracksAt: HTMLElement | undefined = $state();
+	onMount(() => {
+		if (toTracks && tracks.some((track) => track.cameras.length))
+			tracksAt?.scrollIntoView({ block: 'start' });
+	});
+
+	/** Of the photos of the camera with a location: what the track has for them, and why it has
+	 * nothing for the others. */
+	function about(track: DayTrack, camera: string): string {
+		const of = onTrack(day, track, camera);
+		const parts = [
+			of.over && m.day_track_located_over({ count: String(of.over) }),
+			of.there && m.day_track_located_there({ count: String(of.there) }),
+			of.outside && m.day_track_located_outside({ count: String(of.outside) })
+		].filter(Boolean);
+		return of.located && parts.length
+			? m.day_track_located({ count: String(of.located), parts: parts.join(', ') })
+			: '';
+	}
 </script>
 
 {#snippet name(one: Member)}
@@ -229,7 +260,7 @@
 	{/if}
 
 	{#if tracks.length}
-		<section aria-label={m.day_links_tracks()}>
+		<section aria-label={m.day_links_tracks()} bind:this={tracksAt}>
 			<h3>{m.day_links_tracks()}</h3>
 			{#if overTracks}
 				<label class="st-check st-check--sm">
@@ -262,6 +293,14 @@
 									count: String(count)
 								})}
 							</button>
+							{@const more = over ? 0 : toPlace(track.device_id, camera, true) - count}
+							{@const why = about(track, camera)}
+							{#if more || why}
+								<p class="muted about">
+									{why}
+									{#if more}{m.day_track_over_more({ count: String(more) })}{/if}
+								</p>
+							{/if}
 						{:else}
 							<span class="muted">{m.day_track_none_joined()}</span>
 						{/each}
@@ -397,6 +436,11 @@
 		align-items: center;
 		gap: var(--space-2);
 		margin-top: var(--space-2);
+	}
+	/* Under the button of its camera, on a line of its own. */
+	.about {
+		flex-basis: 100%;
+		margin: 0;
 	}
 	.shifts {
 		display: inline-flex;

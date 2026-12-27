@@ -495,8 +495,34 @@ export function trackLanes(
 	}));
 }
 
-/** A break of a track: no point for this long (as the core has it, `tracks.MOST_GAP`). */
-const TRACK_GAP_MS = 5 * 60_000;
+/** A time just before or after a run still takes its end (as the core has it, `tracks.EDGE`). */
+const TRACK_EDGE_MS = 60_000;
+
+/** What a track has for the photos of a camera that already have a location: how many there are,
+ * how many it puts elsewhere (`over`), how many it has where they are, and how many were taken
+ * while it was not recording. */
+export function onTrack(
+	day: Day,
+	track: DayTrack,
+	camera: string
+): { located: number; over: number; there: number; outside: number } {
+	const spans = track.runs.map(([from, to]) => [
+		timeMs(from) - TRACK_EDGE_MS,
+		timeMs(to) + TRACK_EDGE_MS
+	]);
+	const by = new Map((day.over ?? []).map((s) => [s.asset_id, s.track_id]));
+	const found = { located: 0, over: 0, there: 0, outside: 0 };
+	for (const p of day.photos) {
+		if (p.camera !== camera || p.partner !== null || p.overlap || !located(p)) continue;
+		found.located++;
+		const t = timeMs(p.time);
+		if (by.get(p.asset_id) === track.device_id) found.over++;
+		else if (!spans.some(([from, to]) => t >= from && t <= to)) found.outside++;
+		// Of two tracks, the one nearer in time: this one leaves the photo to it.
+		else if (!by.has(p.asset_id)) found.there++;
+	}
+	return found;
+}
 
 /** The lines of the tracks of the day, broken where a track breaks off; pale outside the day. */
 export function trackWays(day: Day): { key: string; points: WayPoint[] }[] {
@@ -504,11 +530,13 @@ export function trackWays(day: Day): { key: string; points: WayPoint[] }[] {
 	const dayTo = dayFrom + 86_400_000;
 	return (day.tracks ?? []).flatMap((track) => {
 		const runs: WayPoint[][] = [];
-		let last = -Infinity;
+		// Where it breaks off, the core says (`runs`).
+		const starts = track.runs.map(([from]) => timeMs(from));
+		let next = 0;
 		for (const point of track.points) {
 			const t = timeMs(point.time);
-			if (t - last > TRACK_GAP_MS || !runs.length) runs.push([]);
-			last = t;
+			if (!runs.length || t >= starts[next]) runs.push([]);
+			while (t >= starts[next]) next++;
 			runs[runs.length - 1].push({
 				lat: point.latitude,
 				lon: point.longitude,

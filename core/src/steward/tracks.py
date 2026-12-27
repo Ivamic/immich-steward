@@ -34,6 +34,10 @@ from steward.modules.time_neighbors import distance_m
 # A point of a way is offered between two of its points this far apart in time at most; past it
 # the track breaks off (a tunnel, a phone in a pocket, the logger off).
 MOST_GAP = timedelta(minutes=5)
+# A longer break up to this, the track going on this near where it stopped, is a stay: a logger
+# that writes only on the move, or put on pause at a table. The circle grows with it as ever.
+STAY_MOST = timedelta(hours=1)
+STAY_M = 50.0
 # A time just before the first point of a run or after its last one still takes it, this near.
 EDGE = timedelta(minutes=1)
 # The circle around a point of a track: what the file said of it (at least this), and a walk
@@ -639,6 +643,15 @@ class WayFile:
     shift_s: int
 
 
+def goes_on(before: WayPoint, after: WayPoint) -> bool:
+    """The track does not break off between two points next to each other."""
+    gap = after.at - before.at
+    return gap <= MOST_GAP or (
+        gap <= STAY_MOST
+        and distance_m(before.latitude, before.longitude, after.latitude, after.longitude) <= STAY_M
+    )
+
+
 @dataclass
 class Way:
     """The points of a device over a time, in order, and the cameras that went with it, by
@@ -657,13 +670,15 @@ class Way:
         return camera in self.links.get(day, [])
 
     def runs(self) -> list[tuple[datetime, datetime]]:
-        """The spans the track covers: its points no more than `MOST_GAP` apart."""
+        """The spans the track covers: its points `goes_on` from one to the next."""
         found: list[tuple[datetime, datetime]] = []
+        last: WayPoint | None = None
         for point in self.points:
-            if found and point.at - found[-1][1] <= MOST_GAP:
+            if last is not None and goes_on(last, point):
                 found[-1] = (found[-1][0], point.at)
             else:
                 found.append((point.at, point.at))
+            last = point
         return found
 
     def drawn(self, most: int = DRAWN_MOST) -> list[WayPoint]:
@@ -673,7 +688,7 @@ class Way:
         step = len(self.points) / most
         keep = {round(i * step) for i in range(most)}
         for i in range(1, len(self.points)):
-            if self.points[i].at - self.points[i - 1].at > MOST_GAP:
+            if not goes_on(self.points[i - 1], self.points[i]):
                 keep.update((i - 1, i))
         keep.add(len(self.points) - 1)
         return [self.points[i] for i in sorted(keep) if i < len(self.points)]
@@ -708,8 +723,8 @@ async def ways(
         )
         .where(
             TrackPoint.device_id.in_(by_id),
-            TrackPoint.at >= start - MOST_GAP,
-            TrackPoint.at < end + MOST_GAP,
+            TrackPoint.at >= start - STAY_MOST,
+            TrackPoint.at < end + STAY_MOST,
         )
         .order_by(TrackPoint.device_id, TrackPoint.at)
     ):
@@ -768,14 +783,15 @@ class Line:
 def spot(
     points: Sequence[WayPoint], at: datetime, times: Sequence[datetime] | None = None
 ) -> Spot | None:
-    """The point of the way at a moment (UTC), between the points just before and after it no
-    more than `MOST_GAP` apart; or at the first or last point of a run, `EDGE` from it."""
+    """The point of the way at a moment (UTC), between the points just before and after it when
+    the way `goes_on` from one to the other; or at the first or last point of a run, `EDGE` from
+    it."""
     if not points:
         return None
     i = bisect.bisect_right(times if times is not None else [p.at for p in points], at)
     before = points[i - 1] if i > 0 else None
     after = points[i] if i < len(points) else None
-    if before is not None and after is not None and after.at - before.at <= MOST_GAP:
+    if before is not None and after is not None and goes_on(before, after):
         span = (after.at - before.at).total_seconds()
         share = (at - before.at).total_seconds() / span if span > 0 else 0.0
         gap = min(at - before.at, after.at - at).total_seconds()

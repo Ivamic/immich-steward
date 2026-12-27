@@ -4,32 +4,37 @@
       "version": "0.21.0",
       "items": {
         "en": [
+          "The new page Checks shows places a camera seems to have jumped between, too fast to be true: look at both on the map and put the photos right.",
+          "Place photos by a GPS track in a window of its own: the pin on the lane of the track on the Day. It can also take photos that already have a location.",
           "Clear locations on the Day: only those set in Steward, or all but those the camera recorded. It can be undone.",
-          "A track can also place photos that already have a location, once you confirm.",
           "Backups now keep the dates written to Immich. Make a new backup after this update.",
           "What is new in a version is shown here, in the app."
         ],
         "de": [
+          "Die neue Seite „Prüfung“ zeigt Orte, zwischen denen eine Kamera gesprungen zu sein scheint, zu schnell, um wahr zu sein: Sieh dir beide auf der Karte an und setze die Fotos richtig.",
+          "Fotos nach einem GPS-Track setzen, jetzt in einem eigenen Fenster: der Pin in der Zeile des Tracks auf der Seite „Tag“. Das geht auch mit Fotos, die schon einen Ort haben.",
           "Orte auf der Seite „Tag“ entfernen: nur die in Steward gesetzten oder alle außer den von der Kamera aufgezeichneten. Das lässt sich rückgängig machen.",
-          "Ein Track kann auch Fotos platzieren, die schon einen Ort haben, sobald Sie es bestätigen.",
-          "Sicherungen enthalten jetzt die in Immich geschriebenen Datumsangaben. Erstellen Sie nach diesem Update eine neue Sicherung.",
+          "Sicherungen enthalten jetzt die in Immich geschriebenen Datumsangaben. Erstelle nach diesem Update eine neue Sicherung.",
           "Was in einer Version neu ist, steht jetzt hier in der App."
         ],
         "fr": [
+          "La nouvelle page « Vérification » montre les lieux entre lesquels un appareil semble avoir sauté, trop vite pour être vrai : regardez les deux sur la carte et corrigez les photos.",
+          "Placer les photos selon une trace GPS, dans une fenêtre à part : l’épingle sur la ligne de la trace, page « Jour ». Les photos qui ont déjà un lieu peuvent aussi être placées.",
           "Effacer les lieux sur la page « Jour » : seulement ceux définis dans Steward, ou tous sauf ceux enregistrés par l’appareil photo. Cela peut être annulé.",
-          "Une trace peut aussi placer les photos qui ont déjà un lieu, une fois que vous confirmez.",
           "Les sauvegardes conservent désormais les dates écrites dans Immich. Faites une nouvelle sauvegarde après cette mise à jour.",
           "Les nouveautés d’une version sont affichées ici, dans l’application."
         ],
         "it": [
+          "La nuova pagina «Verifica» mostra i luoghi tra cui una fotocamera sembra aver saltato, troppo in fretta per essere vero: guardali entrambi sulla mappa e correggi le foto.",
+          "Collocare le foto con una traccia GPS, in una finestra apposita: lo spillo sulla riga della traccia, nella pagina «Giorno». Vale anche per le foto che hanno già un luogo.",
           "Cancellare i luoghi nella pagina «Giorno»: solo quelli impostati in Steward, o tutti tranne quelli registrati dalla fotocamera. Si può annullare.",
-          "Una traccia può posizionare anche le foto che hanno già un luogo, dopo la conferma.",
           "I backup ora conservano le date scritte in Immich. Dopo questo aggiornamento conviene crearne uno nuovo.",
           "Le novità di una versione sono mostrate qui, nell’app."
         ],
         "ru": [
+          "Новая страница «Проверка» показывает места, между которыми камера будто прыгала слишком быстро: посмотрите оба на карте и поставьте фото правильно.",
+          "Расставить фото по GPS-треку теперь можно в отдельном окне: пин на дорожке трека на «Дне». Можно взять и фото, у которых место уже есть.",
           "На «Дне» можно сбросить места: только поставленные в Steward или все, кроме записанных камерой. Сброс можно отменить.",
-          "По треку можно расставить и фото, у которых место уже есть, — после вашего подтверждения.",
           "Резервные копии теперь хранят даты, записанные в Immich. Сделайте новую копию после этого обновления.",
           "Что нового в версии, теперь видно здесь, в приложении."
         ]

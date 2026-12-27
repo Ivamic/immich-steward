@@ -27,6 +27,8 @@ between releases.
 
 - A break of up to an hour in a GPS track that goes on within 50 m of where it stopped counts as a
   stay: photos taken then get a point too.
+- Every pop-up notice can be closed, also while a location is on its way: it is saved all the same,
+  and the notice comes back only if that fails.
 
 ### Fixed
 
@@ -44,6 +46,9 @@ between releases.
 - Workers: Transformers 5.27, for CVE-2026-145808. The part of it concerned, a server for models, was
   never started by the worker. New versions of Transformers also fetch code from Hugging Face and run
   it unless told not to; the worker tells them not to and downloads only the weights of the models.
+- Pillow stays at 13.0.0, which has CVE-2026-137940 and no fix yet: it is in `ImageMath`, which
+  neither the app nor the worker uses.
+- Building the web UI: postcss-selector-parser 7.2.1, for CVE-2026-144684 (not part of the app).
 
 ### Documentation
 

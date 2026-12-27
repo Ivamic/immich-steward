@@ -51,7 +51,10 @@ def test_a_pre_release_is_older_than_its_release() -> None:
 
 
 def test_a_newer_release_is_found_and_kept(signed_in: TestClient) -> None:
-    assert signed_in.get("/api/updates").json() == {
+    before = signed_in.get("/api/updates").json()
+    # What is new in the version running: `test_whats_new`.
+    before.pop("installed_news")
+    assert before == {
         "enabled": True,
         "current": __version__,
         "latest": None,
@@ -60,7 +63,6 @@ def test_a_newer_release_is_found_and_kept(signed_in: TestClient) -> None:
         "checked_at": None,
         "error": None,
         "news": [],
-        "installed_news": [],
     }
     signed_in.app.state.update_transport = release("v99.0.0")  # type: ignore[attr-defined]
 

@@ -201,6 +201,8 @@
 	"save_undo": "Annuler",
 	"save_retry": "Réessayer",
 	"save_dismiss": "Fermer",
+	"save_hide": "Masquer, le lieu est enregistré quand même",
+	"notice_hide": "Masquer, l’action continue quand même",
 	"save_notices_more": "{count} notifications de plus",
 	"save_notices_fewer": "Afficher moins",
 	"error_location_null_island": "Exactement 0, 0 ne peut pas être enregistré : Immich le traite comme « aucun lieu ».",

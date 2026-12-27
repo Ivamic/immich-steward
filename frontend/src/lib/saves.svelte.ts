@@ -66,6 +66,8 @@ export interface Save {
 	/** After saving: the core reports the write can be undone. */
 	canUndo: boolean;
 	error: string | null;
+	/** Its notice was closed while it was on its way: it goes on, and shows again if it fails. */
+	hidden: boolean;
 }
 
 interface Api {
@@ -146,7 +148,8 @@ export class Saves {
 			phase: 'pending',
 			sendAt: Date.now() + GRACE_MS,
 			canUndo: false,
-			error: null
+			error: null,
+			hidden: false
 		};
 		this.items.push(save);
 		this.#later(save.key, GRACE_MS, () => this.send(save.key));
@@ -173,6 +176,18 @@ export class Saves {
 	cancel(key: number) {
 		if (this.#get(key)?.phase !== 'pending') return;
 		this.dismiss(key);
+	}
+
+	/** Closes the notice only: a save on its way goes on. */
+	hide(key: number) {
+		const save = this.#get(key);
+		if (save?.phase === 'pending' || save?.phase === 'saving') save.hidden = true;
+		else this.dismiss(key);
+	}
+
+	/** Closes the notices of all but those that failed. */
+	hideAll() {
+		for (const item of [...this.items]) if (item.phase !== 'failed') this.hide(item.key);
 	}
 
 	dismiss(key: number) {
@@ -224,6 +239,7 @@ export class Saves {
 			this.#later(key, NOTICE_MS, () => this.dismiss(key));
 		} catch (error) {
 			save.phase = 'failed';
+			save.hidden = false;
 			save.error = errorMessage(error);
 		}
 	}

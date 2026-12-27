@@ -201,6 +201,8 @@
 	"save_undo": "Rückgängig",
 	"save_retry": "Erneut versuchen",
 	"save_dismiss": "Schließen",
+	"save_hide": "Ausblenden, der Ort wird trotzdem gespeichert",
+	"notice_hide": "Ausblenden, es läuft trotzdem weiter",
 	"save_notices_more": "{count} weitere Hinweise",
 	"save_notices_fewer": "Weniger anzeigen",
 	"error_location_null_island": "Genau 0, 0 kann nicht gespeichert werden: Immich versteht das als „kein Standort“.",

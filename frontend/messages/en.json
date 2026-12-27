@@ -201,6 +201,8 @@
 	"save_undo": "Undo",
 	"save_retry": "Retry",
 	"save_dismiss": "Close",
+	"save_hide": "Hide; the location is saved all the same",
+	"notice_hide": "Hide; it goes on all the same",
 	"save_notices_more": "{count} more notices",
 	"save_notices_fewer": "Show fewer",
 	"error_location_null_island": "Exactly 0, 0 cannot be saved: Immich treats it as \"no location\".",

@@ -127,6 +127,30 @@ describe('Saves', () => {
 		expect(saves.items[0].phase).toBe('undone');
 	});
 
+	it('goes on when its notice is closed, and shows again only when it fails', async () => {
+		const api = fakeApi();
+		const saves = new Saves(api);
+		saves.schedule('a', 'IMG_1.JPG', point);
+		saves.schedule('b', 'IMG_2.JPG', point);
+		saves.hideAll();
+		expect(saves.items.map((s) => s.hidden)).toEqual([true, true]);
+		// Still on its way: the card can cancel it.
+		expect(saves.pendingFor('a')).toBeDefined();
+
+		api.save.mockRejectedValueOnce(new ApiError(502, 'immich_unreachable'));
+		await vi.advanceTimersByTimeAsync(GRACE_MS);
+		expect(api.save).toHaveBeenCalledTimes(2);
+		expect(saves.items.map((s) => [s.phase, s.hidden])).toEqual([
+			['failed', false],
+			['saved', true]
+		]);
+		// A failure stays until it is closed itself.
+		saves.hideAll();
+		expect(saves.items.map((s) => s.assetId)).toEqual(['a']);
+		saves.hide(saves.items[0].key);
+		expect(saves.items).toEqual([]);
+	});
+
 	it('does not offer undo when the photo had no coordinates', async () => {
 		const api = fakeApi(false);
 		const saves = new Saves(api);

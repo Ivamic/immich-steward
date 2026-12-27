@@ -12,18 +12,24 @@
 
 	// When saving fast, only the newest notice is shown (and failures, which need attention);
 	// the rest are one click away.
+	let open = $derived(saves.items.filter((item) => !item.hidden));
 	let shown = $derived(
 		expanded
-			? saves.items
-			: saves.items.filter(
-					(item, index) => item.phase === 'failed' || index === saves.items.length - 1
-				)
+			? open
+			: open.filter((item, index) => item.phase === 'failed' || index === open.length - 1)
 	);
-	let hidden = $derived(saves.items.length - shown.length);
+	let hidden = $derived(open.length - shown.length);
+	let bulk = $derived(bulkNotices.items.filter((item) => !item.hidden));
 
 	$effect(() => {
-		if (saves.items.length <= 1) expanded = false;
+		if (open.length <= 1) expanded = false;
 	});
+
+	/** The newest one stands for those folded behind it: they go with it. */
+	function close(save: Save) {
+		if (hidden && save.phase !== 'failed') saves.hideAll();
+		else saves.hide(save.key);
+	}
 
 	$effect(() => {
 		if (!saves.items.some((item) => item.phase === 'pending')) return;
@@ -64,9 +70,9 @@
 
 <svelte:window onpagehide={() => saves.flush()} />
 
-{#if saves.items.length || bulkNotices.items.length}
+{#if open.length || bulk.length}
 	<div class="notices" role="status" aria-live="polite">
-		{#each bulkNotices.items as notice (notice.key)}
+		{#each bulk as notice (notice.key)}
 			<div
 				class="st-toast"
 				class:st-toast--saved={notice.phase === 'done'}
@@ -100,17 +106,15 @@
 							onclick={() => bulkNotices.runUndo(notice.key)}>{m.save_undo()}</button
 						>
 					{/if}
-					{#if notice.phase !== 'running'}
-						<button
-							type="button"
-							class="st-iconbtn st-iconbtn--sm"
-							aria-label={m.save_dismiss()}
-							title={m.save_dismiss()}
-							onclick={() => bulkNotices.dismiss(notice.key)}
-						>
-							<Icon name="x" />
-						</button>
-					{/if}
+					<button
+						type="button"
+						class="st-iconbtn st-iconbtn--sm"
+						aria-label={notice.phase === 'running' ? m.notice_hide() : m.save_dismiss()}
+						title={notice.phase === 'running' ? m.notice_hide() : m.save_dismiss()}
+						onclick={() => bulkNotices.hide(notice.key)}
+					>
+						<Icon name="x" />
+					</button>
 				</span>
 			</div>
 		{/each}
@@ -159,17 +163,19 @@
 							>{m.save_undo()}</button
 						>
 					{/if}
-					{#if save.phase !== 'pending' && save.phase !== 'saving'}
-						<button
-							type="button"
-							class="st-iconbtn st-iconbtn--sm"
-							aria-label={m.save_dismiss()}
-							title={m.save_dismiss()}
-							onclick={() => saves.dismiss(save.key)}
-						>
-							<Icon name="x" />
-						</button>
-					{/if}
+					<button
+						type="button"
+						class="st-iconbtn st-iconbtn--sm"
+						aria-label={save.phase === 'pending' || save.phase === 'saving'
+							? m.save_hide()
+							: m.save_dismiss()}
+						title={save.phase === 'pending' || save.phase === 'saving'
+							? m.save_hide()
+							: m.save_dismiss()}
+						onclick={() => close(save)}
+					>
+						<Icon name="x" />
+					</button>
 				</span>
 			</div>
 		{/each}

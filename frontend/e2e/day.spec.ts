@@ -819,7 +819,14 @@ test('photos with a location go on the track too, only when asked to', async ({ 
 	await expect(page.getByText('On the map, not saved yet: 2.')).toBeVisible();
 	expect(located).toEqual([]);
 	await page.getByRole('button', { name: /Confirm all/ }).click();
+	// Two on their way, one shown: closed together, and saved all the same.
+	const notices = page.locator('.st-toast');
+	await expect(notices).toHaveCount(1);
+	await notices.getByRole('button', { name: /^Hide;/ }).click();
+	await expect(notices).toHaveCount(0);
+	expect(located).toEqual([]);
 	await expect.poll(() => located.length, { timeout: 15_000 }).toBe(2);
+	await expect(notices).toHaveCount(0);
 	expect(located).toContainEqual({ id: 'p1', latitude: 38.7, longitude: -9.15, via: 'day_track' });
 });
 

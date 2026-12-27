@@ -32,6 +32,8 @@ export interface BulkNotice {
 	progress: { done: number; total: number } | null;
 	/** Reverts the action and tells what it did; shown as "Undo" while the notice is done. */
 	undo?: () => Promise<string>;
+	/** Closed while running: it goes on, and shows again only if something failed. */
+	hidden?: boolean;
 }
 
 interface Progress {
@@ -60,7 +62,12 @@ export class BulkNotices {
 		const notice = this.#add('running', m.rotate_running({ done: 0, total }));
 		notice.progress = { done: 0, total };
 		for (const id of ids) this.busy.add(id);
-		const finish = (phase: BulkNotice['phase'], text: string, details: string[]) => {
+		const finish = (
+			phase: BulkNotice['phase'],
+			text: string,
+			details: string[],
+			someFailed = false
+		) => {
 			for (const id of ids) {
 				this.busy.delete(id);
 				this.settling.add(id);
@@ -68,7 +75,7 @@ export class BulkNotices {
 			setTimeout(() => {
 				for (const id of ids) this.settling.delete(id);
 			}, SETTLE_MS);
-			this.#finish(notice.key, phase, text, details);
+			this.#finish(notice.key, phase, text, details, someFailed);
 		};
 		const poll = async () => {
 			let current: Job[];
@@ -94,12 +101,13 @@ export class BulkNotices {
 				const failedSome = sum((p) => p.failed);
 				const busy = sum((p) => p.busy);
 				const skipped = sum((p) => p.skipped);
-				finish('done', m.rotate_done({ count: sum((p) => p.done) }), [
+				const details = [
 					...(videos ? [m.rotate_videos({ count: videos })] : []),
 					...(busy ? [m.rotate_busy({ count: busy })] : []),
 					...(skipped ? [m.rotate_skipped({ count: skipped })] : []),
 					...(failedSome ? [m.rotate_failed_some({ count: failedSome })] : [])
-				]);
+				];
+				finish('done', m.rotate_done({ count: sum((p) => p.done) }), details, failedSome > 0);
 				return;
 			}
 			const item = this.#get(notice.key);
@@ -146,6 +154,13 @@ export class BulkNotices {
 		}
 	}
 
+	/** Closes the notice only: an action still running goes on. */
+	hide(key: number) {
+		const item = this.#get(key);
+		if (item?.phase === 'running') item.hidden = true;
+		else this.dismiss(key);
+	}
+
 	dismiss(key: number) {
 		this.items = this.items.filter((item) => item.key !== key);
 	}
@@ -160,10 +175,17 @@ export class BulkNotices {
 		return this.items.find((item) => item.key === key);
 	}
 
-	#finish(key: number, phase: BulkNotice['phase'], text: string, details: string[]) {
+	#finish(
+		key: number,
+		phase: BulkNotice['phase'],
+		text: string,
+		details: string[],
+		someFailed = false
+	) {
 		const item = this.#get(key);
 		if (!item) return;
-		Object.assign(item, { phase, text, details, progress: null });
+		const hidden = item.hidden && phase !== 'failed' && !someFailed;
+		Object.assign(item, { phase, text, details, progress: null, hidden });
 		this.#dismissLater(key, NOTICE_MS);
 	}
 

@@ -201,6 +201,8 @@
 	"save_undo": "Annulla",
 	"save_retry": "Riprova",
 	"save_dismiss": "Chiudi",
+	"save_hide": "Nascondi, il luogo viene salvato comunque",
+	"notice_hide": "Nascondi, l’operazione continua comunque",
 	"save_notices_more": "Altri {count} avvisi",
 	"save_notices_fewer": "Mostra meno",
 	"error_location_null_island": "Esattamente 0, 0 non può essere salvato: Immich lo considera «nessuna posizione».",

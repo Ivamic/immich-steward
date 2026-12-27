@@ -353,6 +353,16 @@
 	.apart label {
 		min-width: 0;
 	}
+	/* The mark stays at the first line of such a name. */
+	.apart .member {
+		align-items: flex-start;
+	}
+	.apart .swatch {
+		margin-top: calc((1lh - 0.6rem) / 2);
+	}
+	.apart .member :global(svg) {
+		margin-top: calc((1lh - 12px) / 2);
+	}
 	.apart .member-name {
 		white-space: normal;
 		overflow-wrap: anywhere;

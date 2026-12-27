@@ -21,5 +21,10 @@ for (const language of ['en', 'de', 'fr', 'it', 'ru'])
 		await expect(nav.locator('.st-navbeta').first()).toBeVisible();
 		await expect(page.locator('.st-header .st-seg').first()).toBeVisible();
 		await expect(page.locator('.account')).toBeVisible();
-		expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+		const over = () => nav.evaluate((el) => el.scrollWidth - el.clientWidth);
+		expect(await over()).toBeLessThanOrEqual(0);
+		// The narrowest window with the switches still in the header.
+		await page.setViewportSize({ width: 1249, height: 720 });
+		await expect(page.locator('.account')).toBeVisible();
+		expect(await over()).toBeLessThanOrEqual(0);
 	});

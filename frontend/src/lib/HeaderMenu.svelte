@@ -13,7 +13,7 @@
 	import ProblemMark from '#lib/ProblemMark.svelte';
 	import type { ServerProblem } from '#lib/serverStatus.svelte.js';
 	import ThemeSwitcher from '#lib/ThemeSwitcher.svelte';
-	import BetaBadge from '#lib/ui/BetaBadge.svelte';
+	import BetaMark from '#lib/ui/BetaMark.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { resolve } from '$app/paths';
 
@@ -128,8 +128,9 @@
 						data-active={page.current}
 						onclick={() => (open = false)}
 					>
-						<span class="st-menu__label">{page.label}</span>
-						{#if page.beta}<BetaBadge />{/if}
+						<span class="st-menu__label"
+							>{page.label}{#if page.beta}<BetaMark />{/if}</span
+						>
 						{#if page.problem}<ProblemMark problem={page.problem} />{/if}
 					</a>
 				{/each}

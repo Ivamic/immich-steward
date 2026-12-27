@@ -24,6 +24,7 @@
 	import { serverStatus, type ServerProblem } from '#lib/serverStatus.svelte.js';
 	import ThemeSwitcher from '#lib/ThemeSwitcher.svelte';
 	import UpdateBadge from '#lib/UpdateBadge.svelte';
+	import BetaMark from '#lib/ui/BetaMark.svelte';
 	import Brand from '#lib/ui/Brand.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import Tooltip from '#lib/ui/Tooltip.svelte';
@@ -217,8 +218,9 @@
 					aria-current={item.current ? 'page' : undefined}
 					title={item.beta ? m.beta_hint() : undefined}
 				>
-					{item.label}
-					{#if item.beta}<span class="st-navbeta">{m.beta()}</span>{/if}
+					<span
+						>{item.label}{#if item.beta}<BetaMark />{/if}</span
+					>
 					{#if item.problem}<ProblemMark problem={item.problem} />{/if}
 				</a>
 			{/each}

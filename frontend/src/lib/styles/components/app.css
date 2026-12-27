@@ -64,14 +64,10 @@
 	top: 1px;
 	inset-inline-end: -3px;
 }
-/* A page still being tried out: a small word over its name, which takes no width of its own. */
+/* A page still being tried out: a letter right after its name, as a part of it. */
 .st-navbeta {
-	position: absolute;
-	top: 1px;
-	inset-inline-end: var(--space-1);
+	margin-inline-start: 0.15em;
 	color: var(--color-info-text);
-	font-size: 0.5625rem;
-	line-height: 1;
 }
 .st-header__end {
 	display: flex;
@@ -152,8 +148,12 @@
 		display: none;
 	}
 }
-/* The language by its icon alone: the longest names of the pages still fit at 1280 px. */
+/* The language by its icon alone, the pages closer: their longest names still fit down to the
+   width at which the switches go into the menu. */
 @media (max-width: 84rem) {
+	.st-header--menu .st-header__nav a {
+		padding-inline: var(--space-1-5);
+	}
 	.st-header--menu .st-header__wide .st-langsw > button > span {
 		display: none;
 	}

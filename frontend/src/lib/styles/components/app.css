@@ -64,10 +64,15 @@
 	top: 1px;
 	inset-inline-end: -3px;
 }
-/* A page still being tried out: a letter right after its name, as a part of it. */
+/* A page still being tried out: a letter raised after its name, as a power. It moves
+   neither the name nor the line. */
 .st-navbeta {
-	margin-inline-start: 0.15em;
+	position: relative;
+	top: -0.45em;
+	margin-inline-start: 0.1em;
 	color: var(--color-info-text);
+	font-size: 0.75em;
+	line-height: 0;
 }
 .st-header__end {
 	display: flex;

@@ -107,10 +107,12 @@
 				)
 	);
 	// The hidden cameras below the shown ones, in the same order; the lanes of a group together
-	// where its first one is (D-337), the tracks of a group after its cameras.
+	// where its first one is (D-337). Tracks are on top: those on their own, then the groups with
+	// a track, each with its tracks before its cameras.
 	const listed = $derived.by(() => {
 		const plain = [
-			...tracks,
+			...tracks.filter((l) => !groups.has(l.key)),
+			...tracks.filter((l) => groups.has(l.key)),
 			...sorted.filter((l) => !l.hidden),
 			...sorted.filter((l) => l.hidden)
 		];
@@ -121,8 +123,7 @@
 			if (!group) out.push(lane);
 			else if (!done.includes(group.index)) {
 				done.push(group.index);
-				const of = plain.filter((l) => groups.get(l.key)?.index === group.index);
-				out.push(...of.filter((l) => !l.track), ...of.filter((l) => l.track));
+				out.push(...plain.filter((l) => groups.get(l.key)?.index === group.index));
 			}
 		}
 		return out;

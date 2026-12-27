@@ -16,6 +16,9 @@ for (const language of ['en', 'de', 'fr', 'it', 'ru'])
 		await expect(page.locator('html')).toHaveAttribute('lang', language);
 		const nav = page.locator('.st-header__nav');
 		await expect(nav.locator('a')).toHaveCount(9);
+		// The pages still being tried out are marked: the Day, Tracks, Checks.
+		await expect(nav.locator('.st-navbeta')).toHaveCount(3);
+		await expect(nav.locator('.st-navbeta').first()).toBeVisible();
 		await expect(page.locator('.st-header .st-seg').first()).toBeVisible();
 		await expect(page.locator('.account')).toBeVisible();
 		expect(await nav.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);

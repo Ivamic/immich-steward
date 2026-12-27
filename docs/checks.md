@@ -2,7 +2,7 @@
 
 [← Using the app](usage.md)
 
-The **Checks** page lists photos that do not fit in the library, for you to look at. For now it
+_Beta._ The **Checks** page lists photos that do not fit in the library, for you to look at. For now it
 looks for one thing: places a camera seems to have jumped between. A camera is in one place at a
 time, so when it is in Lisbon at 10:02, in Marseille at 10:03 and in Lisbon again at 10:04, one of
 the two places is wrong: set by mistake, or recorded by a phone that lost its position for a moment.

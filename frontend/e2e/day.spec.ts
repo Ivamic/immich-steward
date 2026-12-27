@@ -1001,7 +1001,13 @@ test('cameras and a track together for a part of the day, then apart', async ({ 
 	await expect
 		.poll(() => grouped.at(-1))
 		.toEqual({ action: 'join', members: [{ device_id: 'd1' }, canon, phone] });
-	await expect(links.getByRole('region', { name: 'Linked' })).toContainText('OsmAnd~');
+	// The track of a group is before its cameras, in the window and on the scale.
+	await expect(links.getByRole('region', { name: 'Linked' }).locator('.chip')).toContainText([
+		'OsmAnd~',
+		'Canon EOS 600D',
+		'Apple iPhone 15 Pro'
+	]);
+	await expect(page.locator('.name-text').first()).toHaveText('OsmAnd~');
 	// Their one line on the map: on, turned off, and so it stays.
 	const shared = links.getByRole('checkbox', { name: 'One line on the map for the linked' });
 	await expect(shared).toBeChecked();
@@ -1021,7 +1027,7 @@ test('cameras and a track together for a part of the day, then apart', async ({ 
 	await page.getByRole('menuitem', { name: 'Unlink all' }).click();
 	await expect
 		.poll(() => grouped.at(-1))
-		.toEqual({ action: 'leave', members: [canon, { device_id: 'd1' }] });
+		.toEqual({ action: 'leave', members: [{ device_id: 'd1' }, canon] });
 	await expect(bracket).toBeHidden();
 	await expect(page.getByRole('heading', { level: 1 })).toContainText('2024');
 	await page.getByRole('button', { name: 'Links', exact: true }).click();

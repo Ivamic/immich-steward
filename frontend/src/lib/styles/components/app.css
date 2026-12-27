@@ -64,6 +64,15 @@
 	top: 1px;
 	inset-inline-end: -3px;
 }
+/* A page still being tried out: a small word over its name, which takes no width of its own. */
+.st-navbeta {
+	position: absolute;
+	top: 1px;
+	inset-inline-end: var(--space-1);
+	color: var(--color-info-text);
+	font-size: 0.5625rem;
+	line-height: 1;
+}
 .st-header__end {
 	display: flex;
 	align-items: center;

@@ -27,6 +27,8 @@ between releases.
 
 - A break of up to an hour in a GPS track that goes on within 50 m of where it stopped counts as a
   stay: photos taken then get a point too.
+- On the Day, the GPS tracks linked with cameras are above them, on the time scale and in **Links**.
+- The pages still being tried out (**Day**, **Tracks**, **Checks**) are marked **beta** in the menu.
 - Every pop-up notice can be closed, also while a location is on its way: it is saved all the same,
   and the notice comes back only if that fails.
 

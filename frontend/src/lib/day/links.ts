@@ -27,22 +27,22 @@ export function partnerOf(day: Day, camera: DayCamera): string | null {
 	);
 }
 
-/** The cameras of the day, then its tracks. */
+/** The tracks of the day, then its cameras. */
 export function members(day: Day, label: (camera: DayCamera) => string): Member[] {
 	return [
-		...day.cameras.map((camera) => ({
-			key: cameraKey(camera),
-			member: { owner_id: camera.owner_id, camera: camera.camera },
-			label: label(camera),
-			own: !partnerOf(day, camera),
-			track: false
-		})),
 		...(day.tracks ?? []).map((track) => ({
 			key: trackKey(track),
 			member: { device_id: track.device_id },
 			label: track.name,
 			own: false,
 			track: true
+		})),
+		...day.cameras.map((camera) => ({
+			key: cameraKey(camera),
+			member: { owner_id: camera.owner_id, camera: camera.camera },
+			label: label(camera),
+			own: !partnerOf(day, camera),
+			track: false
 		}))
 	];
 }

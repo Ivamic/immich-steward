@@ -45,7 +45,13 @@
 			own: false,
 			track: member.device_id != null
 		};
-	const groups = $derived((day.groups ?? []).map((group) => group.map(find)));
+	// The tracks of a group before its cameras, as on the scale.
+	const groups = $derived(
+		(day.groups ?? []).map((group) => {
+			const of = group.map(find);
+			return [...of.filter((one) => one.track), ...of.filter((one) => !one.track)];
+		})
+	);
 	const grouped = $derived(new Set(groups.flat().map((one) => one.key)));
 	const apart = $derived(all.filter((one) => !grouped.has(one.key)));
 	const together = $derived(

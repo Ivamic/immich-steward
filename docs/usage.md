@@ -28,7 +28,7 @@ Many photos of one place? Choose them in the gallery and
 | [GPS tracks](tracks.md) *(beta)* | Tracks of a logger, a watch, a phone or Google Timeline |
 | [Albums](albums.md) | Filling and changing the albums of Immich |
 | [Groups](groups.md) | Photos of one view, photos with no sign of a place, turned photos, folders |
-| [Checks](checks.md) | Places a camera seems to have jumped between |
+| [Checks](checks.md) *(beta)* | Places a camera seems to have jumped between |
 | [Status and Settings](status.md) | How the work goes, the workers, pausing, your settings |
 | [The locked folder](locked-folder.md) | Using the photos of the locked folder of Immich |
 

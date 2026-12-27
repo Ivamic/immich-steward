@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Day } from '#lib/api.js';
 import { cameraKey, trackKey } from './day.js';
-import { laneGroups, memberKey, sharedWays } from './links.js';
+import { laneGroups, memberKey, members, sharedWays } from './links.js';
 
 describe('who was together on the Day (D-337)', () => {
 	it('keys a member as its lane is keyed', () => {
@@ -11,6 +11,15 @@ describe('who was together on the Day (D-337)', () => {
 		expect(memberKey({ device_id: 'd1', owner_id: null, camera: null })).toBe(
 			trackKey({ device_id: 'd1' })
 		);
+	});
+
+	it('lists the tracks before the cameras', () => {
+		const day = {
+			cameras: [{ owner_id: 'u1', camera: 'A' }],
+			tracks: [{ device_id: 'd1', name: 'Watch' }],
+			photos: []
+		} as unknown as Day;
+		expect(members(day, (c) => c.camera).map((one) => one.label)).toEqual(['Watch', 'A']);
 	});
 
 	it('gives each lane of a group the whole group', () => {

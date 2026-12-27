@@ -122,18 +122,22 @@
 		label: string;
 		current: boolean;
 		problem?: ServerProblem | null;
+		/** Still being tried out: marked in the menu. */
+		beta?: boolean;
 	}[] = $derived([
 		{ href: resolve('/'), label: m.nav_gallery(), current: page.route.id === '/' },
 		{ href: resolve('/map'), label: m.nav_map(), current: page.route.id === '/map' },
 		{
 			href: resolve('/day'),
 			label: m.nav_day(),
-			current: page.route.id?.startsWith('/day') ?? false
+			current: page.route.id?.startsWith('/day') ?? false,
+			beta: true
 		},
 		{
 			href: resolve('/tracks'),
 			label: m.nav_tracks(),
-			current: page.route.id === '/tracks'
+			current: page.route.id === '/tracks',
+			beta: true
 		},
 		{ href: resolve('/albums'), label: m.nav_albums(), current: page.route.id === '/albums' },
 		{
@@ -144,7 +148,8 @@
 		{
 			href: resolve('/checks'),
 			label: m.nav_checks(),
-			current: page.route.id === '/checks'
+			current: page.route.id === '/checks',
+			beta: true
 		},
 		{
 			href: resolve('/status'),
@@ -205,13 +210,19 @@
 	</FestiveHat>
 	{#if session.user}
 		<nav class="st-header__nav">
+			<!-- eslint-disable svelte/no-navigation-without-resolve -- resolved above -->
 			{#each pages as item (item.href)}
-				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- resolved above -->
-				<a href={item.href} aria-current={item.current ? 'page' : undefined}>
+				<a
+					href={item.href}
+					aria-current={item.current ? 'page' : undefined}
+					title={item.beta ? m.beta_hint() : undefined}
+				>
 					{item.label}
+					{#if item.beta}<span class="st-navbeta">{m.beta()}</span>{/if}
 					{#if item.problem}<ProblemMark problem={item.problem} />{/if}
 				</a>
 			{/each}
+			<!-- eslint-enable svelte/no-navigation-without-resolve -->
 		</nav>
 	{:else}
 		<span class="tagline">{m.app_tagline()}</span>

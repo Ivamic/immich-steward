@@ -13,6 +13,7 @@
 	import ProblemMark from '#lib/ProblemMark.svelte';
 	import type { ServerProblem } from '#lib/serverStatus.svelte.js';
 	import ThemeSwitcher from '#lib/ThemeSwitcher.svelte';
+	import BetaBadge from '#lib/ui/BetaBadge.svelte';
 	import Icon from '#lib/ui/Icon.svelte';
 	import { resolve } from '$app/paths';
 
@@ -22,6 +23,8 @@
 		current: boolean;
 		/** A problem behind the page: a mark beside it, and on the menu button on a phone. */
 		problem?: ServerProblem | null;
+		/** Still being tried out. */
+		beta?: boolean;
 	}
 
 	let {
@@ -126,6 +129,7 @@
 						onclick={() => (open = false)}
 					>
 						<span class="st-menu__label">{page.label}</span>
+						{#if page.beta}<BetaBadge />{/if}
 						{#if page.problem}<ProblemMark problem={page.problem} />{/if}
 					</a>
 				{/each}
